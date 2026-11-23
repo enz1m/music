@@ -250,8 +250,42 @@ impl MusicApp {
             item("list-music", View::Playlist),
             item("radio", View::Radio),
         ]);
-        iced::widget::column![iced::widget::container(app).height(Length::Fill), nav].into()
+        let mut page = iced::widget::column![iced::widget::container(app).height(Length::Fill)];
+        // say so before a tap fails: GStreamer without MP3 / FLAC decoders plays nothing here
+        if !common_formats_playable() {
+            page = page.push(
+                iced::widget::container(
+                    iced::widget::text(
+                        "Music can't play MP3 or FLAC yet: install gst-plugins-good and gst-libav.",
+                    )
+                    .size(12.5),
+                )
+                .padding([8, 16])
+                .width(Length::Fill)
+                .style(|theme: &iced::Theme| {
+                    let p = enzui_widgets::theme_lookup::palette(theme);
+                    iced::widget::container::Style {
+                        background: Some(iced::Background::Color(iced::Color { a: 0.18, ..p.danger })),
+                        text_color: Some(p.text),
+                        ..Default::default()
+                    }
+                }),
+            );
+        }
+        page.push(nav).into()
     }
+}
+
+/// GStreamer has an MP3 and a FLAC decoder (gst-plugins-good / gst-libav), checked once
+fn common_formats_playable() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| {
+        if gstreamer::init().is_err() {
+            return false;
+        }
+        let any = |names: &[&str]| names.iter().any(|n| gstreamer::ElementFactory::find(n).is_some());
+        any(&["mpg123audiodec", "avdec_mp3", "mpg123"]) && any(&["flacdec", "avdec_flac"])
+    })
 }
 
 impl MusicApp {
