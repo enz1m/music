@@ -534,6 +534,11 @@ pub(crate) fn classify_event(event: &iced::Event, status: iced::event::Status) -
         iced::Event::Window(iced::window::Event::Resized(size)) => {
             Some(Message::WindowResized(*size))
         }
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
+            if enzui_widgets::phone::is_phone() && enzui_widgets::phone::is_back_key(key, *modifiers) =>
+        {
+            Some(Message::PhoneBack)
+        }
         iced::Event::Keyboard(kb_event @ iced::keyboard::Event::KeyPressed { .. }) => {
             // Shortcuts consumed by a focused widget are not global, except
             // Escape. Core's matcher ignores key-repeat events.

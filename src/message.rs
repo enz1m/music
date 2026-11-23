@@ -53,6 +53,8 @@ pub enum Message {
     /// One unified "close": the topmost dismissable surface (shortcuts overlay,
     /// then picker, then a modal side-trip). Bound to Escape.
     Dismiss,
+    /// Phone: the system back gesture
+    PhoneBack,
 
     // Shell / window chrome
     /// Toggle the sidebar programmatically, as a keyboard shortcut does.

@@ -230,12 +230,27 @@ impl MusicApp {
             }
             corner.into()
         });
-        enzui_widgets::toast_host::enz_toast_layer(
+        let app = enzui_widgets::toast_host::enz_toast_layer(
             presentation,
             corner,
             enzui_widgets::toast_host::ToastOverlayPlacement::default()
                 .bottom_inset(self.toast_bottom_inset()),
-        )
+        );
+        if !enzui_widgets::phone::is_phone() || self.now_playing_open {
+            return app;
+        }
+        // Phone: the sections in a bottom bar (the mini player sits above it)
+        use enzui_widgets::phone::{NavItem, enz_bottom_nav};
+        let cur = self.current_view;
+        let item = |icon: &'static str, view: View| NavItem::new(icon, view.label(), cur == view, Message::SelectView(view));
+        let nav = enz_bottom_nav(vec![
+            item("music", View::Home),
+            item("disc-3", View::Albums),
+            item("mic-vocal", View::Artists),
+            item("list-music", View::Playlist),
+            item("radio", View::Radio),
+        ]);
+        iced::widget::column![iced::widget::container(app).height(Length::Fill), nav].into()
     }
 }
 

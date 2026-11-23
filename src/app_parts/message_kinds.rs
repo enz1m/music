@@ -31,6 +31,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::ModalHost(..) => "ModalHost",
             Self::ToggleShortcuts => "ToggleShortcuts",
             Self::Dismiss => "Dismiss",
+            Self::PhoneBack => "PhoneBack",
             Self::ToggleSidebar => "ToggleSidebar",
             Self::SidebarState(..) => "SidebarState",
             Self::DismissSidebar => "DismissSidebar",

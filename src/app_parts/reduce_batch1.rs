@@ -94,6 +94,24 @@ impl MusicApp {
                     None,
                 );
             }
+            Message::PhoneBack => {
+                // the top surface (a modal, Now Playing, Search / Up Next) first, then the page's
+                // own back (an album → Albums, …), then the first section; at Songs the
+                // compositor leaves the app
+                let surface_open = self.now_playing_open || self.view_before_modal.is_some();
+                if let Some(task) = self.close_topmost_modal(enzui_core::modal::DismissCause::Escape) {
+                    return task;
+                }
+                if surface_open {
+                    return self.update_inner(Message::Dismiss);
+                }
+                if let Some((back, _)) = self.titlebar_model().back {
+                    return self.update_inner(back);
+                }
+                if self.current_view != View::Home {
+                    return self.update_inner(Message::SelectView(View::Home));
+                }
+            }
             Message::Dismiss => {
                 // Escape closes only the topmost dismissable surface. Modals
                 // close through the owned lifecycle (precedence in

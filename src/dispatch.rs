@@ -244,6 +244,7 @@ impl MusicApp {
             | Message::ModalHost(..)
             | Message::ToggleShortcuts
             | Message::Dismiss
+            | Message::PhoneBack
             | Message::ToggleNowPlaying
             | Message::WaveformReady(..)
             | Message::NowPlayingSheet(..)
