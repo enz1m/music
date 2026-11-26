@@ -152,11 +152,20 @@ pub fn radio_view<'a>(
             ))
             .into_element()
     };
-    let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
-    for (tag, label) in GENRES {
-        chips = chips.push(chip(label, Some(tag)));
+    if enzui_widgets::phone::is_phone() {
+        // one sideways-scrolling line of chips (wrapped buttons would take half the screen)
+        let mut chips = vec![("All".to_owned(), radio.genre.is_none(), Message::RadioGenre(None))];
+        for (tag, label) in GENRES {
+            chips.push(((*label).to_owned(), radio.genre == Some(tag), Message::RadioGenre(Some(tag))));
+        }
+        section = section.push(enzui_widgets::phone::enz_chip_row(chips));
+    } else {
+        let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
+        for (tag, label) in GENRES {
+            chips = chips.push(chip(label, Some(tag)));
+        }
+        section = section.push(chips.wrap().vertical_spacing(enz_theme.spacing.xs()));
     }
-    section = section.push(chips.wrap().vertical_spacing(enz_theme.spacing.xs()));
     match radio.browse(&charts.country) {
         Some(stations) if stations.is_empty() => {
             section = section.push(
@@ -204,31 +213,39 @@ pub fn radio_view<'a>(
             enz_text("Add a station by its stream address")
                 .size(TextSize::Headline)
                 .color(tc),
-            row![
-                enz_text_field(
-                    "Name",
-                    "Station name (optional)",
-                    radio.add_name.as_str(),
-                    Message::RadioAddName
-                )
-                .size(TextFieldSize::Md),
-                enz_text_field(
-                    "Stream",
-                    "https://… stream address",
-                    radio.add_url.as_str(),
-                    Message::RadioAddUrl
-                )
-                .on_submit(Message::RadioAddSubmit)
-                .size(TextFieldSize::Md),
-                enz_button("Add", Message::RadioAddSubmit)
-                    .kind(ButtonKind::Accent)
-                    .size(ButtonSize::Md)
-                    .enabled(can_add)
-                    .id(enzui_core::identity::derive_id("music-radio", "add"))
-                    .into_element(),
-            ]
-            .spacing(enz_theme.spacing.sm())
-            .align_y(Alignment::End),
+            {
+                let [name, stream, add]: [Element<'a, Message>; 3] = [
+                    enz_text_field(
+                        "Name",
+                        "Station name (optional)",
+                        radio.add_name.as_str(),
+                        Message::RadioAddName
+                    )
+                    .size(TextFieldSize::Md)
+                    .into(),
+                    enz_text_field(
+                        "Stream",
+                        "https://… stream address",
+                        radio.add_url.as_str(),
+                        Message::RadioAddUrl
+                    )
+XX, Message::RadioAddSubmit)
+                        .kind(ButtonKind::Accent)
+                        .size(ButtonSize::Md)
+                        .enabled(can_add)
+                        .id(enzui_core::identity::derive_id("music-radio", "add"))
+                        .into_element(),
+                ];
+                // a phone stacks the two fields and the button (a row would squeeze them)
+                if enzui_widgets::phone::is_phone() {
+                    Element::from(column![name, stream, add].spacing(enz_theme.spacing.sm()))
+                } else {
+                    row![name, stream, add]
+                        .spacing(enz_theme.spacing.sm())
+                        .align_y(Alignment::End)
+                        .into()
+                }
+            },
         ]
         .spacing(enz_theme.spacing.sm()),
     );
@@ -238,6 +255,20 @@ pub fn radio_view<'a>(
 /// The country list both Podcasts and Radio use.
 fn country_picker<'a>(selected: &str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     use crate::podcasts::charts::COUNTRIES;
+    if enzui_widgets::phone::is_phone() {
+        return enzui_widgets::phone::enz_chip_row(
+            COUNTRIES
+                .iter()
+                .map(|(code, name)| {
+                    (
+                        name.trim_start_matches("the ").to_owned(),
+                        selected == *code,
+                        Message::PodcastChartsCountry((*code).to_owned()),
+                    )
+                })
+                .collect(),
+        );
+    }
     let mut countries = row![].spacing(enz_theme.spacing.xs());
     for (code, name) in COUNTRIES {
         countries = countries.push(
@@ -667,10 +698,19 @@ fn podcast_charts_section<'a>(
             ))
             .into_element()
     };
-    let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
-    for (id, label) in GENRES {
-        chips = chips.push(chip(label, Some(id)));
-    }
+    let chips: Element<'a, Message> = if enzui_widgets::phone::is_phone() {
+        let mut list = vec![("All".to_owned(), charts.genre.is_none(), Message::PodcastChartsGenre(None))];
+        for (id, label) in GENRES {
+            list.push(((*label).to_owned(), charts.genre == Some(id), Message::PodcastChartsGenre(Some(id))));
+        }
+        enzui_widgets::phone::enz_chip_row(list)
+    } else {
+        let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
+        for (id, label) in GENRES {
+            chips = chips.push(chip(label, Some(id)));
+        }
+        chips.wrap().vertical_spacing(enz_theme.spacing.xs()).into()
+    };
     let heading = row![
         enz_text(title)
             .size(TextSize::Title3)
@@ -691,7 +731,7 @@ fn podcast_charts_section<'a>(
     if charts.picking_country {
         section = section.push(country_picker(&charts.country, enz_theme));
     }
-    section = section.push(chips.wrap().vertical_spacing(enz_theme.spacing.xs()));
+    section = section.push(chips);
 
     match charts.current() {
         Some(shows) if !shows.is_empty() => {
