@@ -229,7 +229,10 @@ pub fn radio_view<'a>(
                         radio.add_url.as_str(),
                         Message::RadioAddUrl
                     )
-XX, Message::RadioAddSubmit)
+                    .on_submit(Message::RadioAddSubmit)
+                    .size(TextFieldSize::Md)
+                    .into(),
+                    enz_button("Add", Message::RadioAddSubmit)
                         .kind(ButtonKind::Accent)
                         .size(ButtonSize::Md)
                         .enabled(can_add)
