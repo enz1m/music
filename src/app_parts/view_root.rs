@@ -240,16 +240,16 @@ impl MusicApp {
             return app;
         }
         // Phone: the sections in a bottom bar (the mini player sits above it)
-        use enzui_widgets::phone::{NavItem, enz_bottom_nav};
+        use enzui_widgets::phone::{NavItem, enz_nav_pages};
         let cur = self.current_view;
         let item = |icon: &'static str, view: View| NavItem::new(icon, view.label(), cur == view, Message::SelectView(view));
-        let nav = enz_bottom_nav(vec![
+        let items = vec![
             item("music", View::Home),
             item("disc-3", View::Albums),
             item("mic-vocal", View::Artists),
             item("list-music", View::Playlist),
             item("radio", View::Radio),
-        ]);
+        ];
         let mut page = iced::widget::column![iced::widget::container(app).height(Length::Fill)];
         // say so before a tap fails: GStreamer without MP3 / FLAC decoders plays nothing here
         if !common_formats_playable() {
@@ -272,7 +272,8 @@ impl MusicApp {
                 }),
             );
         }
-        page.push(nav).into()
+        // the sections swipe sideways too
+        enz_nav_pages(page, items)
     }
 }
 
