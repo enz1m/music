@@ -422,9 +422,10 @@ pub(super) fn window_title_bar<'a>(
     enz_theme: &'a EnzTheme,
 ) -> enzui_widgets::title_bar::EnzTitleBar<'a, Message> {
     let sp = &enz_theme.spacing;
-    enz_title_bar()
-        .height(TITLEBAR_HEIGHT)
-        .padding_x(sp.md())
+    let bar = enz_title_bar().height(TITLEBAR_HEIGHT);
+    // a phone keeps the framework's app-bar insets (16 before the title, 4 after the last icon)
+    let bar = if enzui_widgets::phone::is_phone() { bar } else { bar.padding_x(sp.md()) };
+    bar
         .spacing(sp.xs())
         // The shell draws the close button, against the window's corner.
         .show_close(false)
