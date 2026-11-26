@@ -328,8 +328,12 @@ impl MusicApp {
                     title = tag.name.clone();
                     back = Some((Message::SelectView(View::Tags), "Back to Tags".into()));
                 }
-                // Play and shuffle live in the player bar for library lists.
-                if matches!(filter, LibraryFilter::None | LibraryFilter::Rated) {
+                // Play and shuffle live in the player bar for library lists. A phone's bar keeps
+                // Add Folder in Settings → Library (and the empty page's Manage Folders): in the
+                // bar it would need a second ⋮ beside the app menu.
+                if matches!(filter, LibraryFilter::None | LibraryFilter::Rated)
+                    && !enzui_widgets::phone::is_phone()
+                {
                     actions.push(
                         TitleAction::new(
                             "music.add-folder",
