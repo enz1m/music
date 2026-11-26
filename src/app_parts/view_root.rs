@@ -240,7 +240,7 @@ impl MusicApp {
             return app;
         }
         // Phone: the sections in a bottom bar (the mini player sits above it)
-        use enzui_widgets::phone::{NavItem, enz_nav_pages};
+        use enzui_widgets::phone::{NavItem, enz_nav_frame_above_bar};
         let cur = self.current_view;
         let item = |icon: &'static str, view: View| NavItem::new(icon, view.label(), cur == view, Message::SelectView(view));
         let items = vec![
@@ -272,8 +272,9 @@ impl MusicApp {
                 }),
             );
         }
-        // the sections swipe sideways too
-        enz_nav_pages(page, items)
+        // the sections swipe sideways too; with a floating bar, the page (and its player bar) ends
+        // above the pill
+        enz_nav_frame_above_bar(page, items)
     }
 }
 
