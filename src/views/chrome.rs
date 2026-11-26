@@ -147,7 +147,12 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         let sort_menu = model.sort_menu;
         items.push(
             ActionItem::with_inline(
-                Descriptor::new("music.sort").pinned(),
+                // a phone's narrow bar lets Sort fold into the overflow before the title shrinks
+                if enzui_widgets::phone::is_phone() {
+                    Descriptor::new("music.sort")
+                } else {
+                    Descriptor::new("music.sort").pinned()
+                },
                 enzui_core::action::Action::new(
                     "music.sort",
                     Message::SortMenu(enzui_widgets::menu_button::MenuButtonEvent::Open(
@@ -161,8 +166,9 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         );
     }
 
-    // A hairline separates the page's commands from the global ones.
-    if !items.is_empty() {
+    // A hairline separates the page's commands from the global ones (not on a phone's bar,
+    // where the page's commands fold into the overflow).
+    if !items.is_empty() && !enzui_widgets::phone::is_phone() {
         items.push(ActionItem::new(
             Descriptor::new("music.titlebar-divider").pinned(),
             || {
@@ -254,6 +260,17 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         bar = bar
             .push(titlebar_search(model.search_query, enz_theme))
             .fluid_content(160.0);
+    } else if let Some((message, label)) = model.back.clone().filter(|_| enzui_widgets::phone::is_phone()) {
+        // Phone: the way back and a plain title (the bottom bar switches destinations)
+        bar = bar
+            .leading(
+                enz_toolbar_icon("navigation.back", message)
+                    .aria_label(label.clone())
+                    .tooltip(label)
+                    .id(iced::advanced::widget::Id::new(TITLEBAR_BACK_ID))
+                    .into_element(),
+            )
+            .title(model.title);
     } else if let Some((message, label)) = model.back {
         // A drilled-in page keeps the destination select, with the way back
         // before it.
@@ -269,6 +286,10 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
             .spacing(enz_theme.spacing.xs())
             .align_y(iced::Alignment::Center),
         );
+    } else if enzui_widgets::phone::is_phone() {
+        // Phone: the bottom bar switches destinations, so the title is a plain app-bar title
+        // (beside the actions, a select has no room to show anything)
+        bar = bar.title(model.title);
     } else {
         // A destination's title is the select that switches destinations,
         // in place of a sidebar.
