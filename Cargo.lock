@@ -3013,6 +3013,7 @@ dependencies = [
  "libc",
  "lofty",
  "quick-xml",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",

@@ -6,7 +6,6 @@
 //! location is what identifies the file and what the user recognises.
 
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -41,19 +40,9 @@ pub(crate) fn host_path(path: &Path) -> Option<PathBuf> {
     if !is_document_path(path) {
         return None;
     }
-    let name = CString::new(path.as_os_str().as_bytes()).ok()?;
-    let mut buffer = vec![0u8; 4096];
-    // SAFETY: both strings are NUL-terminated and `buffer` is writable for its length.
-    let read = unsafe {
-        libc::getxattr(
-            name.as_ptr(),
-            HOST_PATH_XATTR.as_ptr(),
-            buffer.as_mut_ptr().cast(),
-            buffer.len(),
-        )
-    };
-    let read = usize::try_from(read).ok()?;
-    buffer.truncate(read);
+    let mut buffer = [0u8; 4096];
+    let read = rustix::fs::getxattr(path, HOST_PATH_XATTR, &mut buffer[..]).ok()?;
+    let mut buffer = buffer[..read].to_vec();
     if buffer.last() == Some(&0) {
         buffer.pop();
     }
@@ -89,7 +78,13 @@ pub(crate) fn host_below(root: &Path, root_host: Option<&Path>, path: &Path) -> 
 /// A folder as the user knows it: its host location, with the home directory as `~`.
 pub(crate) fn display_folder(path: &Path) -> String {
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let shown = cached_host_path(path).unwrap_or_else(|| path.to_path_buf());
+    let shown = cached_host_path(path).unwrap_or_else(|| {
+        if is_document_path(path) {
+            path.file_name().map(PathBuf::from).unwrap_or_default()
+        } else {
+            path.to_path_buf()
+        }
+    });
     crate::library_root::display_folder_path_now(&shown, home.as_deref())
 }
 
@@ -128,5 +123,13 @@ mod tests {
             Some(PathBuf::from("/home/qa/qa/Album/01 QA Track 1.mp3"))
         );
         assert_eq!(host_below(root, None, &root.join("a.mp3")), None);
+    }
+
+    #[test]
+    fn a_portal_without_host_path_metadata_uses_the_folder_name() {
+        assert_eq!(
+            display_folder(Path::new("/run/user/999992/doc/Fixture/Music")),
+            "Music"
+        );
     }
 }
