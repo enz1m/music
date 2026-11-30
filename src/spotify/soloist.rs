@@ -234,12 +234,24 @@ fn key_slot() -> CredentialKey {
 /// The Soloist API key from the desktop keyring.
 #[must_use]
 pub fn load_key() -> Option<String> {
+    if !super::saved::worth_asking(super::saved::Slot::SoloistKey) {
+        return None;
+    }
     let outcome = super::keyring(async {
         connect_for_app(crate::DESKTOP_APP_ID)
             .await
             .get(key_slot())
             .await
     });
+    match &outcome {
+        CredentialOutcome::Retrieved(_) => {
+            super::saved::record(super::saved::Slot::SoloistKey, true);
+        }
+        CredentialOutcome::NotFound => {
+            super::saved::record(super::saved::Slot::SoloistKey, false);
+        }
+        _ => {}
+    }
     let CredentialOutcome::Retrieved(secret) = outcome else {
         return None;
     };
@@ -262,6 +274,7 @@ pub fn save_key(key: &str) -> Result<(), String> {
             .await
     });
     if outcome.is_success() {
+        super::saved::record(super::saved::Slot::SoloistKey, true);
         Ok(())
     } else {
         Err(format!(
@@ -273,12 +286,15 @@ pub fn save_key(key: &str) -> Result<(), String> {
 
 /// Forget the key (on disconnect, or when Soloist rejects it).
 pub fn forget_key() {
-    let _ = super::keyring(async {
+    let outcome = super::keyring(async {
         connect_for_app(crate::DESKTOP_APP_ID)
             .await
             .delete(key_slot())
             .await
     });
+    if matches!(outcome, CredentialOutcome::Deleted | CredentialOutcome::NotFound) {
+        super::saved::record(super::saved::Slot::SoloistKey, false);
+    }
 }
 
 /// An API key out of whatever was copied with it: the longest run of

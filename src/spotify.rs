@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 mod lyrics;
 pub mod model;
+pub(crate) mod saved;
 pub mod soloist;
 #[cfg(test)]
 mod tests;
@@ -2162,23 +2163,32 @@ fn save_login(client_id: &str, refresh: &SecretText) {
             .set(login_key(), Secret::from_string(value.to_string()))
             .await
     });
-    if !outcome.is_success() {
+    if outcome.is_success() {
+        saved::record(saved::Slot::SpotifyLogin, true);
+    } else {
         eprintln!("music: Spotify login not saved: {}", outcome.user_summary());
     }
 }
 
 /// Remove the saved login from the desktop keyring.
 fn forget_login() {
-    let _ = keyring(async {
+    let outcome = keyring(async {
         let store = connect_for_app(crate::DESKTOP_APP_ID).await;
         store.delete(old_playback_key()).await;
         store.delete(login_key()).await
     });
+    if matches!(outcome, CredentialOutcome::Deleted | CredentialOutcome::NotFound) {
+        saved::record(saved::Slot::SpotifyLogin, false);
+    }
 }
 
 /// Sign back in from the saved login: refresh its token, keep a rotated
 /// one. A login Spotify no longer honours is forgotten.
 fn restore_login() -> Result<Auth, Failure> {
+    // Nothing saved: leave the keyring, which may be locked, alone.
+    if !saved::worth_asking(saved::Slot::SpotifyLogin) {
+        return Ok(Auth::NotRestored);
+    }
     let outcome = keyring(async {
         connect_for_app(crate::DESKTOP_APP_ID)
             .await
@@ -2192,6 +2202,11 @@ fn restore_login() -> Result<Auth, Failure> {
             .delete(old_playback_key())
             .await
     });
+    match &outcome {
+        CredentialOutcome::Retrieved(_) => saved::record(saved::Slot::SpotifyLogin, true),
+        CredentialOutcome::NotFound => saved::record(saved::Slot::SpotifyLogin, false),
+        _ => {}
+    }
     let CredentialOutcome::Retrieved(secret) = outcome else {
         return Ok(Auth::NotRestored);
     };

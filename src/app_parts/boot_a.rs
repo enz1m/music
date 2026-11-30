@@ -46,7 +46,10 @@ impl MusicApp {
             // Settle gate: resolve synchronously so a capture shot is taken
             // against a deterministic frame.
             let boot = match persistence::resolve_state_location(&resolver) {
-                Ok(path) => Self::boot_persisting_with(scan_settled, start_playing, &env, path),
+                Ok(path) => {
+                    spotify::saved::note_new_profile(&path);
+                    Self::boot_persisting_with(scan_settled, start_playing, &env, path)
+                }
                 Err(refusal) => {
                     Self::boot_persistence_refused(scan_settled, start_playing, &env, refusal)
                 }
@@ -114,6 +117,7 @@ impl MusicApp {
             }
             match persistence::resolve_state_location(&resolver) {
                 Ok(path) => {
+                    spotify::saved::note_new_profile(&path);
                     let (doc, origin, authority, retire_identity) = persistence::acquire(&path);
                     BootStateReport {
                         generation,
