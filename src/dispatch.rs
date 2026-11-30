@@ -314,7 +314,7 @@ impl MusicApp {
                         let now = std::time::Instant::now();
                         self.library_watch.register_root(dir.clone(), now);
                         self.post_folder_status(
-                            format!("Scanning {}…", dir.to_string_lossy()),
+                            format!("Scanning {}…", crate::portal_path::display_folder(&dir)),
                             ToastTone::Info,
                         );
                         let dispatches = self.library_watch.dispatch_due(now);
@@ -323,7 +323,10 @@ impl MusicApp {
                     Some(dir) => {
                         // Already in the library; say so rather than report an add.
                         self.post_folder_status(
-                            format!("{} is already a library folder", dir.to_string_lossy()),
+                            format!(
+                                "{} is already a library folder",
+                                crate::portal_path::display_folder(&dir)
+                            ),
                             ToastTone::Warning,
                         );
                     }

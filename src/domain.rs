@@ -99,9 +99,18 @@ pub struct Track {
     /// All `None` for an untagged file, which [`ReplayGainState::scalar_for`]
     /// treats as a no-op.
     pub replay_gain: ReplayGain,
+    /// Where a document-portal [`Self::path`] lives on the host, which
+    /// identifies the file across separate portal grants.
+    pub host_path: Option<PathBuf>,
 }
 
 impl Track {
+    /// The file this row stands for: the host location of a document-portal
+    /// path, otherwise the path itself.
+    pub fn identity(&self) -> &std::path::Path {
+        self.host_path.as_deref().unwrap_or(&self.path)
+    }
+
     pub fn display_title(&self) -> &str {
         if self.title.is_empty() {
             self.path

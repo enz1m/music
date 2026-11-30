@@ -17,7 +17,9 @@ pub(crate) fn scan_opened_paths(paths: &[PathBuf]) -> Result<Vec<domain::Track>,
             {
                 return Err("Open supported local audio files of at most 1 GiB each.".into());
             }
-            scanner::scan_track_with_covers(path, None, &mut covers)
+            let mut track = scanner::scan_track_with_covers(path, None, &mut covers)?;
+            track.host_path = crate::portal_path::host_path(path);
+            Ok(track)
         })
         .collect()
 }

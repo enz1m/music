@@ -284,6 +284,7 @@ pub fn scan_root_indexed(
         );
     }
     let canon_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let root_host = crate::portal_path::host_path(root);
 
     let mut stack: Vec<(PathBuf, usize)> = match &scope {
         None => vec![(root.to_path_buf(), 0)],
@@ -416,7 +417,9 @@ pub fn scan_root_indexed(
                     }
                 };
                 match probe {
-                    Ok(track) => {
+                    Ok(mut track) => {
+                        track.host_path =
+                            crate::portal_path::host_below(root, root_host.as_deref(), &path);
                         let cost = metadata_bytes(&track);
                         if meta_bytes.saturating_add(cost) > limits.max_metadata_bytes {
                             completion = ScanCompletion::Refused(RefusalReason::MetadataBytes);

@@ -63,6 +63,9 @@ pub struct Library {
     /// Filesystem path to stable track id, so a rescan resolves an existing
     /// row in one probe. Rebuilt wholesale by [`Self::reindex`].
     pub(crate) path_index: HashMap<PathBuf, u64>,
+    /// Host location (or plain path) to track id, so one file reached through
+    /// two document-portal grants is one row. Rebuilt by [`Self::reindex`].
+    pub(crate) identity_index: HashMap<PathBuf, u64>,
     /// Filesystem path to the ids of playlists whose saved track list names
     /// that path, so a new track visits only those playlists.
     pub(crate) playlist_index: HashMap<PathBuf, Vec<u64>>,
@@ -158,6 +161,10 @@ impl Library {
         self.tracks.insert(id, track);
         self.sort_keys.insert(id, keys);
         self.path_index.insert(path.clone(), id);
+        if let Some(track) = self.tracks.get(&id) {
+            self.identity_index
+                .insert(track.identity().to_path_buf(), id);
+        }
         if bump_stats {
             self.track_stats_revision = self.track_stats_revision.saturating_add(1);
         }
@@ -204,10 +211,27 @@ impl Library {
     /// The path is a track's durable identity: a rescan refreshes tags without
     /// duplicating the row or resetting `added_at`, play count, or recent-play
     /// ordering. New paths go through [`Self::add_track`].
+    ///
+    /// A new path whose host location matches an existing row joins that row.
+    /// A row no library folder owns adopts the folder-backed path, so a file
+    /// opened from Files and later found by a folder scan is listed once.
     pub fn merge_scanned_track(&mut self, mut track: Track) -> u64 {
-        let Some(id) = self.track_id_for_path(&track.path) else {
-            return self.add_track(track);
+        let id = match self.track_id_for_path(&track.path) {
+            Some(id) => id,
+            None => match self.identity_index.get(track.identity()).copied() {
+                Some(id) if self.tracks.contains_key(&id) => {
+                    self.join_identity(id, &track);
+                    id
+                }
+                _ => return self.add_track(track),
+            },
         };
+        if let Some(existing) = self.tracks.get(&id)
+            && existing.path != track.path
+        {
+            track.path = existing.path.clone();
+            track.host_path = existing.host_path.clone().or(track.host_path);
+        }
 
         if let Some(existing) = self.tracks.get(&id) {
             track.id = id;
@@ -220,6 +244,30 @@ impl Library {
         self.tracks.insert(id, track);
         self.sort_keys.insert(id, keys);
         id
+    }
+
+    // Moves a folder-less row onto the incoming path when that path belongs to
+    // a library folder; a folder-owned row keeps its path.
+    fn join_identity(&mut self, id: u64, incoming: &Track) {
+        let Some(existing) = self.tracks.get(&id) else {
+            return;
+        };
+        let existing_owned = owning_root(&existing.path, &self.folders).is_some();
+        let incoming_owned = owning_root(&incoming.path, &self.folders).is_some();
+        if existing_owned || !incoming_owned {
+            return;
+        }
+        let old = existing.path.clone();
+        if self.path_index.get(&old) == Some(&id) {
+            self.path_index.remove(&old);
+        }
+        self.path_index.insert(incoming.path.clone(), id);
+        if let Some(existing) = self.tracks.get_mut(&id) {
+            existing.path = incoming.path.clone();
+            existing.host_path = incoming.host_path.clone();
+        }
+        self.track_identity_revision = self.track_identity_revision.wrapping_add(1);
+        self.resolve_playlist_membership(&incoming.path, id);
     }
 
     /// Resolve `path` to the id of the track that currently holds it, or
@@ -299,6 +347,9 @@ impl Library {
         if self.path_index.get(&track.path) == Some(&id) {
             self.path_index.remove(&track.path);
         }
+        if self.identity_index.get(track.identity()) == Some(&id) {
+            self.identity_index.remove(track.identity());
+        }
         // Forget the availability decision so a re-add starts from `Unknown`.
         self.availability.forget(&track.path);
         for playlist in &mut self.playlists {
@@ -333,6 +384,11 @@ impl Library {
             .map(|(&id, track)| (id, TrackSortKeys::from_track(track)))
             .collect();
         self.path_index = self.rebuilt_path_index();
+        self.identity_index = self
+            .path_index
+            .values()
+            .filter_map(|id| Some((self.tracks.get(id)?.identity().to_path_buf(), *id)))
+            .collect();
         self.rebuild_albums();
         self.album_positions = self
             .albums

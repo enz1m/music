@@ -706,13 +706,8 @@ pub fn with_playback_preferences<'a>(
 fn folder_preferences_row<'a>(folder: &std::path::Path) -> Element<'a, Message> {
     use enzui_widgets::toolbar_icon::enz_toolbar_icon;
     let path = folder.to_path_buf();
-    // The label is home-shortened; the id derives from the raw path.
-    let shown = crate::library_root::display_folder_path_now(
-        folder,
-        std::env::var_os("HOME")
-            .map(std::path::PathBuf::from)
-            .as_deref(),
-    );
+    // The label is the home-shortened host folder; the id derives from the raw path.
+    let shown = crate::portal_path::display_folder(folder);
     enz_preferences_row(shown)
         .icon("folder")
         .control(

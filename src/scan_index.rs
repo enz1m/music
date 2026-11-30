@@ -293,6 +293,7 @@ fn restore(path: &Path, indexed: &IndexedTrack) -> Option<Track> {
         play_count: 0,
         last_played_seq: 0,
         last_played_unix: 0,
+        host_path: None,
         replay_gain: ReplayGain {
             track_gain_db: indexed.track_gain_db,
             track_peak: indexed.track_peak,

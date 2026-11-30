@@ -24,8 +24,60 @@ fn t(path: &str, title: &str, artist: &str, album: &str, added: u64) -> Track {
         play_count: 0,
         last_played_seq: 0,
         last_played_unix: 0,
+        host_path: None,
         replay_gain: ReplayGain::default(),
     }
 }
 
 include!("playback_queue_tests.rs");
+
+#[test]
+fn one_host_file_reached_through_two_portal_grants_is_one_row() {
+    let opened_path = "/run/user/1000/doc/AAAA/01 QA Track 1.mp3";
+    let folder = PathBuf::from("/run/user/1000/doc/BBBB/qa");
+    let scanned_path = "/run/user/1000/doc/BBBB/qa/01 QA Track 1.mp3";
+    let host = PathBuf::from("/home/qa/qa/01 QA Track 1.mp3");
+    let portal = |path: &str| Track {
+        host_path: Some(host.clone()),
+        ..t(path, "QA Track 1", "QA", "QA", 1)
+    };
+
+    let mut opened_first = Library::new();
+    let opened = opened_first.merge_scanned_track(portal(opened_path));
+    opened_first.tracks.get_mut(&opened).unwrap().play_count = 2;
+    opened_first.add_folder(folder.clone());
+    let scanned = opened_first.merge_scanned_track(portal(scanned_path));
+    opened_first.reindex();
+    assert_eq!(scanned, opened);
+    assert_eq!(opened_first.tracks.len(), 1);
+    assert_eq!(
+        opened_first.tracks[&opened].path,
+        PathBuf::from(scanned_path)
+    );
+    assert_eq!(opened_first.tracks[&opened].play_count, 2);
+    assert_eq!(
+        opened_first.track_id_for_path(std::path::Path::new(scanned_path)),
+        Some(opened)
+    );
+    assert_eq!(
+        opened_first.track_id_for_path(std::path::Path::new(opened_path)),
+        None
+    );
+
+    let mut scanned_first = Library::new();
+    scanned_first.add_folder(folder);
+    let scanned = scanned_first.merge_scanned_track(portal(scanned_path));
+    scanned_first.reindex();
+    let opened = scanned_first.merge_scanned_track(portal(opened_path));
+    assert_eq!(opened, scanned);
+    assert_eq!(scanned_first.tracks.len(), 1);
+    assert_eq!(
+        scanned_first.tracks[&scanned].path,
+        PathBuf::from(scanned_path)
+    );
+
+    let mut plain = Library::new();
+    let direct = plain.merge_scanned_track(t("/home/qa/qa/01 QA Track 1.mp3", "A", "B", "C", 1));
+    assert_eq!(plain.merge_scanned_track(portal(opened_path)), direct);
+    assert_eq!(plain.tracks.len(), 1);
+}

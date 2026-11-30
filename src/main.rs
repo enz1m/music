@@ -26,6 +26,7 @@ mod picker;
 mod playlist_io;
 mod playlist_transfer;
 mod podcasts;
+mod portal_path;
 mod radio;
 mod radio_catalog;
 #[path = "app_parts/reduce_batch1.rs"]

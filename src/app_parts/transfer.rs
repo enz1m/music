@@ -805,7 +805,8 @@ impl MusicApp {
     ///
     /// The set names no root, so it marks nothing absent. After generation
     /// exhaustion the merge still happens but no row becomes Present.
-    pub(crate) fn absorb_scanned_tracks(&mut self, tracks: Vec<domain::Track>) {
+    /// Merge scanned tracks and return the row id each one landed in, in order.
+    pub(crate) fn absorb_scanned_tracks(&mut self, tracks: Vec<domain::Track>) -> Vec<u64> {
         if self
             .track_details
             .as_ref()
@@ -814,14 +815,18 @@ impl MusicApp {
             self.cancel_track_details(track_details::Failure::Stale);
         }
         if tracks.is_empty() {
-            return;
+            return Vec::new();
         }
         self.mark_persistence_dirty();
         let generation = self.next_availability_generation();
+        let mut ids = Vec::with_capacity(tracks.len());
         for mut track in tracks {
             self.persist.apply_track_state(&mut track);
-            let path = track.path.clone();
-            self.library.merge_scanned_track(track);
+            let id = self.library.merge_scanned_track(track);
+            ids.push(id);
+            let Some(path) = self.library.tracks.get(&id).map(|track| track.path.clone()) else {
+                continue;
+            };
             if let Some(generation) = generation {
                 self.library.decide_availability(
                     path,
@@ -832,6 +837,7 @@ impl MusicApp {
         }
         self.library.reindex();
         self.resolve_restore_intent();
+        ids
     }
 
     /// Retire a configured root's initial-scan debt on its first accepted

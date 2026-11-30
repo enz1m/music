@@ -45,6 +45,7 @@ impl MusicApp {
                     play_count: (10u32).saturating_sub((album_idx * 5 + track_no) as u32),
                     last_played_seq: 0,
                     last_played_unix: 0,
+                    host_path: None,
                     replay_gain: if album_idx % 2 == 0 {
                         domain::ReplayGain {
                             track_gain_db: Some(-6.0 - (track_no as f32) * 0.25),

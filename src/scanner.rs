@@ -189,6 +189,7 @@ pub fn scan_track_with_covers(
         last_played_seq: 0,
         last_played_unix: 0,
         replay_gain,
+        host_path: None,
     })
 }
 

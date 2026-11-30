@@ -18,12 +18,7 @@ impl MusicApp {
                 self.desktop_open_pending = false;
                 match result {
                     Ok(tracks) => {
-                        let paths: Vec<_> = tracks.iter().map(|track| track.path.clone()).collect();
-                        self.absorb_scanned_tracks(tracks);
-                        let ids = paths
-                            .iter()
-                            .filter_map(|path| self.library.track_id_for_path(path))
-                            .collect();
+                        let ids = self.absorb_scanned_tracks(tracks);
                         let play = self.update(Message::PlayTrackSet(ids));
                         let next = self.pump_desktop_paths();
                         return Task::batch([play, next]);
@@ -359,7 +354,7 @@ impl MusicApp {
                     self.retire_initial_scan(&path);
                     // Polite, bounded and coalesced, so a double-press announces once.
                     self.post_folder_status(
-                        format!("Removed {}", path.to_string_lossy()),
+                        format!("Removed {}", crate::portal_path::display_folder(&path)),
                         ToastTone::Success,
                     );
                 }

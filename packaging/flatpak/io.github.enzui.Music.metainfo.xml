@@ -49,7 +49,7 @@
   </screenshots>
   <releases>
     <release version="0.2.4" date="2026-11-30">
-      <description><p>Music skips keyring lookups for unsaved Spotify and Soloist credentials.</p></description>
+      <description><p>Music skips keyring lookups for unsaved Spotify and Soloist credentials.</p><p>Re-selecting a track through a document grant keeps a single library entry.</p></description>
     </release>
     <release version="0.2.3" date="2026-11-28">
       <description><p>Update enzUI and iced for more efficient redraws on supported Wayland systems and press-and-hold number controls.</p></description>

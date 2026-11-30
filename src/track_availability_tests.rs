@@ -31,6 +31,7 @@ fn track(path: &str, title: &str) -> Track {
         play_count: 0,
         last_played_seq: 0,
         last_played_unix: 0,
+        host_path: None,
         replay_gain: crate::domain::ReplayGain::default(),
     }
 }
