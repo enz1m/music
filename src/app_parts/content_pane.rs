@@ -319,12 +319,17 @@ impl MusicApp {
         // the pointer from the rows it floats over: they neither light up
         // under it nor keep a stale highlight when the pointer moves onto it.
         // (Capturing the events instead, as `opaque` does, left a row lit.)
+        // A phone shows the player bar once something is loaded (an empty library gets no
+        // "No Track" bar above the tab bar), as phone music players do
+        let loaded = self.playback.current_track_id.is_some()
+            || stream.is_some()
+            || self.spotify_remote().is_some();
         let player_bar = container(enzui_widgets::motion::motion(
             iced::widget::mouse_area(
                 iced::widget::Sensor::new(mini).on_resize(Message::BottomChromeMeasured),
             )
             .interaction(iced::mouse::Interaction::Idle),
-            !self.now_playing_open,
+            !self.now_playing_open && (loaded || !enzui_widgets::phone::is_phone()),
             enzui_widgets::motion::MotionEffect::Slide(enzui_widgets::motion::SlideDirection::Down),
         ))
         .width(Length::Fill)

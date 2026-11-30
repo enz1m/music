@@ -326,8 +326,7 @@ pub(crate) fn home_view<'a>(
             "Try clearing the filter.".into(),
         ));
     } else if !library.folders.is_empty() {
-        content = content.push(
-            enz_status_page("No audio files found")
+        let page = enz_status_page("No audio files found")
                 .icon("file-music")
                 .description("The folders you added contain no audio files yet.")
                 .variant(StatusPageVariant::Inline)
@@ -338,11 +337,10 @@ pub(crate) fn home_view<'a>(
                     )
                     .with_label("Manage Folders"),
                 )
-                .into_element(),
-        );
+                .into_element();
+        return empty_library_page(content, page);
     } else {
-        content = content.push(
-            enz_status_page("Your library is empty")
+        let page = enz_status_page("Your library is empty")
                 .icon("music")
                 .description("Add a music folder to auto-detect metadata and cover art.")
                 .variant(StatusPageVariant::Inline)
@@ -350,8 +348,8 @@ pub(crate) fn home_view<'a>(
                     Action::new("music.add-folder", Message::AddFolder)
                         .with_label(ADD_FOLDER_LABEL),
                 )
-                .into_element(),
-        );
+                .into_element();
+        return empty_library_page(content, page);
     }
 
     crate::views::page_scroll(content)
@@ -418,5 +416,21 @@ mod tests {
         assert_eq!(cache.get(&library, title, filter).ids, [a]);
         library.remove_track_from_playlist(playlist, a);
         assert!(cache.get(&library, title, filter).ids.is_empty());
+    }
+}
+
+/// An empty library's page: centred on a phone like every app's empty state (the top of a
+/// scrolling page on a desktop)
+fn empty_library_page<'a>(
+    content: iced::widget::Column<'a, Message>,
+    page: Element<'a, Message>,
+) -> Element<'a, Message> {
+    if enzui_widgets::phone::is_phone() {
+        iced::widget::container(page)
+            .center(iced::Length::Fill)
+            .padding([0, 16])
+            .into()
+    } else {
+        crate::views::page_scroll(content.push(page))
     }
 }
