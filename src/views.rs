@@ -276,6 +276,8 @@ pub(crate) use player::*;
 mod chrome;
 pub(crate) use chrome::*;
 
+pub(crate) mod phone;
+
 mod dialogs;
 pub(crate) use dialogs::*;
 

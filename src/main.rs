@@ -395,6 +395,8 @@ mod transfer;
 mod content_pane;
 #[path = "app_parts/feedback.rs"]
 mod feedback;
+#[path = "app_parts/phone.rs"]
+mod phone;
 #[path = "app_parts/podcast_discover.rs"]
 mod podcast_discover;
 #[path = "app_parts/shell.rs"]

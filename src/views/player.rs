@@ -1411,25 +1411,7 @@ pub(crate) fn frosted_bar<'a>(
 ) -> Element<'a, Message> {
     use enzui_widgets::surface::{RadiusSize, SurfaceTone, enz_surface};
     if enzui_widgets::phone::is_phone() {
-        // a phone has no compositor blur behind app surfaces: the frosted bar came out clear and
-        // the list showed through it; a solid bar in the page's raised surface colour instead
-        // BarEdge::Top: the page fades into the bar from above (the player bar at the bottom);
-        // BarEdge::Bottom: the title band
-        let player = matches!(edge, BarEdge::Top);
-        let bar = iced::widget::container(content)
-            .width(Length::Fill)
-            .style(move |theme: &iced::Theme| {
-                let p = enzui_widgets::theme_lookup::palette(theme);
-                iced::widget::container::Style {
-                    // the title band is the page's own colour (no band); the player bar is raised
-                    background: Some(iced::Background::Color(if player { p.surface_alt } else { p.background })),
-                    ..Default::default()
-                }
-            });
-        return match edge {
-            BarEdge::Top => column![bar_fade(), bar].into(),
-            BarEdge::Bottom => bar.into(),
-        };
+        return super::phone::frosted_bar(content, edge);
     }
     let glass = enz_surface(content)
         .tone(SurfaceTone::Background)
@@ -1470,7 +1452,7 @@ fn page_color(theme: &iced::Theme) -> iced::Color {
 
 /// The page fading into the player bar: clear at the top, the bar's tint
 /// at the glass.
-fn bar_fade<'a>() -> Element<'a, Message> {
+pub(super) fn bar_fade<'a>() -> Element<'a, Message> {
     container(Space::new())
         .width(Length::Fill)
         .height(Length::Fixed(BAR_FADE))

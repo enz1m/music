@@ -259,18 +259,7 @@ pub fn radio_view<'a>(
 fn country_picker<'a>(selected: &str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     use crate::podcasts::charts::COUNTRIES;
     if enzui_widgets::phone::is_phone() {
-        return enzui_widgets::phone::enz_chip_row(
-            COUNTRIES
-                .iter()
-                .map(|(code, name)| {
-                    (
-                        name.trim_start_matches("the ").to_owned(),
-                        selected == *code,
-                        Message::PodcastChartsCountry((*code).to_owned()),
-                    )
-                })
-                .collect(),
-        );
+        return crate::views::phone::country_chips(selected);
     }
     let mut countries = row![].spacing(enz_theme.spacing.xs());
     for (code, name) in COUNTRIES {
