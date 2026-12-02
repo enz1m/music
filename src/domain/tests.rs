@@ -118,3 +118,104 @@ fn partial_most_played_selection_matches_sorted_filter_order() {
         }
     }
 }
+
+#[test]
+fn search_preserves_lowercase_matching_and_refreshes_edited_tags() {
+    fn check(library: &Library, query: &str) -> SearchResults {
+        let query_lower = query.trim().to_lowercase();
+        let matches = |field: &str| field.to_lowercase().contains(&query_lower);
+        let actual = library.search(query);
+        if query_lower.is_empty() {
+            assert!(
+                actual.tracks.is_empty() && actual.albums.is_empty() && actual.artists.is_empty()
+            );
+        } else {
+            assert_eq!(
+                actual.tracks,
+                library
+                    .track_order
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        let track = &library.tracks[id];
+                        matches(&track.title) || matches(&track.artist) || matches(&track.album)
+                    })
+                    .collect::<Vec<_>>(),
+                "{query:?}",
+            );
+            assert_eq!(
+                actual.albums,
+                library
+                    .albums
+                    .iter()
+                    .filter(|album| matches(&album.title) || matches(&album.artist))
+                    .map(|album| album.id)
+                    .collect::<Vec<_>>(),
+                "{query:?}",
+            );
+            assert_eq!(
+                actual.artists,
+                library
+                    .artists
+                    .iter()
+                    .filter(|artist| matches(&artist.name))
+                    .map(|artist| artist.id)
+                    .collect::<Vec<_>>(),
+                "{query:?}",
+            );
+        }
+        actual
+    }
+
+    let mut library = Library::new();
+    let path = "/music/nocturne.flac";
+    let edited = library.add_track(t(path, "Nocturne in C-Sharp Minor", "İPEK", "ΟΣ", 1));
+    let accented = library.add_track(t("/music/etude.flac", "ÉTUDE", "Frédéric", "A[1]", 2));
+    let decomposed = library.add_track(t(
+        "/music/suite.flac",
+        "E\u{301}TUDE",
+        "FRÉDÉRIC",
+        "Works",
+        3,
+    ));
+    library.reindex();
+    for query in [
+        "  NOCTURNE  ",
+        "?",
+        "[1]",
+        "c-sharp",
+        "ipek",
+        "i\u{307}pek",
+        "İ",
+        "ος",
+        "οσ",
+        "σ",
+        "ς",
+        "FrÉdÉrIc",
+        "    ",
+        "etude",
+        "é",
+        "e\u{301}",
+    ] {
+        check(&library, query);
+    }
+    assert_eq!(check(&library, "étude").tracks, [accented]);
+    assert_eq!(check(&library, "e\u{301}tude").tracks, [decomposed]);
+    assert_eq!(check(&library, "i\u{307}pek").tracks, [edited]);
+
+    assert_eq!(
+        library.merge_scanned_track(t(path, "Barcarolle", "Márie", "New Record", 1)),
+        edited,
+    );
+    assert!(check(&library, "nocturne").tracks.is_empty());
+    assert_eq!(check(&library, "barcarolle").tracks, [edited]);
+    library.reindex();
+    for query in ["nocturne", "İPEK", "ΟΣ"] {
+        let result = check(&library, query);
+        assert!(result.tracks.is_empty() && result.albums.is_empty() && result.artists.is_empty());
+    }
+    assert_eq!(check(&library, "MÁRIE").tracks, [edited]);
+    assert_eq!(check(&library, "NEW RECORD").albums.len(), 1);
+    assert!(library.remove_track(edited));
+    assert!(check(&library, "barcarolle").tracks.is_empty());
+}

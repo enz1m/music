@@ -541,7 +541,11 @@ impl Library {
         }
         let mut tracks: Vec<u64> = Vec::new();
         for &id in &self.track_order {
-            if let Some(t) = self.tracks.get(&id)
+            if let Some(keys) = self.sort_keys.get(&id) {
+                if keys.title.contains(&q) || keys.artist.contains(&q) || keys.album.contains(&q) {
+                    tracks.push(id);
+                }
+            } else if let Some(t) = self.tracks.get(&id)
                 && (t.title.to_lowercase().contains(&q)
                     || t.artist.to_lowercase().contains(&q)
                     || t.album.to_lowercase().contains(&q))
@@ -549,16 +553,25 @@ impl Library {
                 tracks.push(id);
             }
         }
+        let ascii_q = q.is_ascii();
+        let q_bytes = q.as_bytes();
+        let contains_folded = |haystack: &str| -> bool {
+            if ascii_q && haystack.is_ascii() {
+                contains_ascii_lowercase(haystack.as_bytes(), q_bytes)
+            } else {
+                haystack.to_lowercase().contains(&q)
+            }
+        };
         let albums: Vec<u64> = self
             .albums
             .iter()
-            .filter(|a| a.title.to_lowercase().contains(&q) || a.artist.to_lowercase().contains(&q))
+            .filter(|a| contains_folded(&a.title) || contains_folded(&a.artist))
             .map(|a| a.id)
             .collect();
         let artists: Vec<u64> = self
             .artists
             .iter()
-            .filter(|a| a.name.to_lowercase().contains(&q))
+            .filter(|a| contains_folded(&a.name))
             .map(|a| a.id)
             .collect();
         SearchResults {
@@ -567,4 +580,26 @@ impl Library {
             artists,
         }
     }
+}
+
+fn contains_ascii_lowercase(haystack: &[u8], needle_lower: &[u8]) -> bool {
+    let Some((&first_lo, rest)) = needle_lower.split_first() else {
+        return true;
+    };
+    if needle_lower.len() > haystack.len() {
+        return false;
+    }
+    let first_hi = first_lo.to_ascii_uppercase();
+    let last_start = haystack.len() - needle_lower.len();
+    let mut i = 0;
+    while i <= last_start {
+        let b = haystack[i];
+        if (b == first_lo || b == first_hi)
+            && haystack[i + 1..i + needle_lower.len()].eq_ignore_ascii_case(rest)
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
