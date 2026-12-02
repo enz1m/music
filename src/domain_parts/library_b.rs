@@ -126,6 +126,36 @@ impl Library {
         self.tracks.values().map(|t| t.duration_secs).sum()
     }
 
+    /// Played tracks under the filter, in Most Played order, capped at `limit`.
+    pub(crate) fn most_played_ids(&self, filter: LibraryFilter, limit: usize) -> Vec<u64> {
+        if limit == 0 {
+            return Vec::new();
+        }
+        let mut ids = self.ids_for_filter(filter);
+        ids.retain(|id| {
+            self.tracks
+                .get(id)
+                .is_some_and(|track| track.play_count > 0)
+        });
+        let compare = |a: &u64, b: &u64| self.compare_most_played(*a, *b);
+        if ids.len() > limit {
+            ids.select_nth_unstable_by(limit, compare);
+            ids.truncate(limit);
+        }
+        ids.sort_unstable_by(compare);
+        ids
+    }
+
+    fn compare_most_played(&self, a: u64, b: u64) -> std::cmp::Ordering {
+        match (self.tracks.get(&a), self.tracks.get(&b)) {
+            (Some(ta), Some(tb)) => tb
+                .play_count
+                .cmp(&ta.play_count)
+                .then_with(|| track_tie_break(&self.sort_keys, (a, ta), (b, tb))),
+            _ => a.cmp(&b),
+        }
+    }
+
     fn ids_for_filter(&self, filter: LibraryFilter) -> Vec<u64> {
         match filter {
             LibraryFilter::Rated => self
@@ -218,13 +248,7 @@ impl Library {
                     .then_with(|| tie(a, b, ta, tb)),
                 _ => a.cmp(b),
             }),
-            SortMode::MostPlayed => ids.sort_by(|a, b| match (tracks.get(a), tracks.get(b)) {
-                (Some(ta), Some(tb)) => tb
-                    .play_count
-                    .cmp(&ta.play_count)
-                    .then_with(|| tie(a, b, ta, tb)),
-                _ => a.cmp(b),
-            }),
+            SortMode::MostPlayed => ids.sort_by(|a, b| self.compare_most_played(*a, *b)),
             // Shuffle is a deterministic hash permutation, so the render order is
             // stable across keystrokes; ties resolve by title and path.
             SortMode::Shuffle => ids.sort_by(|a, b| {

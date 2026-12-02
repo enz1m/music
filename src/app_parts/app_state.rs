@@ -13,6 +13,7 @@ pub(crate) struct MusicApp {
     pub(crate) album_projection: views::IdProvider,
     pub(crate) artist_projection: views::IdProvider,
     pub(crate) projection_key: std::cell::Cell<Option<(u64, LibraryFilter, SortMode)>>,
+    pub(crate) home_projection: std::cell::RefCell<views::HomeProjectionCache>,
     pub(crate) album_scroll: enzui_widgets::scroll_view::ScrollTranslation,
     /// Must outlive a `view` call: the album grid detects a column-count change
     /// by comparing the stored count against the one it resolves this frame.

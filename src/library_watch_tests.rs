@@ -19,7 +19,7 @@ use crate::library_watch::{
 };
 use crate::{Message, MusicApp};
 
-fn track(path: &str, title: &str, play_count: u32) -> Track {
+pub(crate) fn track(path: &str, title: &str, play_count: u32) -> Track {
     Track {
         id: 0,
         path: PathBuf::from(path),

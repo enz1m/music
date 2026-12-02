@@ -123,11 +123,91 @@ pub(crate) fn track_list_section<'a>(
     section.into()
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct HomeProjection {
+    ids: Vec<u64>,
+    most_played: Vec<u64>,
+    recently_played: Vec<u64>,
+    total_duration_secs: f64,
+}
+
+#[derive(PartialEq, Eq)]
+struct HomeProjectionKey {
+    index_revision: u64,
+    track_revision: u64,
+    stats_revision: u64,
+    sort_mode: SortMode,
+    filter: LibraryFilter,
+}
+
+#[derive(Default)]
+pub(crate) struct HomeProjectionCache {
+    entry: Option<(HomeProjectionKey, HomeProjection)>,
+}
+
+impl HomeProjectionCache {
+    pub(crate) fn get(
+        &mut self,
+        library: &Library,
+        sort_mode: SortMode,
+        filter: LibraryFilter,
+    ) -> &HomeProjection {
+        let key = HomeProjectionKey {
+            index_revision: library.revision(),
+            track_revision: library.track_identity_revision(),
+            stats_revision: library.track_stats_revision(),
+            sort_mode,
+            filter,
+        };
+        // Playlist membership can change between library revisions.
+        if matches!(filter, LibraryFilter::Playlist(_))
+            || self.entry.as_ref().is_none_or(|(cached, _)| *cached != key)
+        {
+            return &self
+                .entry
+                .insert((key, HomeProjection::build(library, sort_mode, filter)))
+                .1;
+        }
+        &self.entry.as_ref().expect("matching projection").1
+    }
+}
+
+impl HomeProjection {
+    fn build(library: &Library, sort_mode: SortMode, filter: LibraryFilter) -> Self {
+        let ids = library.ordered_tracks(sort_mode, filter);
+        let total_duration_secs = if filter == LibraryFilter::None {
+            library.total_duration()
+        } else {
+            ids.iter()
+                .filter_map(|id| library.tracks.get(id))
+                .map(|t| t.duration_secs)
+                .sum()
+        };
+        let most_played = if ids.is_empty() {
+            Vec::new()
+        } else {
+            library.most_played_ids(filter, 10)
+        };
+        let recently_played = if ids.is_empty() {
+            Vec::new()
+        } else {
+            library.recently_played_ids(filter, 10)
+        };
+        Self {
+            ids,
+            most_played,
+            recently_played,
+            total_duration_secs,
+        }
+    }
+}
+
 /// The Songs header's facts with their glyphs: the library's tracks, albums
 /// and length, or a filter's tracks and length.
-pub fn songs_stats(
+fn songs_stats_with_duration(
     library: &Library,
-    ids: &[u64],
+    track_count: usize,
+    total_duration_secs: f64,
     filter: LibraryFilter,
 ) -> Vec<(&'static str, String)> {
     if filter == LibraryFilter::None {
@@ -140,17 +220,12 @@ pub fn songs_stats(
                 "disc",
                 format_count(library.albums.len(), "album", "albums"),
             ),
-            ("clock", format_duration(library.total_duration())),
+            ("clock", format_duration(total_duration_secs)),
         ]
     } else {
-        let secs: f64 = ids
-            .iter()
-            .filter_map(|id| library.tracks.get(id))
-            .map(|t| t.duration_secs)
-            .sum();
         vec![
-            ("music", format_count(ids.len(), "track", "tracks")),
-            ("clock", format_duration(secs)),
+            ("music", format_count(track_count, "track", "tracks")),
+            ("clock", format_duration(total_duration_secs)),
         ]
     }
 }
@@ -159,16 +234,16 @@ pub fn songs_stats(
 /// and Add Folder live in the titlebar; library folders are managed in
 /// Settings › Library.
 #[allow(clippy::too_many_arguments)]
-pub fn home_view<'a>(
+pub(crate) fn home_view<'a>(
     library: &'a Library,
     playback: &PlaybackState,
     enz_theme: &'a EnzTheme,
-    sort_mode: SortMode,
     filter: LibraryFilter,
     expansion: TrackListExpansion,
+    projection: &HomeProjection,
 ) -> Element<'a, Message> {
     let sc = theme::secondary_text_color(enz_theme);
-    let ids = library.ordered_tracks(sort_mode, filter);
+    let ids = &projection.ids;
     let mut content = column![]
         .spacing(enz_theme.spacing.md())
         .padding(super::page_padding(enz_theme));
@@ -179,7 +254,9 @@ pub fn home_view<'a>(
         let mut header = row![]
             .spacing(enz_theme.spacing.lg())
             .align_y(Alignment::Center);
-        for (icon, fact) in songs_stats(library, &ids, filter) {
+        for (icon, fact) in
+            songs_stats_with_duration(library, ids.len(), projection.total_duration_secs, filter)
+        {
             header = header.push(
                 row![
                     enz_icon(icon)
@@ -213,18 +290,17 @@ pub fn home_view<'a>(
     if !ids.is_empty() {
         content = content.push(track_list_section(
             "Tracks",
-            &ids,
+            ids,
             library,
             playback,
             enz_theme,
             TrackListScope::Library,
             expansion,
         ));
-        let ranked = most_played_ids(library, filter, 10);
-        if !ranked.is_empty() {
+        if !projection.most_played.is_empty() {
             content = content.push(track_list_section(
                 "Most Played",
-                &ranked,
+                &projection.most_played,
                 library,
                 playback,
                 enz_theme,
@@ -232,11 +308,10 @@ pub fn home_view<'a>(
                 expansion,
             ));
         }
-        let recent = library.recently_played_ids(filter, 10);
-        if !recent.is_empty() {
+        if !projection.recently_played.is_empty() {
             content = content.push(track_list_section(
                 "Recently Played",
-                &recent,
+                &projection.recently_played,
                 library,
                 playback,
                 enz_theme,
@@ -280,4 +355,68 @@ pub fn home_view<'a>(
     }
 
     crate::views::page_scroll(content)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library_watch_tests::track;
+
+    #[test]
+    fn songs_refresh_after_library_and_view_changes() {
+        let mut library = Library::new();
+        let mut newer = track("/music/z.wav", "Z", 0);
+        newer.added_at += 1;
+        let z = library.add_track(newer);
+        let a = library.add_track(track("/music/a.wav", "A", 0));
+        library.reindex();
+        let mut cache = HomeProjectionCache::default();
+        let all = LibraryFilter::None;
+        let title = SortMode::Title;
+        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
+        assert_eq!(cache.get(&library, SortMode::Recent, all).ids, [z, a]);
+        let projection = cache.get(&library, SortMode::MostPlayed, all);
+        assert_eq!(projection.ids, [a, z]);
+        assert!(projection.most_played.is_empty());
+        assert!(projection.recently_played.is_empty());
+
+        library.credit_play(z, 100);
+        let projection = cache.get(&library, SortMode::MostPlayed, all);
+        assert_eq!(projection.ids, [z, a]);
+        assert_eq!(projection.most_played, [z]);
+        assert_eq!(projection.recently_played, [z]);
+        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
+        assert!(
+            cache
+                .get(&library, title, LibraryFilter::Rated)
+                .ids
+                .is_empty()
+        );
+        library.set_rating("/music/z.wav".into(), 5);
+        assert_eq!(cache.get(&library, title, LibraryFilter::Rated).ids, [z]);
+        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
+
+        let mut changed = track("/music/z.wav", "0", 0);
+        changed.duration_secs = 75.0;
+        assert_eq!(library.merge_scanned_track(changed), z);
+        library.reindex();
+        let projection = cache.get(&library, title, all);
+        assert_eq!(projection.ids, [z, a]);
+        assert_eq!(projection.total_duration_secs, 255.0);
+        let b = library.add_track(track("/music/b.wav", "B", 0));
+        assert_eq!(cache.get(&library, title, all).ids, [z, a, b]);
+        assert!(library.remove_track(z));
+        let projection = cache.get(&library, title, all);
+        assert_eq!(projection.ids, [a, b]);
+        assert!(projection.most_played.is_empty());
+        assert!(projection.recently_played.is_empty());
+
+        let playlist = library.create_playlist("Favorites".into()).unwrap();
+        let filter = LibraryFilter::Playlist(playlist);
+        assert!(cache.get(&library, title, filter).ids.is_empty());
+        library.add_track_to_playlist(playlist, a);
+        assert_eq!(cache.get(&library, title, filter).ids, [a]);
+        library.remove_track_from_playlist(playlist, a);
+        assert!(cache.get(&library, title, filter).ids.is_empty());
+    }
 }

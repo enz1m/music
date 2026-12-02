@@ -23,9 +23,11 @@ impl MusicApp {
                 &self.library,
                 &self.playback,
                 enz,
-                self.sort_mode,
                 self.filter,
                 self.track_list_expansion,
+                self.home_projection
+                    .borrow_mut()
+                    .get(&self.library, self.sort_mode, self.filter),
             ),
             View::Albums => views::albums_view(
                 &self.library,

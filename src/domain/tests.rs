@@ -81,3 +81,40 @@ fn one_host_file_reached_through_two_portal_grants_is_one_row() {
     assert_eq!(plain.merge_scanned_track(portal(opened_path)), direct);
     assert_eq!(plain.tracks.len(), 1);
 }
+
+#[test]
+fn partial_most_played_selection_matches_sorted_filter_order() {
+    let mut library = Library::new();
+    for (i, title) in ["a", "A", "A", "Z", "é", "É", "É", "z"]
+        .into_iter()
+        .enumerate()
+    {
+        let path = format!("/music/{}.wav", 7 - i);
+        let mut track = t(&path, title, "Artist", "Album", i as u64);
+        track.play_count = (i % 3 != 0) as u32;
+        library.add_track(track);
+        if i % 2 == 0 {
+            library.set_rating(path.into(), 5);
+        }
+    }
+    library.reindex();
+    for filter in [
+        LibraryFilter::None,
+        LibraryFilter::Rated,
+        LibraryFilter::Album(library.albums[0].id),
+    ] {
+        for limit in 0..=library.track_count() + 1 {
+            let expected: Vec<_> = library
+                .ordered_tracks(SortMode::MostPlayed, filter)
+                .into_iter()
+                .filter(|id| library.tracks[id].play_count > 0)
+                .take(limit)
+                .collect();
+            assert_eq!(
+                library.most_played_ids(filter, limit),
+                expected,
+                "{filter:?}, {limit}"
+            );
+        }
+    }
+}

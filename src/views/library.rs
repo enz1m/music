@@ -3,7 +3,8 @@ use super::*;
 #[path = "library_parts/home.rs"]
 mod home;
 pub(super) use home::track_list_section;
-pub use home::{ADD_FOLDER_ID, ADD_FOLDER_LABEL, REMOVE_FOLDER_LABEL, home_view};
+pub use home::{ADD_FOLDER_ID, ADD_FOLDER_LABEL, REMOVE_FOLDER_LABEL};
+pub(crate) use home::{HomeProjectionCache, home_view};
 pub(crate) use rows::filter_chip;
 pub(super) use rows::sort_control;
 pub use rows::{
@@ -16,23 +17,6 @@ pub(crate) use rows::{TRACK_ROW_PAD_Y, track_artwork};
 mod rows;
 
 use iced::widget::{column, row};
-
-/// The top-`limit` tracks by play count for the current filter, descending,
-/// with a title tie-break for a stable order. Unplayed tracks are excluded.
-pub fn most_played_ids(library: &Library, filter: LibraryFilter, limit: usize) -> Vec<u64> {
-    library
-        .ordered_tracks(SortMode::MostPlayed, filter)
-        .into_iter()
-        .filter(|id| {
-            library
-                .tracks
-                .get(id)
-                .map(|t| t.play_count > 0)
-                .unwrap_or(false)
-        })
-        .take(limit)
-        .collect()
-}
 
 // ---------------------------------------------------------------------------
 // Large-library projections
