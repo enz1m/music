@@ -32,7 +32,7 @@ curl = { version = "0.4.50", default-features = false, features = ["ssl"] }
 tokio = { version = "1", features = ["rt"] }
 
 lofty = "0.22"
-# Decodes a track's waveform for the now-playing seek bar (already linked by enzui-services).
+# Decode waveforms for the now-playing seek bar.
 gstreamer = "0.23"
 gstreamer-app = "0.23"
 # Watches the built-in Spotify player's (Soloist's) local WebSocket API.

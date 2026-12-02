@@ -158,8 +158,6 @@ pub(crate) struct MusicApp {
     /// `remaining_secs`.
     pub(crate) sleep_armed_preset: Option<SleepPreset>,
 
-    // Controlled overflow menus: the app owns `MenuState` and `MenuModel` and
-    // applies each `MenuButtonEvent` through `menu_button::apply_event`.
     /// Now-playing overflow menu state (open / highlighted row).
     pub(crate) now_playing_menu: MenuState,
     /// Now-playing overflow menu entries.
@@ -180,8 +178,7 @@ pub(crate) struct MusicApp {
     /// Whether the titlebar's `More actions` overflow menu is open.
     pub(crate) titlebar_overflow_open: bool,
 
-    // Podcasts surface state. Feed fetch runs on `PodcastService`'s bounded
-    // blocking workers through an injected transport.
+    // Podcast feed fetches run on bounded workers.
     pub(crate) subscribe_input: String,
     pub(crate) subscriptions: Vec<podcasts::PodcastFeed>,
     /// The bounded audited transport for the Radio Browser catalog fetch, with

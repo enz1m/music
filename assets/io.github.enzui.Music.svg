@@ -17,8 +17,6 @@
     </clipPath>
   </defs>
 
-  <!-- circle keyline; record r 46 on (64 64) (18..110); label r 18 with a printed ring at r 12; grooves r 40 / 34 / 28 / 23;
-       two light wedges between 200..215 deg and 20..35 deg -->
   <g filter="url(#enz-music-drop)">
     <circle cx="64" cy="64" r="46" fill="#262A33"/>
   </g>

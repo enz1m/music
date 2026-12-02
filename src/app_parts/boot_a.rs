@@ -33,8 +33,6 @@ impl MusicApp {
         let env = LibraryEnv::from_env();
         let resolver = enzui_core::app_data::AppDataResolver::from_env();
         if env.fixture.is_some() {
-            // Capture fixture: persistence is short-circuited, so the resolver
-            // and state path are unused.
             return Self::boot_persisting_with(
                 scan_settled,
                 start_playing,
@@ -43,8 +41,6 @@ impl MusicApp {
             );
         }
         if scan_settled {
-            // Settle gate: resolve synchronously so a capture shot is taken
-            // against a deterministic frame.
             let boot = match persistence::resolve_state_location(&resolver) {
                 Ok(path) => {
                     spotify::saved::note_new_profile(&path);
@@ -58,12 +54,10 @@ impl MusicApp {
         }
 
         let root = resolve_library_root_now(&env);
-        // `boot_tasks` still carries theme init and boot modal focus; only the
-        // folder scan and radio fetch wait for the settlement.
+        // The folder scan and radio fetch wait for persistence to settle.
         let (mut app, boot_tasks) = Self::boot_with(scan_settled, start_playing, Vec::new());
         app.fallback_folders = root.folders();
-        // Bring the audio backend up now so the settlement's
-        // `arm_restored_paused_source` has a pipeline to load into.
+        // The backend must exist before settlement can load a paused source.
         app.try_spawn_audio();
         // Resolve/ensure and the bounded read/parse run on a dedicated worker,
         // never on the async executor; the settlement stays generation-guarded.
@@ -128,14 +122,12 @@ impl MusicApp {
                         retire_identity,
                     }
                 }
-                // A refused root settles visibly with no worker read.
                 Err(refusal) => BootStateReport::root_refused(generation, refusal),
             }
         });
         Task::perform(task, move |settlement| {
             let report = settlement.into_result().unwrap_or_else(|_| {
-                // Cancelled, shut down, refused for capacity, or the worker
-                // panicked: settle to a disabled read-only session.
+                // Failed startup reads leave a read-only session.
                 BootStateReport::root_refused(generation, persistence::RootRefusal::Unusable)
             });
             Message::BootStateSettled(Box::new(report))
@@ -170,36 +162,25 @@ impl MusicApp {
             // once through the bounded managed service.
             app.start_restored_podcast_fetches();
         }
-        // Settle-gate path: every contributing track is already scanned, so
-        // finalize now. Stats go first so the resumed now-playing row shows its
-        // Most-Played rank on the first frame. The async path defers both until
-        // the last initial root's completion.
+        // Compute playback stats before finalizing restore so the first frame shows the resumed track's rank.
         if app.initial_scan_roots.is_empty() {
             app.finalize_pending_track_stats();
             app.finalize_pending_playback_session();
         }
-        // A document loaded from disk is already the baseline. Rebaselining to
-        // `bounded_half(&app)` would record restore-time cleanup (filtered
-        // favourites, dropped missing paths) as saved, so `Persist::prepare`
-        // would never rewrite the stale file. Only the no-bytes path primes the
-        // baseline, so open-and-close does not create a state file.
+        // Use the on-disk snapshot as baseline so restore-time cleanup remains eligible for saving.
         if doc.is_none() {
             persist.rebaseline(&app);
         }
         app.persist = persist;
         app.persistence_notice = Self::notice_for_origin(origin);
 
-        // Only the shipping boot starts audio; test boots must not spawn a
-        // GStreamer worker. A `MediaError` leaves `app.audio == None` and the
-        // transport shows a disclosure instead of pretending to play.
+        // Test boots must not start a GStreamer worker.
         app.try_spawn_audio();
 
         // Load a restored current track paused (session restore is load+seek,
         // never autoplay) so a later Play has a source.
         app.arm_restored_paused_source();
 
-        // The initial catalog fetch is a one-shot `Task::done`, so it arrives
-        // as an ordinary reducer message on the first frame.
         let radio_boot = Task::done(Message::RadioCatalogLoad);
         (app, Task::batch([scan, radio_boot]))
     }
@@ -285,8 +266,6 @@ impl MusicApp {
             self.finalize_pending_track_stats();
             self.finalize_pending_playback_session();
         }
-        // Audio is spawned once on the responsive boot before this settles; here
-        // only the restored paused source is armed (a no-op without a backend).
         self.arm_restored_paused_source();
 
         let opened = self.pump_desktop_paths();
