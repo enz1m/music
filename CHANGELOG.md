@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 — 2026-12-02
+
+- Large song libraries scroll and search faster.
+
 ## 0.2.1
 
 - Switch between your library and playback views with smoother sidebar transitions and easier-to-find view controls.

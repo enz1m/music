@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.5" date="2026-12-02">
+      <description><p>Large song libraries scroll and search faster.</p></description>
+    </release>
     <release version="0.2.4" date="2026-11-30">
       <description><p>Music skips keyring lookups for unsaved Spotify and Soloist credentials.</p><p>Re-selecting a track through a document grant keeps a single library entry.</p></description>
     </release>
