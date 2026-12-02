@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.6" date="2026-12-02">
+      <description><p>The Flatpak follows your system theme.</p></description>
+    </release>
     <release version="0.2.5" date="2026-12-02">
       <description><p>Large song libraries scroll and search faster.</p></description>
     </release>
