@@ -233,6 +233,7 @@ impl MusicApp {
             | Message::DesktopFilesOpened(..)
             | Message::A11yWake(..)
             | Message::AudioServiceWake(..)
+            | Message::AudioBootSettled(_)
             | Message::MprisCallWake(..)
             | Message::MprisConnectSettled(_)
             | Message::MprisLifecycleWake

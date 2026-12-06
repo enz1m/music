@@ -237,6 +237,9 @@ impl MusicApp {
         let opened_path = path.clone();
         let admitted = {
             let Some(audio) = self.audio.as_mut() else {
+                if self.audio_boot_pending {
+                    self.pending_audio_load = Some(PendingAudioLoad::Local { track_id, autoplay });
+                }
                 return;
             };
             if autoplay {
@@ -718,6 +721,8 @@ impl MusicApp {
                     eprintln!("music audio: radio load refused: {refused}");
                 }
             }
+        } else if self.audio_boot_pending {
+            self.pending_audio_load = Some(PendingAudioLoad::Station(id));
         }
     }
 

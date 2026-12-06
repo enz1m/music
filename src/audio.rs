@@ -17,6 +17,7 @@
 //! [`CompletionReason::ThresholdCrossed`] fires at most once per generation.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use enzui_core::url_policy::{UrlPolicy, UrlVerdict};
@@ -87,6 +88,49 @@ pub enum LoadRemoteError {
     Url(UrlVerdict),
     /// The service refused admission (channel full or disconnected).
     Load(LoadRefused),
+}
+
+/// One-shot delivery slot for the off-thread audio backend boot.
+#[derive(Clone)]
+pub struct AudioBootDelivery {
+    slot: Arc<Mutex<Option<Result<(Playback, AudioEventReceiver), MediaError>>>>,
+}
+
+impl std::fmt::Debug for AudioBootDelivery {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AudioBootDelivery")
+            .finish_non_exhaustive()
+    }
+}
+
+impl AudioBootDelivery {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            slot: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    pub fn store(&self, result: Result<(Playback, AudioEventReceiver), MediaError>) {
+        *self
+            .slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(result);
+    }
+
+    pub fn take(&self) -> Option<Result<(Playback, AudioEventReceiver), MediaError>> {
+        self.slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+    }
+}
+
+impl Default for AudioBootDelivery {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 // Playback

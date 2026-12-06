@@ -40,7 +40,9 @@ impl MusicApp {
                 }
                 return self.drain_mpris_calls();
             }
-            Message::MprisConnectSettled(_) | Message::MprisLifecycleWake => {}
+            Message::AudioBootSettled(_)
+            | Message::MprisConnectSettled(_)
+            | Message::MprisLifecycleWake => {}
             Message::Theme(event) => {
                 let before = self.themes.theme_generation();
                 let task = self.themes.update(*event);

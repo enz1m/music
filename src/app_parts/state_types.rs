@@ -16,6 +16,14 @@ pub(crate) enum PersistenceNotice {
     SaveFailed(String),
 }
 
+/// A playback source request deferred while the audio backend is still booting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PendingAudioLoad {
+    Local { track_id: u64, autoplay: bool },
+    Station(u64),
+    Episode { feed_url: String, guid: String },
+}
+
 /// The source-open admitted to the audio backend at load time.
 ///
 /// Binds a media generation to the exact durable track it named so a later

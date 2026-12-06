@@ -12,6 +12,9 @@ impl MusicApp {
         self.radio_catalog_service.shutdown();
         self.track_details_service.shutdown();
         self.mpris.begin_close();
+        if let Some(owner) = self.audio_boot_owner.as_mut() {
+            owner.shutdown();
+        }
         // Stop playlist portal admission and cancel the expendable
         // import; an accepted export publication that reached this point has
         // already settled (close vetoes until then). The playlist owner's own

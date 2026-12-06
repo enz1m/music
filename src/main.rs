@@ -430,8 +430,8 @@ pub(crate) use state_types::{
     AuthorityRefresh, BootStateReport, DISCARD_AND_CLOSE_ACTION, FOLDER_FAILURE_BANNER_ID,
     FOLDER_FAILURE_RETRY_ACTION, FOLDER_FAILURE_TITLE, LIBRARY_STATUS_COALESCE_KEY,
     PERSISTENCE_RETIRE_ACTION, PERSISTENCE_RETRY_ACTION, PLAYLIST_ID_EXHAUSTED_STATUS,
-    PendingSourceOpen, PersistenceNotice, ReacquireKind, ReacquireOutcome, RestoreIntent,
-    TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
+    PendingAudioLoad, PendingSourceOpen, PersistenceNotice, ReacquireKind, ReacquireOutcome,
+    RestoreIntent, TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
 };
 
 fn main() -> iced::Result {

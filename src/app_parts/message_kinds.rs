@@ -13,6 +13,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::Center(..) => "Center",
             Self::A11yWake(..) => "A11yWake",
             Self::AudioServiceWake(..) => "AudioServiceWake",
+            Self::AudioBootSettled(..) => "AudioBootSettled",
             Self::MprisConnectSettled(..) => "MprisConnectSettled",
             Self::MprisCallWake(..) => "MprisCallWake",
             Self::MprisLifecycleWake => "MprisLifecycleWake",

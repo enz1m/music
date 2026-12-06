@@ -354,8 +354,8 @@ impl MusicApp {
                         // restored local track.
                         self.playback.position_secs = secs;
                     }
-                    if let (Some(audio), Some(url)) = (self.audio.as_mut(), episode_url) {
-                        match audio.load_remote_and_autoplay(&url, &mut self.media) {
+                    if let (Some(audio), Some(url)) = (self.audio.as_mut(), episode_url.as_deref()) {
+                        match audio.load_remote_and_autoplay(url, &mut self.media) {
                             Ok(generation) => {
                                 self.sync_playback_generation_from_media();
                                 self.mpris_source = Some(MprisSourceIdentity::Episode {
@@ -382,6 +382,8 @@ impl MusicApp {
                                 self.post_folder_status(reason.to_string(), ToastTone::Warning);
                             }
                         }
+                    } else if self.audio_boot_pending && episode_url.is_some() {
+                        self.pending_audio_load = Some(PendingAudioLoad::Episode { feed_url, guid });
                     }
                 }
             }

@@ -19,6 +19,7 @@ pub enum Message {
     /// The wake carries only its generation; the reducer drains the receiver
     /// and turns each outcome into transport, queue or error follow-ups.
     AudioServiceWake(enzui_services::media::AudioServiceWake),
+    AudioBootSettled(audio::AudioBootDelivery),
     MprisConnectSettled(mpris_runtime::ConnectDelivery),
     MprisCallWake(enzui_services::media::mpris::zbus_transport::MprisCallWake),
     MprisLifecycleWake,

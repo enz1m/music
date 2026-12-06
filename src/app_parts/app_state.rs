@@ -35,6 +35,9 @@ pub(crate) struct MusicApp {
     /// The event receiver paired with [`Self::audio`]; `None` installs no wake
     /// source.
     pub(crate) audio_receiver: Option<enzui_services::media::AudioEventReceiver>,
+    pub(crate) audio_boot_pending: bool,
+    pub(crate) audio_boot_owner: Option<enzui_core::blocking_task::BlockingTaskOwner>,
+    pub(crate) pending_audio_load: Option<PendingAudioLoad>,
     pub(crate) mpris: mpris_runtime::Runtime,
     pub(crate) mpris_source: Option<MprisSourceIdentity>,
     /// Autosave handle. Every test constructor leaves this inert; only the

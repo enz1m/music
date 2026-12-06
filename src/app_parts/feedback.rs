@@ -196,9 +196,9 @@ impl MusicApp {
         )
     }
 
-    /// The missing audio service, disclosed even before a track is selected.
+    /// The missing audio service, disclosed once audio initialization has settled.
     fn audio_output_notice(&self) -> Option<ServiceNotice> {
-        self.audio.is_none().then(|| {
+        (!self.audio_boot_pending && self.audio.is_none()).then(|| {
             ServiceNotice::new(
                 NO_AUDIO_OUTPUT_NOTICE_ID,
                 crate::i18n::tr("music-no-audio-output-title"),

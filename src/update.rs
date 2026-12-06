@@ -76,6 +76,7 @@ impl MusicApp {
                     | Message::MprisConnectSettled(_)
                     | Message::MprisCallWake(_)
                     | Message::MprisLifecycleWake
+                    | Message::AudioBootSettled(_)
                     | Message::AudioServiceWake(..)
                     | Message::SleepTick
                     | Message::PlaybackCompleted { .. }
@@ -114,6 +115,13 @@ impl MusicApp {
             }
             #[cfg(feature = "center")]
             Message::Center(event) => self.center_event(event),
+            Message::AudioBootSettled(delivery) => {
+                let task = self.finish_audio_boot(&delivery);
+                if let Some(close) = self.maybe_finish_close() {
+                    return Task::batch([task, close]);
+                }
+                task
+            }
             Message::MprisConnectSettled(delivery) => {
                 self.mpris.finish_connect(&delivery);
                 if let Some(close) = self.maybe_finish_close() {
