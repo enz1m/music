@@ -3,12 +3,12 @@ use super::*;
 #[path = "library_parts/home.rs"]
 mod home;
 pub(super) use home::track_list_section;
-pub use home::{ADD_FOLDER_ID, ADD_FOLDER_LABEL, REMOVE_FOLDER_LABEL};
+pub use home::ADD_FOLDER_ID;
 pub(crate) use home::{HomeProjectionCache, home_view};
 pub(crate) use rows::filter_chip;
 pub(super) use rows::sort_control;
 pub use rows::{
-    MAIN_MENU_TOOLTIP, NOW_PLAYING_MENU_LABEL, QUEUE_TOGGLE_ICON, QUEUE_TOGGLE_ID, SEARCH_ICON,
+    QUEUE_TOGGLE_ICON, QUEUE_TOGGLE_ID, SEARCH_ICON,
     SEARCH_ICON_ID, album_card, now_playing_menu_trigger_id, queue_toggle_label, sort_albums,
     sort_applies_to, sort_artists, sort_trigger_label, track_row,
 };
@@ -395,13 +395,17 @@ pub fn albums_view<'a>(
         // A filtered-to-nothing state and an empty library are distinct; showing
         // the wrong one reads as data loss.
         let el = if matches!(filter, LibraryFilter::None) {
-            empty_state("disc", "No albums yet", "Your library has no albums yet.")
+            empty_state(
+                "disc",
+                crate::i18n::tr("music-no-albums-yet"),
+                crate::i18n::tr("music-library-no-albums"),
+            )
         } else {
             let q = filter_display_value(filter, library).unwrap_or_default();
             empty_state_owned(
                 "disc",
                 format_no_matches_for(&q),
-                "Try clearing the filter.".to_string(),
+                crate::i18n::text("music-try-clearing-filter"),
             )
         };
         content = content.push(el);
@@ -441,11 +445,7 @@ pub fn albums_view<'a>(
 /// `podcasts::format_episode_count`: `"No {plural}"`, `"1 {singular}"`, or
 /// `"{n} {plural}"`.
 pub fn format_count(n: usize, singular: &str, plural: &str) -> String {
-    match n {
-        0 => format!("No {plural}"),
-        1 => format!("1 {singular}"),
-        n => format!("{n} {plural}"),
-    }
+    crate::i18n::format_count(n, singular, plural)
 }
 
 /// The `"N albums · M tracks"` subtitle shared by the Artists and Genres rows,
@@ -487,8 +487,8 @@ pub fn artists_view<'a>(
     if library.artists.is_empty() {
         content = content.push(empty_state(
             "mic",
-            "No artists yet",
-            "Your library has no artists yet.",
+            crate::i18n::tr("music-no-artists-yet"),
+            crate::i18n::tr("music-library-no-artists"),
         ));
         return crate::views::page_scroll(content);
     }
@@ -583,8 +583,8 @@ pub fn genres_view<'a>(library: &'a Library, enz_theme: &'a EnzTheme) -> Element
     if library.genres.is_empty() {
         content = content.push(empty_state(
             "music",
-            "No genres",
-            "Your library has no genres yet.",
+            crate::i18n::tr("music-no-genres"),
+            crate::i18n::tr("music-library-no-genres"),
         ));
         return crate::views::page_scroll(content);
     }
@@ -632,7 +632,11 @@ pub fn genres_view<'a>(library: &'a Library, enz_theme: &'a EnzTheme) -> Element
         .id(genre_row_id.clone())
         .context_id(crate::context_menu::context_target_id(&genre_row_id))
         .on_context(move |at| Message::OpenContextMenu(ContextTarget::Genre(genre_id), at))
-        .context_label(format!("{genre_name} actions"))
+        .context_label({
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("name", genre_name.as_str());
+            crate::i18n::text_with("music-item-actions", &args)
+        })
         .into();
         content = content.push(genre_el);
     }
@@ -674,8 +678,8 @@ pub fn tags_view<'a>(library: &'a Library, enz_theme: &'a EnzTheme) -> Element<'
     if library.tags.is_empty() {
         content = content.push(empty_state(
             "tag",
-            "No tags found",
-            "Your library has no tags yet.",
+            crate::i18n::tr("music-no-tags-found"),
+            crate::i18n::tr("music-library-no-tags"),
         ));
         return crate::views::page_scroll(content);
     }

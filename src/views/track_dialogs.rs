@@ -33,7 +33,7 @@ pub fn track_info_overlay<'a>(
     let tc = theme::text_color(enz);
     let sc = theme::secondary_text_color(enz);
 
-    let title: Element<'a, Message> = enz_text(TRACK_INFO_DIALOG_TITLE)
+    let title: Element<'a, Message> = enz_text(crate::i18n::text("music-track-info-title"))
         .size(TextSize::Title3)
         .color(tc)
         .into_element();
@@ -42,8 +42,8 @@ pub fn track_info_overlay<'a>(
     let page = details.map(|details| details.page).unwrap_or_default();
     let path = track.path.clone();
     let rating = enz_radio_group(
-        "Your rating out of 5",
-        &["Unrated", "1", "2", "3", "4", "5"],
+        crate::i18n::tr("music-rating-out-of-5"),
+        crate::i18n::rating_options(),
         Some(usize::from(rating)),
         move |rating| Message::SetTrackRating(path.clone(), rating),
     )
@@ -52,8 +52,8 @@ pub fn track_info_overlay<'a>(
     .id(iced::advanced::widget::Id::new("music-track-rating"))
     .into_element();
     let pages = enz_radio_group(
-        "Track details",
-        &["Info", "Lyrics", "Tags"],
+        crate::i18n::tr("music-track-details"),
+        crate::i18n::track_page_options(),
         Some(match page {
             Page::Info => 0,
             Page::Lyrics => 1,
@@ -87,7 +87,7 @@ pub fn track_info_overlay<'a>(
                     }
                 };
                 if fields.is_some_and(|fields| fields.is_empty()) {
-                    metadata = metadata.push(enz_text("No tags found."));
+                    metadata = metadata.push(enz_text(crate::i18n::text("music-no-tags-found-dot")));
                 }
                 for (key, value) in fields.into_iter().flatten() {
                     metadata = metadata.push(
@@ -121,25 +121,33 @@ pub fn track_info_overlay<'a>(
             },
         },
         Some(State::Loading) => {
-            metadata = metadata.push(enz_text("Loading track details…")).push(
-                enz_button("Cancel inspection", Message::TrackDetailsCancel)
+            metadata = metadata
+                .push(enz_text(crate::i18n::text("music-loading-track-details")))
+                .push(
+                    enz_button(
+                        crate::i18n::text("music-cancel-inspection"),
+                        Message::TrackDetailsCancel,
+                    )
                     .id(iced::advanced::widget::Id::new(
                         "music-track-details-cancel",
                     ))
                     .kind(ButtonKind::Quiet)
                     .into_element(),
-            );
+                );
         }
         Some(State::Failed(error)) => metadata = metadata.push(enz_text(error.label())),
-        None => metadata = metadata.push(enz_text("Load this track to inspect its metadata.")),
+        None => metadata = metadata.push(enz_text(crate::i18n::text("music-load-track-metadata"))),
     }
     metadata = metadata.push(
-        enz_button("Reload details", Message::TrackDetailsReload)
-            .id(iced::advanced::widget::Id::new(
-                "music-track-details-reload",
-            ))
-            .kind(ButtonKind::Quiet)
-            .into_element(),
+        enz_button(
+            crate::i18n::text("music-reload-details"),
+            Message::TrackDetailsReload,
+        )
+        .id(iced::advanced::widget::Id::new(
+            "music-track-details-reload",
+        ))
+        .kind(ButtonKind::Quiet)
+        .into_element(),
     );
 
     let body: Element<'a, Message> = enz_scroll_view(metadata)
@@ -148,7 +156,8 @@ pub fn track_info_overlay<'a>(
         .id(iced::advanced::widget::Id::new("music-track-info-scroll"))
         .into();
 
-    let close_btn: Element<'a, Message> = enz_button("Close", Message::ShowTrackInfo(None))
+    let close_btn: Element<'a, Message> =
+        enz_button(crate::i18n::text("music-close"), Message::ShowTrackInfo(None))
         .kind(ButtonKind::Accent)
         .size(ButtonSize::Sm)
         .id(iced::advanced::widget::Id::new("music-track-info-close"))
@@ -194,25 +203,28 @@ pub fn sleep_timer_overlay<'a>(
 ) -> Element<'a, Message> {
     let enz = enz_theme;
 
-    let title_el: Element<'a, Message> = enz_text("Sleep timer")
+    let title_el: Element<'a, Message> = enz_text(crate::i18n::text("music-sleep-timer"))
         .size(TextSize::Title3)
         .color(theme::text_color(enz))
         .into_element();
 
     let presets: Element<'a, Message> = enz_radio_group(
-        "Stop playback after",
-        SLEEP_PRESET_LABELS,
+        crate::i18n::tr("music-sleep-stop-after"),
+        crate::i18n::sleep_preset_labels(),
         armed_preset.and_then(SleepPreset::index),
         Message::SleepArm,
     )
     .id(iced::advanced::widget::Id::new("music-sleep-presets"))
     .into_element();
 
-    let fade: Element<'a, Message> =
-        enz_checkbox(fade_choice, "Fade out at the end", Message::SleepSetFade)
-            .description("Ramp the volume down over the final 20 seconds.")
-            .id(iced::advanced::widget::Id::new("music-sleep-fade"))
-            .into_element();
+    let fade: Element<'a, Message> = enz_checkbox(
+        fade_choice,
+        crate::i18n::text("music-sleep-fade-out"),
+        Message::SleepSetFade,
+    )
+    .description(crate::i18n::text("music-sleep-fade-description"))
+    .id(iced::advanced::widget::Id::new("music-sleep-fade"))
+    .into_element();
 
     let mut status_col = column![].spacing(enz.spacing.xs());
     match timer {
@@ -224,7 +236,9 @@ pub fn sleep_timer_overlay<'a>(
             let line = if fading {
                 sleep_fade_status(timer).unwrap_or_default()
             } else {
-                format!("Stopping in {}", format_duration(remaining_secs))
+                let mut args = enzui_core::localization::Arguments::new();
+                args.set("time", format_duration(remaining_secs));
+                crate::i18n::text_with("music-sleep-stopping-in", &args)
             };
             status_col = status_col.push(
                 enz_text(line)
@@ -237,7 +251,7 @@ pub fn sleep_timer_overlay<'a>(
             let line = if fading {
                 sleep_fade_status(timer).unwrap_or_default()
             } else {
-                "End of track".to_string()
+                crate::i18n::text("music-sleep-end-of-track-short")
             };
             status_col = status_col.push(
                 enz_text(line)
@@ -249,7 +263,7 @@ pub fn sleep_timer_overlay<'a>(
     }
     if timer.is_armed() {
         status_col = status_col.push(
-            enz_button("Cancel timer", Message::SleepCancel)
+            enz_button(crate::i18n::text("music-sleep-cancel"), Message::SleepCancel)
                 .kind(ButtonKind::Quiet)
                 .id(iced::advanced::widget::Id::new("music-sleep-cancel"))
                 .into_element(),
@@ -258,7 +272,7 @@ pub fn sleep_timer_overlay<'a>(
 
     let footer = row![
         h_space(),
-        enz_button("Done", Message::ToggleSleepTimer)
+        enz_button(crate::i18n::text("music-done"), Message::ToggleSleepTimer)
             .kind(ButtonKind::Accent)
             .id(iced::advanced::widget::Id::new("music-sleep-done"))
             .into_element(),

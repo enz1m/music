@@ -37,11 +37,14 @@ fn current_availability_disclosure<'a>(
         .id_prefix("music-track-availability")
         .width(Length::Fill)
         .into_element();
-    let rescan = enz_button("Rescan", Message::RescanTrack(id))
+    let rescan = enz_button(crate::i18n::text("music-action-rescan"), Message::RescanTrack(id))
         .kind(ButtonKind::Quiet)
         .size(ButtonSize::Sm)
         .into_element();
-    let remove = enz_button("Remove from library", Message::RemoveTrack(id))
+    let remove = enz_button(
+        crate::i18n::text("music-action-remove-from-library"),
+        Message::RemoveTrack(id),
+    )
         .kind(ButtonKind::QuietDestructive)
         .size(ButtonSize::Sm)
         .into_element();
@@ -92,7 +95,7 @@ fn lyrics_block<'a>(
             .center_x(Length::Fixed(width))
             .center_y(Length::Fixed(height))
             .into(),
-        Lyrics::Missing => note("No lyrics found for this song."),
+        Lyrics::Missing => note(crate::i18n::tr("music-lyrics-missing")),
         Lyrics::Found {
             lines,
             synced: true,
@@ -191,9 +194,9 @@ impl RemoteView<'_> {
             playing: s.playing,
             shuffle: s.shuffle,
             repeat: match s.repeat {
-                Repeat::Off => ("repeat", "Repeat off", false),
-                Repeat::Context => ("repeat", "Repeat all", true),
-                Repeat::Track => ("repeat-1", "Repeat one", true),
+                Repeat::Off => ("repeat", crate::i18n::tr("music-repeat-off"), false),
+                Repeat::Context => ("repeat", crate::i18n::tr("music-repeat-all"), true),
+                Repeat::Track => ("repeat-1", crate::i18n::tr("music-repeat-one"), true),
             },
             connecting: false,
             full: true,
@@ -219,9 +222,9 @@ impl Transport {
             playing: playback.playing,
             shuffle: playback.shuffle,
             repeat: match playback.repeat {
-                crate::RepeatMode::Off => ("repeat", "Repeat off", false),
-                crate::RepeatMode::All => ("repeat", "Repeat all", true),
-                crate::RepeatMode::One => ("repeat-1", "Repeat one", true),
+                crate::RepeatMode::Off => ("repeat", crate::i18n::tr("music-repeat-off"), false),
+                crate::RepeatMode::All => ("repeat", crate::i18n::tr("music-repeat-all"), true),
+                crate::RepeatMode::One => ("repeat-1", crate::i18n::tr("music-repeat-one"), true),
             },
             connecting: !has_track && playback.stream_phase == crate::StreamPhase::Loading,
             full: has_track,
@@ -378,7 +381,7 @@ pub fn now_playing_panel<'a>(
         (Some(r), ..) => r.spotify.track.name.clone(),
         (None, Some(t), _) => t.display_title().to_string(),
         (None, None, Some(s)) => s.title.clone(),
-        (None, None, None) => "Nothing playing".into(),
+        (None, None, None) => crate::i18n::text("music-player-nothing-playing"),
     };
     let artist_str = match (remote, track, stream) {
         (Some(r), ..) => r.spotify.track.artist_names(),
@@ -456,7 +459,7 @@ pub fn now_playing_panel<'a>(
     // and remaining time under it. A live station has no position to seek.
     let seek: Element<'a, Message> = if live {
         container(
-            enz_text("Live")
+            enz_text(crate::i18n::text("music-player-live"))
                 .size(TextSize::Caption)
                 .color(sc)
                 .align(TextAlign::Center)
@@ -493,9 +496,9 @@ pub fn now_playing_panel<'a>(
         actions = actions.push(transport_icon_sized(
             if liked { "heart.fill" } else { "heart" },
             if liked {
-                "Remove from Liked Songs"
+                crate::i18n::tr("music-spotify-remove-liked")
             } else {
-                "Add to Liked Songs"
+                crate::i18n::tr("music-spotify-add-liked")
             },
             Message::Spotify(crate::spotify::Event::ToggleSaved(
                 r.spotify.track.uri.clone(),
@@ -505,9 +508,9 @@ pub fn now_playing_panel<'a>(
             enz_theme,
         ));
         let label = if r.spotify.lyrics_shown {
-            "Hide lyrics"
+            crate::i18n::tr("music-lyrics-hide")
         } else {
-            "Show lyrics"
+            crate::i18n::tr("music-lyrics-show")
         };
         actions = actions.push(
             enzui_widgets::toolbar_icon::enz_toolbar_icon(
@@ -527,7 +530,7 @@ pub fn now_playing_panel<'a>(
     } else if has_track {
         actions = actions.push(transport_icon_sized(
             "list-plus",
-            "Add current track to playlist",
+            crate::i18n::tr("music-player-add-to-playlist"),
             Message::OpenPlaylistPicker(PickerTarget::CurrentTrack),
             36.0,
             enzui_core::identity::derive_id("music-player", "add-to-playlist"),
@@ -537,7 +540,7 @@ pub fn now_playing_panel<'a>(
     actions = actions.push(Space::new().width(Length::Fill));
     if let Some(r) = remote {
         let device = if r.spotify.local {
-            "This computer".to_owned()
+            crate::i18n::text("music-spotify-this-computer")
         } else {
             r.spotify.device.unwrap_or("Spotify").to_owned()
         };
@@ -557,7 +560,7 @@ pub fn now_playing_panel<'a>(
     if remote.is_none() && has_track && !playback.queue.is_empty() {
         actions = actions.push(transport_icon_sized(
             "list-music",
-            "Up Next",
+            crate::i18n::tr("music-view-up-next"),
             Message::SelectView(View::Queue),
             36.0,
             enzui_core::identity::derive_id("music-player", "up-next"),
@@ -595,8 +598,8 @@ pub fn now_playing_panel<'a>(
     } else {
         container(empty_state(
             "music-2",
-            "Pick a track to start listening",
-            "Choose an album, artist or track from the library to start playback.",
+            crate::i18n::tr("music-player-empty-title"),
+            crate::i18n::tr("music-player-empty-body"),
         ))
         .width(content_w)
         .into()
@@ -831,7 +834,7 @@ fn waveform_seek<'a>(
     // A drag previews and seeks once on release; a click or key seeks at once.
     .on_drag_start(Message::SeekDragStart)
     .on_release(Message::SeekCommit)
-    .aria_label("Seek")
+    .aria_label(crate::i18n::tr("music-player-seek"))
     .id(enzui_core::identity::derive_id("music-player", "seek"))
     .enabled(seekable)
     .tokens(tokens)
@@ -957,9 +960,9 @@ impl iced::widget::canvas::Program<Message> for Waveform<'_> {
 fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     use enzui_widgets::toolbar_icon::enz_toolbar_icon;
     let (icon, label) = if state.playing {
-        ("pause", "Pause")
+        ("pause", crate::i18n::tr("music-transport-pause"))
     } else {
-        ("play", "Play")
+        ("play", crate::i18n::tr("music-transport-play"))
     };
     let connecting = state.connecting;
     let play: Element<'a, Message> = if connecting {
@@ -996,9 +999,9 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
             .id(enzui_core::identity::derive_id("music-np", key))
     };
     let shuffle_label = if state.shuffle {
-        "Shuffle on"
+        crate::i18n::tr("music-shuffle-on")
     } else {
-        "Shuffle off"
+        crate::i18n::tr("music-shuffle-off")
     };
     let (repeat_icon, repeat_label, repeat_on) = state.repeat;
     row![
@@ -1008,13 +1011,19 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
         Space::new().width(Length::Fill),
         small(
             "skip-back",
-            "Previous track",
+            crate::i18n::tr("music-transport-previous"),
             Message::PreviousTrack,
             "previous"
         )
         .into_element(),
         play,
-        small("skip-forward", "Next track", Message::NextTrack, "next").into_element(),
+        small(
+            "skip-forward",
+            crate::i18n::tr("music-transport-next"),
+            Message::NextTrack,
+            "next"
+        )
+        .into_element(),
         Space::new().width(Length::Fill),
         small(repeat_icon, repeat_label, Message::CycleRepeat, "repeat")
             .active(repeat_on)
@@ -1039,9 +1048,9 @@ fn volume_row<'a>(
 ) -> Element<'a, Message> {
     let silent = muted || volume <= 0.0;
     let (icon, label) = if silent {
-        ("volume-x", "Unmute")
+        ("volume-x", crate::i18n::tr("music-volume-unmute"))
     } else {
-        ("volume-1", "Mute")
+        ("volume-1", crate::i18n::tr("music-volume-mute"))
     };
     let slider = enz_slider(0.0..=1.0, if muted { 0.0 } else { volume }, |volume| {
         Message::SetVolume(f64::from(volume))
@@ -1056,7 +1065,7 @@ fn volume_row<'a>(
         },
         ..enzui_widgets::slider::SliderTokens::from_palette(&enz_theme.palette)
     })
-    .aria_label("Volume")
+    .aria_label(crate::i18n::tr("music-volume"))
     .id(enzui_core::identity::derive_id("music-player", "volume"))
     .track_height(10.0)
     .thumb_width(20.0)
@@ -1110,8 +1119,8 @@ pub fn compact_now_playing_sheet<'a>(
         Message::NowPlayingSheet(SheetEvent::Dismissed(DismissCause::CloseButton)),
     )
     .size(40.0, enz_theme.sizing.icon_md)
-    .aria_label("Close now playing")
-    .tooltip("Close")
+    .aria_label(crate::i18n::tr("music-player-close-now-playing"))
+    .tooltip(crate::i18n::tr("music-close"))
     .into_element();
     let close_row = container(close)
         .center_x(Length::Fill)
@@ -1205,7 +1214,7 @@ pub fn mini_player<'a>(
         (Some(r), ..) => r.spotify.track.name.clone(),
         (None, Some(t), _) => t.display_title().to_string(),
         (None, None, Some(s)) => s.title.clone(),
-        (None, None, None) => "No Track".into(),
+        (None, None, None) => crate::i18n::text("music-player-no-track"),
     };
     let artist_str = match (remote, track, stream) {
         (Some(r), ..) => r.spotify.track.artist_names(),
@@ -1215,9 +1224,9 @@ pub fn mini_player<'a>(
     };
 
     let (icon, label) = if transport.playing {
-        ("pause", "Pause")
+        ("pause", crate::i18n::tr("music-transport-pause"))
     } else {
-        ("play", "Play")
+        ("play", crate::i18n::tr("music-transport-play"))
     };
     // A round toolbar control one step larger than its neighbours, with a
     // glyph sized to it (a pill button drew an 8 px glyph in an oval).
@@ -1240,9 +1249,9 @@ pub fn mini_player<'a>(
     // Shuffle and repeat flank the transport for library playback; each
     // shows its state as the control's active look.
     let shuffle_label = if transport.shuffle {
-        "Shuffle on"
+        crate::i18n::tr("music-shuffle-on")
     } else {
-        "Shuffle off"
+        crate::i18n::tr("music-shuffle-off")
     };
     let shuffle_ctl: Element<'a, Message> =
         enzui_widgets::toolbar_icon::enz_toolbar_icon("shuffle", Message::ToggleShuffle)
@@ -1266,7 +1275,7 @@ pub fn mini_player<'a>(
             shuffle_ctl,
             transport_icon_sized(
                 "skip-back",
-                "Previous track",
+                crate::i18n::tr("music-transport-previous"),
                 Message::PreviousTrack,
                 32.0,
                 enzui_core::identity::derive_id("music-player", "previous"),
@@ -1275,7 +1284,7 @@ pub fn mini_player<'a>(
             play_ctl,
             transport_icon_sized(
                 "skip-forward",
-                "Next track",
+                crate::i18n::tr("music-transport-next"),
                 Message::NextTrack,
                 32.0,
                 enzui_core::identity::derive_id("music-player", "next"),
@@ -1373,7 +1382,7 @@ pub fn mini_player<'a>(
             ..enzui_widgets::pressable::PressableTokens::from_palette(&enz_theme.palette)
         })
         .id(enzui_core::identity::derive_id("music-mini", "open"))
-        .aria_label("Open now playing")
+        .aria_label(crate::i18n::tr("music-player-open-now-playing"))
         .into_element();
     frosted_bar(open, BarEdge::Top)
 }

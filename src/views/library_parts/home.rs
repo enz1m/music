@@ -22,17 +22,22 @@ pub const REMOVE_FOLDER_LABEL: &str = "Remove folder";
 ///
 /// It carries the total, so the user learns how much was withheld.
 pub fn format_show_all_tracks(total: usize) -> String {
-    format!("Show all {total} tracks")
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("total", total as u64);
+    crate::i18n::text_with("music-show-all-tracks", &args)
 }
 
 /// The caption beside a track-list heading: `"50 of 120 shown"` while
 /// truncated, `"120 shown"` when complete, never a clamped
 /// `format!("{} shown", ids.len().min(50))`.
 pub fn format_track_list_caption(visible: usize, total: usize) -> String {
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("total", total as u64);
     if visible < total {
-        format!("{visible} of {total} shown")
+        args.set("visible", visible as u64);
+        crate::i18n::text_with("music-shown-of-total", &args)
     } else {
-        format!("{total} shown")
+        crate::i18n::text_with("music-total-shown", &args)
     }
 }
 
@@ -60,10 +65,16 @@ pub(crate) fn track_list_section<'a>(
 
     let mut section = column![].spacing(enz_theme.spacing.sm());
     let library_list = heading == "Tracks" && scope == TrackListScope::Library;
+    let display_heading = match heading {
+        "Tracks" => crate::i18n::text("music-section-tracks"),
+        "Most Played" => crate::i18n::text("music-section-most-played"),
+        "Recently Played" => crate::i18n::text("music-section-recently-played"),
+        other => other.to_owned(),
+    };
     if !library_list {
         section = section.push(
             row![
-                enz_text(heading.to_string())
+                enz_text(display_heading)
                     .size(TextSize::Title3)
                     .color(tc)
                     // Section rung under the page title in the titlebar.
@@ -323,32 +334,32 @@ pub(crate) fn home_view<'a>(
         content = content.push(empty_state_owned(
             "search",
             format_no_matches_for(&filter_display_value(filter, library).unwrap_or_default()),
-            "Try clearing the filter.".into(),
+            crate::i18n::text("music-try-clearing-filter"),
         ));
     } else if !library.folders.is_empty() {
         content = content.push(
-            enz_status_page("No audio files found")
+            enz_status_page(crate::i18n::text("music-no-audio-files-found"))
                 .icon("file-music")
-                .description("The folders you added contain no audio files yet.")
+                .description(crate::i18n::text("music-folders-empty-description"))
                 .variant(StatusPageVariant::Inline)
                 .primary_action(
                     Action::new(
                         "music.open-library-preferences",
                         Message::OpenLibraryPreferences,
                     )
-                    .with_label("Manage Folders"),
+                    .with_label(crate::i18n::text("music-manage-folders")),
                 )
                 .into_element(),
         );
     } else {
         content = content.push(
-            enz_status_page("Your library is empty")
+            enz_status_page(crate::i18n::text("music-library-empty-title"))
                 .icon("music")
-                .description("Add a music folder to auto-detect metadata and cover art.")
+                .description(crate::i18n::text("music-library-empty-description"))
                 .variant(StatusPageVariant::Inline)
                 .primary_action(
                     Action::new("music.add-folder", Message::AddFolder)
-                        .with_label(ADD_FOLDER_LABEL),
+                        .with_label(crate::i18n::text("music-add-folder")),
                 )
                 .into_element(),
         );

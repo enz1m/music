@@ -249,11 +249,11 @@ impl MusicApp {
         let mut title = view.label().to_string();
         let mut back: Option<(Message, String)> = None;
         let mut actions: Vec<TitleAction> = Vec::new();
-        let play = |label: &str| {
+        let play = |label: String| {
             TitleAction::new("music.play", "play", label, Message::PlayLibrary, 30)
                 .widget_id(enzui_core::identity::derive_id("music-titlebar", "play"))
         };
-        let shuffle = |label: &str| {
+        let shuffle = |label: String| {
             TitleAction::new(
                 "music.shuffle",
                 "shuffle",
@@ -270,13 +270,19 @@ impl MusicApp {
                     && let Some(genre) = self.library.genres.iter().find(|g| g.id == gid)
                 {
                     title = genre.name.clone();
-                    back = Some((Message::SelectView(View::Genres), "Back to Genres".into()));
+                    back = Some((
+                        Message::SelectView(View::Genres),
+                        crate::i18n::text("music-back-to-genres"),
+                    ));
                 }
                 if let LibraryFilter::Tag(tid) = filter
                     && let Some(tag) = self.library.tags.iter().find(|t| t.id == tid)
                 {
                     title = tag.name.clone();
-                    back = Some((Message::SelectView(View::Tags), "Back to Tags".into()));
+                    back = Some((
+                        Message::SelectView(View::Tags),
+                        crate::i18n::text("music-back-to-tags"),
+                    ));
                 }
                 // Play and shuffle live in the player bar for library lists.
                 if matches!(filter, LibraryFilter::None | LibraryFilter::Rated) {
@@ -284,7 +290,7 @@ impl MusicApp {
                         TitleAction::new(
                             "music.add-folder",
                             "folder-plus",
-                            views::ADD_FOLDER_LABEL,
+                            crate::i18n::text("music-add-folder"),
                             Message::AddFolder,
                             10,
                         )
@@ -293,13 +299,16 @@ impl MusicApp {
                 }
             }
             (View::Albums, LibraryFilter::Album(aid)) if self.library.album(aid).is_some() => {
-                back = Some((Message::ClearFilter, "Back to Albums".into()));
-                actions.push(play("Play Album"));
-                actions.push(shuffle("Shuffle Album"));
+                back = Some((
+                    Message::ClearFilter,
+                    crate::i18n::text("music-back-to-albums"),
+                ));
+                actions.push(play(crate::i18n::text("music-play-album")));
+                actions.push(shuffle(crate::i18n::text("music-shuffle-album")));
                 actions.push(TitleAction::new(
                     "music.album-to-playlist",
                     "list-plus",
-                    "Add Album to Playlist",
+                    crate::i18n::text("music-add-album-to-playlist-title"),
                     Message::OpenPlaylistPicker(PickerTarget::Album(aid)),
                     10,
                 ));
@@ -308,30 +317,36 @@ impl MusicApp {
                 if let Some(artist) = self.library.artist(aid) {
                     title = artist.name.clone();
                 }
-                back = Some((Message::SelectView(View::Artists), "Back to Artists".into()));
-                actions.push(play("Play Artist"));
-                actions.push(shuffle("Shuffle Artist"));
+                back = Some((
+                    Message::SelectView(View::Artists),
+                    crate::i18n::text("music-back-to-artists"),
+                ));
+                actions.push(play(crate::i18n::text("music-play-artist")));
+                actions.push(shuffle(crate::i18n::text("music-shuffle-artist")));
             }
             (View::Playlist, LibraryFilter::Playlist(pid)) => {
                 if let Some(pl) = self.library.playlists.iter().find(|p| p.id == pid) {
-                    back = Some((Message::ClearFilter, "Back to Playlists".into()));
+                    back = Some((
+                        Message::ClearFilter,
+                        crate::i18n::text("music-back-to-playlists"),
+                    ));
                     let has = !pl.track_ids.is_empty();
                     actions.push(
                         TitleAction::new(
                             "music.play",
                             "play",
-                            "Play Playlist",
+                            crate::i18n::text("music-play-playlist"),
                             Message::PlayTrackSet(pl.track_ids.clone()),
                             30,
                         )
                         .enabled(has),
                     );
-                    actions.push(shuffle("Shuffle Playlist").enabled(has));
+                    actions.push(shuffle(crate::i18n::text("music-shuffle-playlist")).enabled(has));
                     actions.push(
                         TitleAction::new(
                             "music.rename-playlist",
                             "pencil",
-                            views::RENAME_PLAYLIST_ACTION_LABEL,
+                            crate::i18n::text("music-action-rename-ellipsis"),
                             Message::RenamePlaylistOpen(pid),
                             12,
                         )
@@ -342,7 +357,7 @@ impl MusicApp {
                         TitleAction::new(
                             "music.export-playlist",
                             "file-output",
-                            "Export Playlist…",
+                            crate::i18n::text("music-export-playlist"),
                             Message::ExportPlaylist(pid),
                             11,
                         )
@@ -352,7 +367,7 @@ impl MusicApp {
                         TitleAction::new(
                             "music.delete-playlist",
                             "trash-2",
-                            "Delete Playlist…",
+                            crate::i18n::text("music-delete-playlist-action"),
                             Message::ConfirmDeletePlaylist(pid),
                             5,
                         )
@@ -365,7 +380,7 @@ impl MusicApp {
                     TitleAction::new(
                         "music.import-playlist",
                         "import",
-                        "Import Playlist…",
+                        crate::i18n::text("music-import-playlist"),
                         Message::ImportPlaylist,
                         10,
                     )
@@ -379,7 +394,7 @@ impl MusicApp {
                     TitleAction::new(
                         "music.new-playlist",
                         "plus",
-                        "New Playlist",
+                        crate::i18n::text("music-new-playlist"),
                         Message::CreatePlaylist,
                         20,
                     )
@@ -388,13 +403,16 @@ impl MusicApp {
             }
             (View::Podcasts, _) => {
                 if self.podcast_charts.open.is_some() {
-                    back = Some((Message::PodcastClose, "Back to Podcasts".into()));
+                    back = Some((
+                        Message::PodcastClose,
+                        crate::i18n::text("music-back-to-podcasts"),
+                    ));
                 }
                 actions.push(
                     TitleAction::new(
                         "music.manage-feeds",
                         "rss",
-                        "Manage Feeds",
+                        crate::i18n::text("music-manage-feeds"),
                         Message::OpenManageFeeds,
                         10,
                     )
@@ -406,7 +424,10 @@ impl MusicApp {
             }
             // Spotify's artist, album, playlist and search pages stack.
             (View::Spotify, _) if self.spotify.stack.len() > 1 => {
-                back = Some((Message::Spotify(crate::spotify::Event::Back), "Back".into()));
+                back = Some((
+                    Message::Spotify(crate::spotify::Event::Back),
+                    crate::i18n::text("music-back"),
+                ));
             }
             // Search and Up Next close through their own (active) titlebar
             // toggles, so they carry no second back control.
@@ -416,7 +437,7 @@ impl MusicApp {
                         TitleAction::new(
                             "music.save-queue",
                             "list-plus",
-                            "Save Queue as Playlist",
+                            crate::i18n::text("music-save-queue-as-playlist-title"),
                             Message::SaveQueueAsPlaylist,
                             20,
                         )
@@ -426,15 +447,15 @@ impl MusicApp {
                         TitleAction::new(
                             "music.clear-queue",
                             "list-x",
-                            "Clear Queue",
+                            crate::i18n::text("music-clear-queue-title"),
                             Message::ClearQueue,
                             10,
                         )
                         .destructive(),
                     );
                 } else if has_tracks {
-                    actions.push(play("Play All"));
-                    actions.push(shuffle("Shuffle Library"));
+                    actions.push(play(crate::i18n::text("music-play-all")));
+                    actions.push(shuffle(crate::i18n::text("music-shuffle-library")));
                 }
             }
             _ => {}

@@ -146,8 +146,8 @@ pub enum FeedLoadingPhase {
 /// The label for a library-level empty state, one string per variant.
 pub fn podcast_library_empty_label(state: PodcastLibraryState) -> &'static str {
     match state {
-        PodcastLibraryState::NoSubscriptions => "No subscriptions yet",
-        PodcastLibraryState::NoFeeds => "No feeds yet. Paste an RSS URL above to subscribe.",
+        PodcastLibraryState::NoSubscriptions => crate::i18n::tr("music-podcasts-no-subscriptions"),
+        PodcastLibraryState::NoFeeds => crate::i18n::tr("music-podcasts-no-feeds"),
     }
 }
 
@@ -156,17 +156,17 @@ pub fn podcast_library_empty_label(state: PodcastLibraryState) -> &'static str {
 #[allow(dead_code)] // Read only by the empty-state distinctness tests.
 pub fn feed_content_empty_label(with_description: bool) -> &'static str {
     if with_description {
-        "This feed didn’t return any playable audio episodes."
+        crate::i18n::tr("music-podcasts-feed-no-playable")
     } else {
-        "No episodes"
+        crate::i18n::tr("music-podcasts-no-episodes")
     }
 }
 
 /// The label for a feed-loading phase.
 pub fn feed_loading_phase_label(phase: FeedLoadingPhase) -> &'static str {
     match phase {
-        FeedLoadingPhase::Loading => "Loading feed…",
-        FeedLoadingPhase::Fetching => "Fetching the RSS feed.",
+        FeedLoadingPhase::Loading => crate::i18n::tr("music-podcasts-loading-feed"),
+        FeedLoadingPhase::Fetching => crate::i18n::tr("music-podcasts-fetching-feed"),
     }
 }
 
@@ -183,10 +183,10 @@ pub const PODCAST_SEARCH_IN_FLIGHT_LABEL: &str = "Searching…";
 /// The composed episode-count chrome: `"No episodes"` at zero, `"1 episode"`
 /// at one, otherwise `"{n} episodes"`.
 pub fn format_episode_count(n: usize) -> String {
-    match n {
-        0 => "No episodes".to_string(),
-        1 => "1 episode".to_string(),
-        n => format!("{n} episodes"),
+    if n == 0 {
+        crate::i18n::text("music-podcasts-no-episodes")
+    } else {
+        crate::i18n::format_count(n, "episode", "episodes")
     }
 }
 

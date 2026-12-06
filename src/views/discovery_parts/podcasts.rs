@@ -76,8 +76,8 @@ pub(crate) fn podcast_discovery_section<'a>(
         .width(Length::Fill);
 
     let field: Element<'_, Message> = enz_text_field(
-        "Search podcasts",
-        crate::podcasts::PODCAST_SEARCH_PLACEHOLDER,
+        crate::i18n::tr("music-podcasts-search-label"),
+        crate::i18n::tr("music-podcasts-search-placeholder"),
         query,
         Message::PodcastSearchInputChanged,
     )
@@ -85,23 +85,24 @@ pub(crate) fn podcast_discovery_section<'a>(
     .size(TextFieldSize::Md)
     .into();
     let can_search = !query.trim().is_empty();
-    let search_button: Element<'_, Message> = enz_button("Search", Message::PodcastSearchSubmit)
-        .id(enzui_core::identity::derive_id(
-            PODCAST_SEARCH_BUTTON_ID,
-            "",
-        ))
-        .icon("search")
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Md)
-        .enabled(can_search)
-        .into_element();
+    let search_button: Element<'_, Message> =
+        enz_button(crate::i18n::text("music-action-search"), Message::PodcastSearchSubmit)
+            .id(enzui_core::identity::derive_id(
+                PODCAST_SEARCH_BUTTON_ID,
+                "",
+            ))
+            .icon("search")
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Md)
+            .enabled(can_search)
+            .into_element();
     let mut controls = row![field, search_button]
         .spacing(enz_theme.spacing.sm())
         .align_y(Alignment::End);
     // Clear is hidden while Idle.
     if !matches!(state, crate::PodcastSearchState::Idle) {
         controls = controls.push(
-            enz_button(PODCAST_SEARCH_CLEAR_LABEL, Message::PodcastSearchClear)
+            enz_button(crate::i18n::text("music-action-clear"), Message::PodcastSearchClear)
                 .id(enzui_core::identity::derive_id(PODCAST_SEARCH_CLEAR_ID, ""))
                 .kind(ButtonKind::Quiet)
                 .size(ButtonSize::Sm)
@@ -114,7 +115,7 @@ pub(crate) fn podcast_discovery_section<'a>(
         crate::PodcastSearchState::Idle => {}
         crate::PodcastSearchState::Searching => {
             section = section.push(
-                enz_text(crate::podcasts::PODCAST_SEARCH_IN_FLIGHT_LABEL)
+                enz_text(crate::i18n::text("music-podcasts-searching"))
                     .size(TextSize::Footnote)
                     .color(sc),
             );
@@ -134,7 +135,7 @@ pub(crate) fn podcast_discovery_section<'a>(
             );
             if *retryable {
                 section = section.push(
-                    enz_button(PODCAST_RETRY_LABEL, Message::PodcastSearchSubmit)
+                    enz_button(crate::i18n::text("music-retry"), Message::PodcastSearchSubmit)
                         .kind(ButtonKind::Quiet)
                         .size(ButtonSize::Sm)
                         .into_element(),
@@ -144,7 +145,7 @@ pub(crate) fn podcast_discovery_section<'a>(
         crate::PodcastSearchState::Results(results) => {
             if results.is_empty() {
                 section = section.push(
-                    enz_text(PODCAST_SEARCH_NO_MATCHES_LABEL)
+                    enz_text(crate::i18n::text("music-podcasts-search-no-matches"))
                         .size(TextSize::Footnote)
                         .color(sc),
                 );
@@ -203,7 +204,11 @@ fn podcast_result_row<'a>(
     }
 
     let subscribe: Element<'_, Message> = enz_button(
-        if already { "Subscribed" } else { "Subscribe" },
+        if already {
+            crate::i18n::text("music-podcasts-subscribed")
+        } else {
+            crate::i18n::text("music-podcasts-subscribe")
+        },
         Message::PodcastSubscribeFromResult(result.feed_url.clone()),
     )
     .id(enzui_core::identity::derive_id(
@@ -229,7 +234,10 @@ fn podcast_result_row<'a>(
     .style(PressableStyle::Row)
     .padding(enz_theme.spacing.xs())
     .width(Length::Fill)
-    .aria_label(format!("Open {}", result.title))
+    .aria_label(crate::i18n::text_pairs(
+        "music-aria-open-title",
+        &[("title", result.title.as_str().into())],
+    ))
     .id(enzui_core::identity::derive_id(
         "music-podcast-result-open",
         &result.feed_url,

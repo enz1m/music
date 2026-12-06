@@ -78,23 +78,22 @@ impl MusicApp {
         let Some(station) = self.radio.station(id) else {
             return MenuModel::new(Vec::new());
         };
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("title", domain::truncate_label(&station.name, 32));
         let play = MenuEntryModel::command(
             domain::ContextAction::Play.key(),
-            format!(
-                "Play \u{201C}{}\u{201D}",
-                domain::truncate_label(&station.name, 32)
-            ),
+            crate::i18n::text_with("music-play-quoted", &args),
         )
         .icon(domain::ContextAction::Play.icon());
         // The label names the current state, so it reads as an action.
-        let fav_label = if self.radio.is_favorite(id) {
-            "Remove favourite"
+        let fav_label = crate::i18n::text(if self.radio.is_favorite(id) {
+            "music-remove-favourite"
         } else {
-            "Add favourite"
-        };
+            "music-add-favourite"
+        });
         let favourite = MenuEntryModel::command(
             domain::ContextAction::ToggleFavorite.key(),
-            fav_label.to_string(),
+            fav_label,
         )
         .icon(domain::ContextAction::ToggleFavorite.icon());
         MenuModel::new(vec![play, favourite])
@@ -113,17 +112,18 @@ impl MusicApp {
         let Some(episode) = self.episode(feed_url, guid) else {
             return MenuModel::new(Vec::new());
         };
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("title", domain::truncate_label(&episode.title, 32));
         let play = MenuEntryModel::command(
             domain::ContextAction::Play.key(),
-            format!(
-                "Play \u{201C}{}\u{201D}",
-                domain::truncate_label(&episode.title, 32)
-            ),
+            crate::i18n::text_with("music-play-quoted", &args),
         )
         .icon(domain::ContextAction::Play.icon());
-        let details =
-            MenuEntryModel::command(domain::ContextAction::TrackInfo.key(), "Episode details")
-                .icon("info");
+        let details = MenuEntryModel::command(
+            domain::ContextAction::TrackInfo.key(),
+            crate::i18n::text("music-episode-details"),
+        )
+        .icon("info");
         MenuModel::new(vec![play, details])
     }
 

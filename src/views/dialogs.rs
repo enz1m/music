@@ -10,8 +10,8 @@ pub(crate) fn shortcuts_dialog_builder(
     window_size: iced::Size,
 ) -> enzui_widgets::shortcuts_dialog::EnzShortcutsDialog<'static, Message> {
     enz_shortcuts_dialog(true, crate::shortcuts::overlay_entries())
-        .title("Keyboard Shortcuts")
-        .close_label("Done")
+        .title(crate::i18n::text("music-keyboard-shortcuts-title"))
+        .close_label(crate::i18n::text("music-done"))
         .viewport_height(window_size.height)
 }
 
@@ -47,22 +47,21 @@ pub fn shortcuts_overlay<'a>(
 
 /// The dialog title for a picker target.
 fn picker_title(target: PickerTarget) -> &'static str {
-    match target {
-        PickerTarget::Track(_) => "Add to playlist",
-        PickerTarget::Album(_) => "Add album to playlist",
-        PickerTarget::CurrentTrack => "Add current track to playlist",
-    }
+    crate::i18n::tr(match target {
+        PickerTarget::Track(_) => "music-add-to-playlist",
+        PickerTarget::Album(_) => "music-add-album-to-playlist",
+        PickerTarget::CurrentTrack => "music-add-current-track-to-playlist",
+    })
 }
 
 /// The dialog subtitle prompt: `Choose where to add the ` followed by the
 /// target class (`track` / `album` / `current track`).
 pub fn picker_prompt(target: PickerTarget) -> String {
-    let noun = match target {
-        PickerTarget::Track(_) => "track",
-        PickerTarget::Album(_) => "album",
-        PickerTarget::CurrentTrack => "current track",
-    };
-    format!("Choose where to add the {noun}")
+    crate::i18n::text(match target {
+        PickerTarget::Track(_) => "music-picker-prompt-track",
+        PickerTarget::Album(_) => "music-picker-prompt-album",
+        PickerTarget::CurrentTrack => "music-picker-prompt-current-track",
+    })
 }
 
 /// The add-to-playlist picker, presented over `background`.
@@ -91,7 +90,7 @@ pub fn playlist_picker_overlay<'a>(
         .into_element();
 
     let list_body: Element<'a, Message> = if library.playlists.is_empty() {
-        enz_text("No playlists yet. Name one below and the track goes into it.")
+        enz_text(crate::i18n::text("music-no-playlists-picker-hint"))
             .size(TextSize::Body)
             .color(theme::secondary_text_color(enz))
             .wrap(true)
@@ -143,18 +142,19 @@ pub fn playlist_picker_overlay<'a>(
     // A new playlist: its name, and Create adds the track to it.
     let name_field: Element<'a, Message> = enz_text_field(
         "",
-        "New playlist name",
+        crate::i18n::text("music-new-playlist-name"),
         &picker.new_name,
         Message::PickerNameChanged,
     )
     .on_submit(Message::PickerCreateAndAdd)
     .id(iced::advanced::widget::Id::new("music-picker-new-name"))
     .into();
-    let create_btn: Element<'a, Message> = enz_button("Create", Message::PickerCreateAndAdd)
-        .icon("plus")
-        .kind(ButtonKind::Quiet)
-        .enabled(!picker.new_name.trim().is_empty())
-        .into_element();
+    let create_btn: Element<'a, Message> =
+        enz_button(crate::i18n::text("music-create"), Message::PickerCreateAndAdd)
+            .icon("plus")
+            .kind(ButtonKind::Quiet)
+            .enabled(!picker.new_name.trim().is_empty())
+            .into_element();
     let new_row = row![name_field, create_btn]
         .spacing(enz.spacing.sm())
         .align_y(Alignment::Center);
@@ -162,10 +162,10 @@ pub fn playlist_picker_overlay<'a>(
     // Done closes after an add already applied; Cancel closes without adding.
     let footer = row![
         h_space(),
-        enz_button("Cancel", Message::ClosePlaylistPicker)
+        enz_button(crate::i18n::text("music-cancel"), Message::ClosePlaylistPicker)
             .kind(ButtonKind::Quiet)
             .into_element(),
-        enz_button("Done", Message::ClosePlaylistPicker)
+        enz_button(crate::i18n::text("music-done"), Message::ClosePlaylistPicker)
             .kind(ButtonKind::Accent)
             .into_element(),
     ]
@@ -221,7 +221,7 @@ pub fn playlist_rename_overlay<'a>(
 
     // Title3 label, not a heading, so the modal injects no Section rung into the
     // page's heading outline while presented.
-    let title_el: Element<'a, Message> = enz_text(PLAYLIST_RENAME_TITLE)
+    let title_el: Element<'a, Message> = enz_text(crate::i18n::text("music-rename-playlist-title"))
         .size(TextSize::Title3)
         .color(theme::text_color(enz))
         .into_element();
@@ -229,8 +229,8 @@ pub fn playlist_rename_overlay<'a>(
     let validation = library.validate_playlist_name(rename.playlist_id, &rename.draft);
 
     let mut field = enz_text_field(
-        "Playlist name",
-        "Playlist name",
+        crate::i18n::text("music-playlist-name"),
+        crate::i18n::text("music-playlist-name"),
         &rename.draft,
         Message::RenamePlaylistDraftChanged,
     )
@@ -245,12 +245,15 @@ pub fn playlist_rename_overlay<'a>(
 
     let footer = row![
         h_space(),
-        enz_button("Cancel", Message::RenamePlaylistCancel)
+        enz_button(crate::i18n::text("music-cancel"), Message::RenamePlaylistCancel)
             .kind(ButtonKind::Quiet)
             .into_element(),
-        enz_button(PLAYLIST_RENAME_COMMIT_LABEL, Message::RenamePlaylistCommit)
-            .kind(ButtonKind::Accent)
-            .into_element(),
+        enz_button(
+            crate::i18n::text("music-rename"),
+            Message::RenamePlaylistCommit
+        )
+        .kind(ButtonKind::Accent)
+        .into_element(),
     ]
     .spacing(enz.spacing.sm())
     .align_y(Alignment::Center);
@@ -289,17 +292,18 @@ pub fn playlist_delete_overlay<'a>(
     state: &'a enzui_core::confirm::ConfirmState,
     lifecycle: &enzui_widgets::modal_host::ModalFocusLifecycle,
 ) -> Element<'a, Message> {
-    let message =
-        format!("\u{201C}{name}\u{201D} will be removed. The tracks in it stay in your library.");
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("name", name);
+    let message = crate::i18n::text_with("music-delete-playlist-body", &args);
     enzui_widgets::confirm_dialog::enz_confirm_dialog(
-        PLAYLIST_DELETE_TITLE,
+        crate::i18n::text("music-delete-playlist-title"),
         message,
         state,
         Message::PlaylistDeleteConfirm,
     )
     .destructive(true)
-    .confirm_label(PLAYLIST_DELETE_CONFIRM_LABEL)
-    .cancel_label("Cancel")
+    .confirm_label(crate::i18n::text("music-action-delete"))
+    .cancel_label(crate::i18n::text("music-cancel"))
     .id_prefix(crate::ModalPresentationId::PlaylistDelete.scope_key())
     .into_modal_host(background)
     .scoped_to(lifecycle)
@@ -346,37 +350,37 @@ pub fn equalizer_overlay<'a>(
     };
     let width = equalizer_dialog_width(&enz.sizing).max(560.0);
 
-    let title_el: Element<'a, Message> = enz_text("Equalizer")
+    let title_el: Element<'a, Message> = enz_text(crate::i18n::text("music-equalizer"))
         .size(TextSize::Title3)
         .color(tc)
         .into_element();
 
     let enable_group = enz_preferences_group(column![
-        enz_preferences_row("Equalizer")
-            .subtitle("Shape the sound of everything that plays.")
+        enz_preferences_row(crate::i18n::text("music-equalizer"))
+            .subtitle(crate::i18n::text("music-equalizer-subtitle"))
             .switch(on, Message::EqSetEnabled)
             .into_element()
     ])
     .into_element();
 
-    let preset_row = enz_preferences_row("Preset")
+    let preset_row = enz_preferences_row(crate::i18n::text("music-eq-preset"))
         .id(iced::advanced::widget::Id::new("music-eq-preset"))
-        .subtitle("Moving a band makes it Custom.")
+        .subtitle(crate::i18n::text("music-eq-preset-subtitle"))
         .enabled(on)
         .value_menu(
             eq.preset.label(),
             preset_menu_open && on,
             Message::EqPresetMenu(true),
             Message::EqPresetMenu(false),
-            EQ_PRESET_LABELS
+            EqPreset::SELECTABLE
                 .iter()
                 .enumerate()
-                .map(|(index, label)| ((*label).to_owned(), Message::EqSelectPreset(index)))
+                .map(|(index, preset)| (preset.label().to_owned(), Message::EqSelectPreset(index)))
                 .collect(),
         )
         .into_element();
-    let clip_row = enz_preferences_row("Clip protection")
-        .subtitle("Lower the output to leave room for boosted bands.")
+    let clip_row = enz_preferences_row(crate::i18n::text("music-eq-clip-protection"))
+        .subtitle(crate::i18n::text("music-eq-clip-protection-subtitle"))
         .enabled(on)
         .switch(eq.clip_protection, Message::EqSetClipProtection)
         .into_element();
@@ -473,14 +477,16 @@ pub fn equalizer_overlay<'a>(
     let flat = eq.preset == EqPreset::Flat;
     let bands_header = row![
         column![
-            enz_text("Bands").size(TextSize::Headline).color(dim(tc)),
-            enz_text("Gain in dB, frequency in Hz")
+            enz_text(crate::i18n::text("music-eq-bands"))
+                .size(TextSize::Headline)
+                .color(dim(tc)),
+            enz_text(crate::i18n::text("music-eq-bands-subtitle"))
                 .size(TextSize::Caption)
                 .color(dim(sc)),
         ]
         .spacing(2.0)
         .width(Length::Fill),
-        enz_button("Reset", Message::EqSelectPreset(0))
+        enz_button(crate::i18n::text("music-reset"), Message::EqSelectPreset(0))
             .icon("rotate-ccw")
             .kind(ButtonKind::Quiet)
             .size(ButtonSize::Sm)
@@ -502,7 +508,7 @@ pub fn equalizer_overlay<'a>(
 
     let footer = row![
         h_space(),
-        enz_button("Done", Message::ToggleEqualizer)
+        enz_button(crate::i18n::text("music-done"), Message::ToggleEqualizer)
             .kind(ButtonKind::Accent)
             .id(iced::advanced::widget::Id::new("music-eq-done"))
             .into_element(),
@@ -604,11 +610,9 @@ pub const RG_PREVENT_CLIP_LABEL: &str = "Prevent clipping";
 
 /// The search view's result-count line: `"1 result"` / `"N results"`.
 pub fn format_search_result_count(total: usize) -> String {
-    if total == 1 {
-        "1 result".to_string()
-    } else {
-        format!("{total} results")
-    }
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("count", total as u64);
+    crate::i18n::text_with("music-search-result-count", &args)
 }
 
 /// The mode labels for the ReplayGain radio group, in
@@ -692,7 +696,7 @@ pub fn with_playback_preferences<'a>(
     enzui_widgets::modal_host::enz_modal_host(background, None, |event| {
         Message::ModalHost(crate::ModalPresentationId::PlaybackPreferences, event)
     })
-    .label(RG_TITLE)
+    .label(crate::i18n::text("music-settings"))
     .scope(enzui_widgets::modal_host::presentation_scope_id(
         crate::ModalPresentationId::PlaybackPreferences.scope_key(),
     ))
@@ -712,8 +716,8 @@ fn folder_preferences_row<'a>(folder: &std::path::Path) -> Element<'a, Message> 
         .icon("folder")
         .control(
             enz_toolbar_icon("trash-2", Message::RemoveFolder(path))
-                .aria_label(REMOVE_FOLDER_LABEL)
-                .tooltip(REMOVE_FOLDER_LABEL)
+                .aria_label(crate::i18n::text("music-remove-folder"))
+                .tooltip(crate::i18n::text("music-remove-folder"))
                 .id(enzui_core::identity::derive_id(
                     "music-app-remove-folder",
                     &folder.display().to_string(),
@@ -732,7 +736,7 @@ fn library_preferences_page<'a>(
     let mut folders = column![].width(Length::Fill);
     if pages.folders.is_empty() {
         folders = folders.push(
-            enz_text(PREFS_NO_FOLDERS)
+            enz_text(crate::i18n::text("music-prefs-no-folders"))
                 .size(TextSize::Body)
                 .color(theme::secondary_text_color(enz)),
         );
@@ -741,8 +745,8 @@ fn library_preferences_page<'a>(
             folders = folders.push(folder_preferences_row(folder));
         }
     }
-    let mut rescan = enz_preferences_row(PREFS_RESCAN_TITLE).control(
-        enz_button(PREFS_RESCAN_ACTION, Message::RescanLibrary)
+    let mut rescan = enz_preferences_row(crate::i18n::text("music-rescan-library")).control(
+        enz_button(crate::i18n::text("music-action-rescan"), Message::RescanLibrary)
             .icon("refresh-cw")
             .kind(ButtonKind::Quiet)
             .size(ButtonSize::Sm)
@@ -759,11 +763,11 @@ fn library_preferences_page<'a>(
             format_count(tracks, "track", "tracks"),
             format_count(albums, "album", "albums"),
         )),
-        None => rescan.subtitle(PREFS_RESCAN_SUBTITLE),
+        None => rescan.subtitle(crate::i18n::text("music-prefs-rescan-subtitle")),
     };
     folders = folders.push(
         container(
-            enz_button(ADD_FOLDER_LABEL, Message::AddFolder)
+            enz_button(crate::i18n::text("music-add-folder"), Message::AddFolder)
                 .icon("folder-plus")
                 .kind(ButtonKind::Quiet)
                 .size(ButtonSize::Sm)
@@ -783,7 +787,7 @@ fn library_preferences_page<'a>(
     folders = folders.push(rescan.subtitle_wrap(true).into_element());
     // The page tab already reads "Library"; the group carries only its description.
     enzui_widgets::preferences_group::enz_preferences_group(folders)
-        .description(PREFS_FOLDERS_DESCRIPTION)
+        .description(crate::i18n::tr("music-prefs-folders-description"))
         .into_element()
 }
 
@@ -801,20 +805,19 @@ fn preferences_overlay_paged<'a>(
 
     // The preset's header row already draws `RG_TITLE`; a leading
     // `enz_text(RG_TITLE)` would publish the title twice.
-    let mode_index = rg.mode.selectable_index().unwrap_or(0);
-    let mode_row = enz_preferences_row(RG_MODE_TITLE)
+    let mode_row = enz_preferences_row(crate::i18n::text("music-rg-mode-title"))
         .id(iced::advanced::widget::Id::new("music-settings-rg-mode"))
-        .subtitle(RG_MODE_DESCRIPTION)
+        .subtitle(crate::i18n::text("music-rg-mode-description"))
         .subtitle_wrap(true)
         .value_menu(
-            RG_MODE_LABELS[mode_index],
+            rg.mode.label(),
             pages.mode_menu_open,
             Message::RgModeMenu(true),
             Message::RgModeMenu(false),
-            RG_MODE_LABELS
+            ReplayGainMode::SELECTABLE
                 .iter()
                 .enumerate()
-                .map(|(index, label)| ((*label).to_owned(), Message::RgSelectMode(index)))
+                .map(|(index, mode)| (mode.label().to_owned(), Message::RgSelectMode(index)))
                 .collect(),
         )
         .into_element();
@@ -828,7 +831,7 @@ fn preferences_overlay_paged<'a>(
         .step(RG_PREAMP_STEP_DB)
         .length(RG_PREAMP_SLIDER_WIDTH)
         .enabled(normalizing)
-        .aria_label(RG_PREAMP_TITLE),
+        .aria_label(crate::i18n::tr("music-rg-preamp-title")),
         enz_text(rg_preamp_readout(rg.preamp_db))
             .size(TextSize::Caption)
             .color(theme::secondary_text_color(enz))
@@ -837,14 +840,14 @@ fn preferences_overlay_paged<'a>(
     .spacing(enz.spacing.sm())
     .align_y(Alignment::Center)
     .into();
-    let preamp_row = enz_preferences_row(RG_PREAMP_TITLE)
-        .subtitle(RG_PREAMP_DESCRIPTION)
+    let preamp_row = enz_preferences_row(crate::i18n::text("music-rg-preamp-title"))
+        .subtitle(crate::i18n::text("music-rg-preamp-description"))
         .subtitle_wrap(true)
         .enabled(normalizing)
         .control(preamp_control)
         .into_element();
-    let clip_row = enz_preferences_row(RG_PREVENT_CLIP_LABEL)
-        .subtitle(RG_CLIP_DESCRIPTION)
+    let clip_row = enz_preferences_row(crate::i18n::text("music-rg-prevent-clip"))
+        .subtitle(crate::i18n::text("music-rg-clip-description"))
         .subtitle_wrap(true)
         .enabled(normalizing)
         .switch(rg.prevent_clip, Message::RgSetPreventClip)
@@ -852,25 +855,30 @@ fn preferences_overlay_paged<'a>(
     let playback: Element<'a, Message> = enzui_widgets::preferences_group::enz_preferences_group(
         column![mode_row, preamp_row, clip_row].width(Length::Fill),
     )
-    .title(RG_GROUP_TITLE)
-    .description(RG_GROUP_DESCRIPTION)
+    .title(crate::i18n::tr("music-rg-group-title"))
+    .description(crate::i18n::tr("music-rg-group-description"))
     .into_element();
 
     // The preset owns the header row, and the modal host publishes the same
     // string as its `Role::Dialog` name. Sheets use the 85% detent because a
     // content-hugging sheet left the scroll viewport too shallow.
     let dialog = enz_settings_dialog::<Message>(true, window)
-        .title(RG_TITLE)
+        .title(crate::i18n::text("music-settings"))
         .size(DialogSize::Compact)
         .presentation(EnzSettingsPresentation::Adaptive)
         .presentation_open(presentation.is_open())
         .on_exit_settled(move || Message::PlaybackPreferencesExitSettled(exit_key))
         .page(
-            SettingsPage::new(SETTINGS_LIBRARY_PAGE, PREFS_LIBRARY_TITLE).icon("library"),
+            SettingsPage::new(SETTINGS_LIBRARY_PAGE, crate::i18n::text("music-prefs-library"))
+                .icon("library"),
             library_preferences_page(pages, enz),
         )
         .page(
-            SettingsPage::new(SETTINGS_PLAYBACK_PAGE, RG_PAGE_TITLE).icon("volume-2"),
+            SettingsPage::new(
+                SETTINGS_PLAYBACK_PAGE,
+                crate::i18n::text("music-prefs-playback"),
+            )
+            .icon("volume-2"),
             playback,
         )
         .page(

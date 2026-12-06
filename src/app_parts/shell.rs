@@ -160,11 +160,7 @@ pub const SORT_MENU_ID_PREFIX: &str = "sort.";
 
 /// The stable menu-row id for a sort mode, derived from `SortMode::label()`.
 pub fn sort_menu_entry_id(mode: crate::domain::SortMode) -> String {
-    format!(
-        "{}{}",
-        SORT_MENU_ID_PREFIX,
-        mode.label().to_ascii_lowercase()
-    )
+    format!("{}{}", SORT_MENU_ID_PREFIX, mode.id_key())
 }
 
 /// Inverse of [`sort_menu_entry_id`]; `None` for an unknown id, so a stale row
@@ -235,16 +231,29 @@ pub fn now_playing_menu_model(rate: f64) -> MenuModel {
             .collect(),
     );
     MenuModel::new(vec![
-        MenuEntryModel::command(NP_MENU_ADD_TO_PLAYLIST, "Add to playlist").icon("list-plus"),
-        MenuEntryModel::command(NP_MENU_OPEN_QUEUE, "Open Up Next").icon("list-ordered"),
+        MenuEntryModel::command(
+            NP_MENU_ADD_TO_PLAYLIST,
+            crate::i18n::text("music-add-to-playlist"),
+        )
+        .icon("list-plus"),
+        MenuEntryModel::command(NP_MENU_OPEN_QUEUE, crate::i18n::text("music-open-up-next"))
+            .icon("list-ordered"),
         MenuEntryModel::separator("np.rule"),
-        MenuEntryModel::submenu(NP_MENU_SPEED, "Playback speed").icon("gauge"),
-        MenuEntryModel::command(NP_MENU_OPEN_EQ, "Equalizer").icon("sliders-horizontal"),
-        MenuEntryModel::command(NP_MENU_OPEN_SLEEP, "Sleep timer").icon("timer"),
+        MenuEntryModel::submenu(NP_MENU_SPEED, crate::i18n::text("music-playback-speed"))
+            .icon("gauge"),
+        MenuEntryModel::command(NP_MENU_OPEN_EQ, crate::i18n::text("music-equalizer"))
+            .icon("sliders-horizontal"),
+        MenuEntryModel::command(NP_MENU_OPEN_SLEEP, crate::i18n::text("music-sleep-timer"))
+            .icon("timer"),
         MenuEntryModel::separator("np.help-rule"),
         // The only route to Settings (Library and Playback pages).
-        MenuEntryModel::command(NP_MENU_OPEN_RG, crate::views::RG_TITLE).icon("settings"),
-        MenuEntryModel::command("np.shortcuts", "Keyboard shortcuts").icon("keyboard"),
+        MenuEntryModel::command(NP_MENU_OPEN_RG, crate::i18n::text("music-settings"))
+            .icon("settings"),
+        MenuEntryModel::command(
+            "np.shortcuts",
+            crate::i18n::text("music-keyboard-shortcuts"),
+        )
+        .icon("keyboard"),
     ])
     .with_submenu(NP_MENU_SPEED, speeds)
 }
@@ -296,13 +305,15 @@ pub fn sort_menu_entries(
     if songs {
         entries.push(MenuEntryModel::separator("sort.filter-rule"));
         entries.push(
-            MenuEntryModel::command(SORT_MENU_RATED_ID, SORT_MENU_RATED_LABEL).check(
-                if filter == LibraryFilter::Rated {
-                    CheckState::Checked
-                } else {
-                    CheckState::Unchecked
-                },
-            ),
+            MenuEntryModel::command(
+                SORT_MENU_RATED_ID,
+                crate::i18n::text("music-rated-tracks-only"),
+            )
+            .check(if filter == LibraryFilter::Rated {
+                CheckState::Checked
+            } else {
+                CheckState::Unchecked
+            }),
         );
     }
     entries
@@ -312,8 +323,12 @@ pub fn sort_menu_entries(
 /// action (Save queue as playlist) and adds Clear queue.
 pub fn queue_more_menu_model() -> MenuModel {
     MenuModel::new(vec![
-        MenuEntryModel::command(QM_MENU_SAVE_AS_PLAYLIST, "Save queue as playlist"),
-        MenuEntryModel::command(QM_MENU_CLEAR_QUEUE, "Clear queue").destructive(true),
+        MenuEntryModel::command(
+            QM_MENU_SAVE_AS_PLAYLIST,
+            crate::i18n::text("music-save-queue-as-playlist"),
+        ),
+        MenuEntryModel::command(QM_MENU_CLEAR_QUEUE, crate::i18n::text("music-clear-queue"))
+            .destructive(true),
     ])
 }
 

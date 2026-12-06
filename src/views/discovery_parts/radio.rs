@@ -20,9 +20,9 @@ pub const RADIO_REMOVE_FAVORITE_LABEL: &str = "Remove from favorites";
 /// The favourite toggle's accessible name for a station in a given state.
 pub fn radio_favorite_label(is_favorite: bool) -> &'static str {
     if is_favorite {
-        RADIO_REMOVE_FAVORITE_LABEL
+        crate::i18n::tr("music-radio-remove-favorite")
     } else {
-        RADIO_ADD_FAVORITE_LABEL
+        crate::i18n::tr("music-radio-add-favorite")
     }
 }
 
@@ -47,7 +47,7 @@ pub fn radio_view<'a>(
     // Search every station, always at hand.
     let field: Element<'_, Message> =
         enz_search_field(radio.query.as_str(), Message::RadioSearchChanged)
-            .placeholder(RADIO_SEARCH_PLACEHOLDER)
+            .placeholder(crate::i18n::tr("music-radio-search-placeholder"))
             .on_submit(Message::RadioSearchSubmit)
             .on_clear(Message::RadioSearchClear)
             .size(TextFieldSize::Md)
@@ -59,10 +59,13 @@ pub fn radio_view<'a>(
 
     if let Some(query) = &radio.submitted {
         let mut section = column![
-            enz_text(format!("Stations matching \u{201c}{query}\u{201d}"))
-                .size(TextSize::Title3)
-                .color(tc)
-                .heading(HeadingLevel::Section),
+            enz_text(crate::i18n::text_pairs(
+                "music-radio-stations-matching",
+                &[("query", query.as_str().into())],
+            ))
+            .size(TextSize::Title3)
+            .color(tc)
+            .heading(HeadingLevel::Section),
         ]
         .spacing(enz_theme.spacing.sm());
         match &radio.results {
@@ -75,7 +78,7 @@ pub fn radio_view<'a>(
             }
             Some(results) if results.is_empty() => {
                 section = section.push(
-                    enz_text("No stations found. Try another name.")
+                    enz_text(crate::i18n::text("music-radio-no-stations-found"))
                         .size(TextSize::Footnote)
                         .color(sc),
                 );
@@ -96,7 +99,7 @@ pub fn radio_view<'a>(
     if !yours.is_empty() {
         content = content.push(
             column![
-                enz_text("Your stations")
+                enz_text(crate::i18n::text("music-radio-your-stations"))
                     .size(TextSize::Title3)
                     .color(tc)
                     .heading(HeadingLevel::Section),
@@ -114,8 +117,11 @@ pub fn radio_view<'a>(
 
     // Popular stations in the country, by genre.
     let title = match crate::podcasts::charts::country_name(&charts.country) {
-        Some(name) => format!("Popular stations in {name}"),
-        None => "Popular stations".to_owned(),
+        Some(name) => crate::i18n::text_pairs(
+            "music-radio-popular-in-country",
+            &[("country", name.into())],
+        ),
+        None => crate::i18n::text("music-radio-popular"),
     };
     let mut section = column![
         row![
@@ -124,7 +130,10 @@ pub fn radio_view<'a>(
                 .color(tc)
                 .heading(HeadingLevel::Section)
                 .width(Length::Fill),
-            enz_button("Change country", Message::PodcastCountryPicker)
+            enz_button(
+                crate::i18n::text("music-action-change-country"),
+                Message::PodcastCountryPicker,
+            )
                 .icon("globe")
                 .kind(ButtonKind::Quiet)
                 .size(ButtonSize::Sm)
@@ -152,7 +161,8 @@ pub fn radio_view<'a>(
             ))
             .into_element()
     };
-    let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
+    let mut chips =
+        row![chip(crate::i18n::tr("music-filter-all"), None)].spacing(enz_theme.spacing.xs());
     for (tag, label) in GENRES {
         chips = chips.push(chip(label, Some(tag)));
     }
@@ -160,7 +170,7 @@ pub fn radio_view<'a>(
     match radio.browse(&charts.country) {
         Some(stations) if stations.is_empty() => {
             section = section.push(
-                enz_text("Radio Browser lists no stations here that Music can play.")
+                enz_text(crate::i18n::text("music-radio-none-playable"))
                     .size(TextSize::Footnote)
                     .color(sc),
             );
@@ -178,7 +188,7 @@ pub fn radio_view<'a>(
                             .size(TextSize::Footnote)
                             .color(sc)
                             .width(Length::Fill),
-                        enz_button(PODCAST_RETRY_LABEL, Message::RadioCatalogRetry)
+                        enz_button(crate::i18n::text("music-retry"), Message::RadioCatalogRetry)
                             .kind(ButtonKind::Quiet)
                             .size(ButtonSize::Sm)
                             .into_element(),
@@ -201,26 +211,26 @@ pub fn radio_view<'a>(
     let can_add = !radio.add_url.trim().is_empty();
     content = content.push(
         column![
-            enz_text("Add a station by its stream address")
+            enz_text(crate::i18n::text("music-radio-add-stream-title"))
                 .size(TextSize::Headline)
                 .color(tc),
             row![
                 enz_text_field(
-                    "Name",
-                    "Station name (optional)",
+                    crate::i18n::tr("music-radio-field-name"),
+                    crate::i18n::tr("music-radio-field-name-placeholder"),
                     radio.add_name.as_str(),
                     Message::RadioAddName
                 )
                 .size(TextFieldSize::Md),
                 enz_text_field(
-                    "Stream",
-                    "https://… stream address",
+                    crate::i18n::tr("music-radio-field-stream"),
+                    crate::i18n::tr("music-radio-field-stream-placeholder"),
                     radio.add_url.as_str(),
                     Message::RadioAddUrl
                 )
                 .on_submit(Message::RadioAddSubmit)
                 .size(TextFieldSize::Md),
-                enz_button("Add", Message::RadioAddSubmit)
+                enz_button(crate::i18n::text("music-action-add"), Message::RadioAddSubmit)
                     .kind(ButtonKind::Accent)
                     .size(ButtonSize::Md)
                     .enabled(can_add)
@@ -318,7 +328,7 @@ fn station_card<'a>(
     let is_current = matches!(playback.stream_selection(), Some(StreamSelection::Station(current)) if *current == id);
     let detail = if is_current {
         transport_status_label(playback)
-            .unwrap_or("Tuned")
+            .unwrap_or(crate::i18n::tr("music-status-tuned"))
             .to_owned()
     } else if !station.country.is_empty() {
         station.country.clone()
@@ -354,14 +364,20 @@ fn station_card<'a>(
     )
     .style(PressableStyle::Plain)
     .padding(enz_theme.spacing.xs())
-    .aria_label(format!("Play {}", station.name))
+    .aria_label(crate::i18n::text_pairs(
+        "music-play-item",
+        &[("title", station.name.as_str().into())],
+    ))
     .id(radio_row_id.clone())
     .into_element();
     enz_context_target(card, move |at| {
         Message::OpenContextMenu(ContextTarget::RadioStation(id), at)
     })
     .id(crate::context_menu::context_target_id(&radio_row_id))
-    .label(format!("{station_name} actions"))
+    .label(crate::i18n::text_pairs(
+        "music-item-actions",
+        &[("name", station_name.as_str().into())],
+    ))
     .height(Length::Shrink)
     .into()
 }
@@ -449,8 +465,8 @@ fn station_row<'a>(
     }
     let row_content = row_content.push(fav_btn);
     let status = match phase {
-        Some(crate::StreamPhase::Loading) => Some("Connecting"),
-        Some(crate::StreamPhase::Failed(_)) => Some("Can't play"),
+        Some(crate::StreamPhase::Loading) => Some(crate::i18n::tr("music-status-connecting")),
+        Some(crate::StreamPhase::Failed(_)) => Some(crate::i18n::tr("music-status-cant-play")),
         _ => status,
     };
     let row_label = stream_row_label(&station.name, status);
@@ -474,7 +490,10 @@ fn station_row<'a>(
     .id(radio_row_id.clone())
     .context_id(crate::context_menu::context_target_id(&radio_row_id))
     .on_context(move |at| Message::OpenContextMenu(ContextTarget::RadioStation(id), at))
-    .context_label(format!("{station_name} actions"))
+    .context_label(crate::i18n::text_pairs(
+        "music-item-actions",
+        &[("name", station_name.as_str().into())],
+    ))
     .into()
 }
 
@@ -548,8 +567,8 @@ pub fn podcasts_view<'a>(
     ));
 
     let subscribe_field: Element<'_, Message> = enz_text_field(
-        "Feed URL",
-        "Paste an RSS feed URL",
+        crate::i18n::tr("music-podcasts-feed-url-label"),
+        crate::i18n::tr("music-podcasts-feed-url-placeholder"),
         subscribe_input,
         Message::PodcastSubscribeInputChanged,
     )
@@ -562,7 +581,7 @@ pub fn podcasts_view<'a>(
             .iter()
             .any(|feed| feed.feed_url == normalized_input);
     let subscribe_button: Element<'_, Message> =
-        enz_button("Subscribe", Message::PodcastSubscribeSubmit)
+        enz_button(crate::i18n::text("music-podcasts-subscribe"), Message::PodcastSubscribeSubmit)
             .id(enzui_core::identity::derive_id(
                 PODCAST_SUBSCRIBE_BUTTON_ID,
                 "",
@@ -575,21 +594,22 @@ pub fn podcasts_view<'a>(
     // blank and duplicate submissions without a second validation path.
     // Adding by URL and importing sit at the foot: browsing comes first.
     let add_by_url: Element<'a, Message> = column![
-        enz_text("Add a podcast by its RSS feed")
+        enz_text(crate::i18n::text("music-podcasts-add-rss-title"))
             .size(TextSize::Headline)
             .color(tc),
         row![subscribe_field, subscribe_button]
             .spacing(enz_theme.spacing.sm())
             .align_y(Alignment::End),
         row![
-            enz_text(
-                "Moving from another podcast app? Export your subscriptions there as OPML, then import the file."
+            enz_text(crate::i18n::text("music-podcasts-opml-hint"))
+                .size(TextSize::Footnote)
+                .color(sc)
+                .width(Length::Fill)
+                .wrap(true),
+            enz_button(
+                crate::i18n::text("music-podcasts-import-subscriptions"),
+                Message::OpmlImportFile,
             )
-            .size(TextSize::Footnote)
-            .color(sc)
-            .width(Length::Fill)
-            .wrap(true),
-            enz_button("Import subscriptions", Message::OpmlImportFile)
                 .icon("file-up")
                 .kind(ButtonKind::Quiet)
                 .size(ButtonSize::Sm)
@@ -605,7 +625,7 @@ pub fn podcasts_view<'a>(
     if !subscriptions.is_empty() {
         content = content.push(
             column![
-                enz_text("Your podcasts")
+                enz_text(crate::i18n::text("music-podcasts-your-podcasts"))
                     .size(TextSize::Title3)
                     .color(tc)
                     .heading(HeadingLevel::Section),
@@ -649,8 +669,11 @@ fn podcast_charts_section<'a>(
     let tc = theme::text_color(enz_theme);
     let sc = theme::secondary_text_color(enz_theme);
     let title = match country_name(&charts.country) {
-        Some(name) => format!("Top podcasts in {name}"),
-        None => "Top podcasts".to_owned(),
+        Some(name) => crate::i18n::text_pairs(
+            "music-podcasts-top-in-country",
+            &[("country", name.into())],
+        ),
+        None => crate::i18n::text("music-podcasts-top"),
     };
     let chip = |label: &'static str, genre: Option<u32>| -> Element<'a, Message> {
         let selected = charts.genre == genre;
@@ -667,7 +690,8 @@ fn podcast_charts_section<'a>(
             ))
             .into_element()
     };
-    let mut chips = row![chip("All", None)].spacing(enz_theme.spacing.xs());
+    let mut chips =
+        row![chip(crate::i18n::tr("music-filter-all"), None)].spacing(enz_theme.spacing.xs());
     for (id, label) in GENRES {
         chips = chips.push(chip(label, Some(id)));
     }
@@ -677,7 +701,10 @@ fn podcast_charts_section<'a>(
             .color(tc)
             .heading(HeadingLevel::Section)
             .width(Length::Fill),
-        enz_button("Change country", Message::PodcastCountryPicker)
+        enz_button(
+            crate::i18n::text("music-action-change-country"),
+            Message::PodcastCountryPicker,
+        )
             .icon("globe")
             .kind(ButtonKind::Quiet)
             .size(ButtonSize::Sm)
@@ -705,7 +732,7 @@ fn podcast_charts_section<'a>(
         }
         Some(_) => {
             section = section.push(
-                enz_text("Apple lists no podcasts here for your country.")
+                enz_text(crate::i18n::text("music-podcasts-charts-empty"))
                     .size(TextSize::Footnote)
                     .color(sc),
             );
@@ -719,7 +746,7 @@ fn podcast_charts_section<'a>(
                             .color(sc)
                             .width(Length::Fill),
                         enz_button(
-                            PODCAST_RETRY_LABEL,
+                            crate::i18n::text("music-retry"),
                             Message::PodcastChartsGenre(charts.genre)
                         )
                         .kind(ButtonKind::Quiet)
@@ -808,7 +835,10 @@ fn podcast_chart_card<'a>(
     )
     .style(PressableStyle::Plain)
     .padding(0.0)
-    .aria_label(format!("Open {}", show.title))
+    .aria_label(crate::i18n::text_pairs(
+        "music-aria-open-title",
+        &[("title", show.title.as_str().into())],
+    ))
     .id(enzui_core::identity::derive_id(
         "music-podcast-chart-open",
         &show.feed_url,
@@ -818,9 +848,9 @@ fn podcast_chart_card<'a>(
         opens,
         enz_button(
             if subscribed {
-                "Subscribed"
+                crate::i18n::text("music-podcasts-subscribed")
             } else {
-                "Subscribe"
+                crate::i18n::text("music-podcasts-subscribe")
             },
             Message::PodcastSubscribeFromResult(show.feed_url.clone()),
         )
@@ -907,8 +937,8 @@ fn feed_episode_list<'a>(
         let phase = is_current.then_some(&playback.stream_phase);
         let trailing = stream_status_mark(phase, playback.playing, enz_theme);
         let status = match phase {
-            Some(crate::StreamPhase::Loading) => Some("Connecting"),
-            Some(crate::StreamPhase::Failed(_)) => Some("Can't play"),
+            Some(crate::StreamPhase::Loading) => Some(crate::i18n::tr("music-status-connecting")),
+            Some(crate::StreamPhase::Failed(_)) => Some(crate::i18n::tr("music-status-cant-play")),
             _ => status,
         };
         let row_label = stream_row_label(&episode.title, status);
@@ -946,7 +976,10 @@ fn feed_episode_list<'a>(
         .context_id(crate::context_menu::context_target_id(&podcast_row_id))
         // One-row menu keyed by (feed_url, guid), inert if a refresh drops it.
         .on_context(move |at| Message::OpenPodcastEpisodeMenu(feed_url.clone(), guid.clone(), at))
-        .context_label(format!("{episode_title} actions"))
+        .context_label(crate::i18n::text_pairs(
+            "music-item-actions",
+            &[("name", episode_title.as_str().into())],
+        ))
         .into();
         list = list.push(row_el);
     }
@@ -954,7 +987,10 @@ fn feed_episode_list<'a>(
         list = list.push(
             container(
                 enz_button(
-                    format!("Show more episodes ({} more)", total - limit),
+                    crate::i18n::text_pairs(
+                        "music-podcasts-show-more-episodes",
+                        &[("count", ((total - limit) as i64).into())],
+                    ),
                     Message::PodcastShowMoreEpisodes,
                 )
                 .kind(ButtonKind::Quiet)
@@ -1050,9 +1086,10 @@ fn subscribed_card<'a>(
                 .to_owned(),
             sc,
         ),
-        crate::podcasts::FeedStatus::Failed(_) => {
-            ("Couldn't load".to_owned(), theme::danger_color(enz_theme))
-        }
+        crate::podcasts::FeedStatus::Failed(_) => (
+            crate::i18n::text("music-status-couldnt-load"),
+            theme::danger_color(enz_theme),
+        ),
         crate::podcasts::FeedStatus::Loaded => (
             crate::podcasts::format_episode_count(feed.playable_count()),
             sc,
@@ -1078,7 +1115,10 @@ fn subscribed_card<'a>(
     )
     .style(PressableStyle::Plain)
     .padding(enz_theme.spacing.xs())
-    .aria_label(format!("Open {title}"))
+    .aria_label(crate::i18n::text_pairs(
+        "music-aria-open-title",
+        &[("title", title.into())],
+    ))
     .id(enzui_core::identity::derive_id(
         "music-podcast-open",
         &feed.feed_url,
@@ -1116,18 +1156,24 @@ fn podcast_page<'a>(
     };
     // One toggle: Subscribe, or Subscribed (which unsubscribes).
     let actions: Element<'a, Message> = match subscribed_at {
-        Some(index) => enz_button("Subscribed", Message::PodcastUnsubscribe(index))
-            .icon("check")
-            .kind(ButtonKind::Quiet)
-            .aria_label(format!("Subscribed to {title}. Unsubscribe"))
-            .tooltip("Unsubscribe")
-            .id(enzui_core::identity::derive_id(
-                "music-podcast-page",
-                "subscription",
-            ))
-            .into_element(),
+        Some(index) => enz_button(
+            crate::i18n::text("music-podcasts-subscribed"),
+            Message::PodcastUnsubscribe(index),
+        )
+        .icon("check")
+        .kind(ButtonKind::Quiet)
+        .aria_label(crate::i18n::text_pairs(
+            "music-podcasts-subscribed-aria",
+            &[("title", title.into())],
+        ))
+        .tooltip(crate::i18n::tr("music-podcasts-unsubscribe"))
+        .id(enzui_core::identity::derive_id(
+            "music-podcast-page",
+            "subscription",
+        ))
+        .into_element(),
         None => enz_button(
-            "Subscribe",
+            crate::i18n::text("music-podcasts-subscribe"),
             Message::PodcastSubscribeFromResult(feed.feed_url.clone()),
         )
         .icon("plus")
@@ -1139,7 +1185,9 @@ fn podcast_page<'a>(
         .into_element(),
     };
     let mut info = column![
-        enz_text("Podcast").size(TextSize::Footnote).color(sc),
+        enz_text(crate::i18n::text("music-podcasts-label"))
+            .size(TextSize::Footnote)
+            .color(sc),
         enz_text(title)
             .size(TextSize::Title1)
             .color(tc)
@@ -1189,15 +1237,18 @@ fn podcast_page<'a>(
             .align_y(Alignment::Center);
             if let Some(index) = subscribed_at {
                 line = line.push(
-                    enz_button(PODCAST_RETRY_LABEL, Message::PodcastSubscribeRetry(index))
-                        .kind(ButtonKind::Quiet)
-                        .size(ButtonSize::Sm)
-                        .into_element(),
+                    enz_button(
+                        crate::i18n::text("music-retry"),
+                        Message::PodcastSubscribeRetry(index),
+                    )
+                    .kind(ButtonKind::Quiet)
+                    .size(ButtonSize::Sm)
+                    .into_element(),
                 );
             } else {
                 line = line.push(
                     enz_button(
-                        PODCAST_RETRY_LABEL,
+                        crate::i18n::text("music-retry"),
                         Message::PodcastOpen(feed.feed_url.clone()),
                     )
                     .kind(ButtonKind::Quiet)

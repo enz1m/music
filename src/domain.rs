@@ -116,7 +116,7 @@ impl Track {
             self.path
                 .file_stem()
                 .and_then(|s| s.to_str())
-                .unwrap_or("Unknown")
+                .unwrap_or_else(|| crate::i18n::tr("music-unknown"))
         } else {
             &self.title
         }
@@ -124,7 +124,7 @@ impl Track {
 
     pub fn display_album(&self) -> &str {
         if self.album.is_empty() {
-            "Unknown Album"
+            crate::i18n::tr("music-unknown-album")
         } else {
             &self.album
         }
@@ -132,7 +132,7 @@ impl Track {
 
     pub fn display_artist(&self) -> &str {
         if self.artist.is_empty() {
-            "Unknown Artist"
+            crate::i18n::tr("music-unknown-artist")
         } else {
             &self.artist
         }
@@ -191,7 +191,7 @@ impl Album {
     /// Artist credit, or “Unknown Artist” when metadata is empty.
     pub fn display_artist(&self) -> &str {
         if self.artist.is_empty() {
-            "Unknown Artist"
+            crate::i18n::tr("music-unknown-artist")
         } else {
             &self.artist
         }
@@ -266,28 +266,40 @@ impl SortMode {
         SortMode::Rating,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub(crate) fn id_key(self) -> &'static str {
         match self {
-            SortMode::Rating => "Rating",
-            SortMode::Album => "Album",
-            SortMode::Artist => "Artist",
-            SortMode::Title => "Title",
-            SortMode::Recent => "Recent",
-            SortMode::Shuffle => "Shuffle",
-            SortMode::MostPlayed => "Most Played",
+            SortMode::Rating => "rating",
+            SortMode::Album => "album",
+            SortMode::Artist => "artist",
+            SortMode::Title => "title",
+            SortMode::Recent => "recent",
+            SortMode::Shuffle => "shuffle",
+            SortMode::MostPlayed => "most played",
         }
     }
 
+    pub fn label(self) -> &'static str {
+        crate::i18n::tr(match self {
+            SortMode::Rating => "music-sort-rating",
+            SortMode::Album => "music-sort-album",
+            SortMode::Artist => "music-sort-artist",
+            SortMode::Title => "music-sort-title",
+            SortMode::Recent => "music-sort-recent",
+            SortMode::Shuffle => "music-sort-shuffle",
+            SortMode::MostPlayed => "music-sort-most-played",
+        })
+    }
+
     pub fn menu_label(self) -> &'static str {
-        match self {
-            SortMode::Rating => "Sort by Rating",
-            SortMode::Album => "Sort by Album",
-            SortMode::Artist => "Sort by Artist",
-            SortMode::Title => "Sort by Title",
-            SortMode::Recent => "Sort by Recent",
-            SortMode::Shuffle => "Sort by Shuffle",
-            SortMode::MostPlayed => "Sort by Most Played",
-        }
+        crate::i18n::tr(match self {
+            SortMode::Rating => "music-sort-by-rating",
+            SortMode::Album => "music-sort-by-album",
+            SortMode::Artist => "music-sort-by-artist",
+            SortMode::Title => "music-sort-by-title",
+            SortMode::Recent => "music-sort-by-recent",
+            SortMode::Shuffle => "music-sort-by-shuffle",
+            SortMode::MostPlayed => "music-sort-by-most-played",
+        })
     }
 }
 
@@ -348,23 +360,23 @@ pub enum ContextAction {
 
 impl ContextAction {
     pub fn label(self) -> &'static str {
-        match self {
-            ContextAction::Play => "Play",
-            ContextAction::PlayNext => "Play next",
-            ContextAction::AddToQueue => "Add to queue",
-            ContextAction::AddToPlaylist => "Add to playlist\u{2026}",
-            ContextAction::GoToAlbum => "Go to album",
-            ContextAction::GoToArtist => "Go to artist",
-            ContextAction::RemoveFromQueue => "Remove from queue",
-            ContextAction::MoveToTopOfQueue => "Move to top",
-            ContextAction::TrackInfo => "Track info",
-            ContextAction::Rescan => "Rescan",
-            ContextAction::Remove => "Remove from library",
+        crate::i18n::tr(match self {
+            ContextAction::Play => "music-action-play",
+            ContextAction::PlayNext => "music-action-play-next",
+            ContextAction::AddToQueue => "music-action-add-to-queue",
+            ContextAction::AddToPlaylist => "music-action-add-to-playlist-ellipsis",
+            ContextAction::GoToAlbum => "music-action-go-to-album",
+            ContextAction::GoToArtist => "music-action-go-to-artist",
+            ContextAction::RemoveFromQueue => "music-action-remove-from-queue",
+            ContextAction::MoveToTopOfQueue => "music-action-move-to-top",
+            ContextAction::TrackInfo => "music-action-track-info",
+            ContextAction::Rescan => "music-action-rescan",
+            ContextAction::Remove => "music-action-remove-from-library",
             // Fallback only; the radio menu composes a stateful label.
-            ContextAction::ToggleFavorite => "Favourite",
-            ContextAction::RenamePlaylist => "Rename\u{2026}",
-            ContextAction::DeletePlaylist => "Delete",
-        }
+            ContextAction::ToggleFavorite => "music-action-favourite",
+            ContextAction::RenamePlaylist => "music-action-rename-ellipsis",
+            ContextAction::DeletePlaylist => "music-action-delete",
+        })
     }
 
     /// The Lucide / semantic icon on this row.

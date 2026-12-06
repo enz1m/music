@@ -149,19 +149,19 @@ impl MusicApp {
         let notice = match &self.radio.catalog_status {
             RadioCatalogState::Idle | RadioCatalogState::Loading { .. } => ServiceNotice::new(
                 RADIO_CATALOG_NOTICE_ID,
-                "Loading radio stations",
-                "Finding stations for you. You can browse your library while this finishes.",
+                crate::i18n::tr("music-radio-loading-title"),
+                crate::i18n::text("music-radio-loading-body"),
                 ToastTone::Info,
             ),
             RadioCatalogState::Failed { message, retryable } => {
                 let notice = ServiceNotice::new(
                     RADIO_CATALOG_NOTICE_ID,
-                    "Radio stations unavailable",
+                    crate::i18n::tr("music-radio-unavailable-title"),
                     message.clone(),
                     ToastTone::Warning,
                 );
                 if *retryable {
-                    notice.action("Retry", Message::RadioCatalogRetry)
+                    notice.action(crate::i18n::tr("music-retry"), Message::RadioCatalogRetry)
                 } else {
                     notice
                 }
@@ -175,7 +175,7 @@ impl MusicApp {
         let notice = self.mpris.notice()?;
         Some(ServiceNotice::new(
             MPRIS_NOTICE_ID,
-            "Desktop media controls unavailable",
+            crate::i18n::tr("music-mpris-unavailable-title"),
             notice,
             ToastTone::Warning,
         ))
@@ -188,11 +188,11 @@ impl MusicApp {
         Some(
             ServiceNotice::new(
                 WATCH_STATUS_BANNER_ID,
-                "Automatic library updates are limited",
+                crate::i18n::tr("music-watch-limited-title"),
                 text,
                 ToastTone::Warning,
             )
-            .action("Rescan Library", Message::RescanLibrary),
+            .action(crate::i18n::tr("music-rescan-library"), Message::RescanLibrary),
         )
     }
 
@@ -201,8 +201,8 @@ impl MusicApp {
         self.audio.is_none().then(|| {
             ServiceNotice::new(
                 NO_AUDIO_OUTPUT_NOTICE_ID,
-                crate::views::NO_AUDIO_OUTPUT_TITLE,
-                crate::views::NO_AUDIO_OUTPUT_BODY,
+                crate::i18n::tr("music-no-audio-output-title"),
+                crate::i18n::text("music-no-audio-output-body"),
                 ToastTone::Warning,
             )
         })
@@ -217,13 +217,13 @@ impl MusicApp {
         let text = self.folder_failure.as_ref()?;
         let mut notice = ServiceNotice::new(
             FOLDER_FAILURE_BANNER_ID,
-            FOLDER_FAILURE_TITLE,
+            crate::i18n::tr("music-folder-failure-title"),
             text.clone(),
             ToastTone::Warning,
         )
         // Retry repeats Add Folder: it clears the failure and asks the portal
         // again.
-        .action(FOLDER_FAILURE_RETRY_ACTION, Message::AddFolder);
+        .action(crate::i18n::tr("music-try-again"), Message::AddFolder);
         notice.dismiss = Message::DismissFolderFailure;
         Some(notice)
     }
@@ -235,115 +235,113 @@ impl MusicApp {
             ServiceNotice::new(PERSISTENCE_NOTICE_ID, title, body, tone)
         };
         let card = match notice {
-            PersistenceNotice::RecoveredFromCorrupt(Some(_)) => {
-                card(
-                    "Your saved music data could not be read",
-                    "The unreadable file was kept as a recovery copy. Music started with empty saved data, and new changes can be saved.".to_owned(),
-                    ToastTone::Warning,
-                )
-            }
-            PersistenceNotice::RecoveredFromCorrupt(None) => {
-                card(
-                    "Your saved music data could not be read",
-                    "The unreadable file could not be moved aside. Saving may overwrite it; copy it before making changes if you need the original data.".to_owned(),
-                    ToastTone::Error,
-                )
-            }
+            PersistenceNotice::RecoveredFromCorrupt(Some(_)) => card(
+                crate::i18n::tr("music-persist-unreadable-title"),
+                crate::i18n::text("music-persist-recovered-copy"),
+                ToastTone::Warning,
+            ),
+            PersistenceNotice::RecoveredFromCorrupt(None) => card(
+                crate::i18n::tr("music-persist-unreadable-title"),
+                crate::i18n::text("music-persist-not-moved"),
+                ToastTone::Error,
+            ),
             PersistenceNotice::ReadOnlyFutureVersion(version) => {
+                let mut args = enzui_core::localization::Arguments::new();
+                args.set("version", *version as u64);
                 card(
-                    "Music data is read-only",
-                    format!(
-                        "This file was written by a newer app format (v{version}). Nothing you change in this session will be saved."
-                    ),
+                    crate::i18n::tr("music-persist-readonly-title"),
+                    crate::i18n::text_with("music-persist-future-version", &args),
                     ToastTone::Error,
                 )
             }
             PersistenceNotice::RefusedReadOnly(kind) => {
-                let reason = match kind {
-                    persistence::RefusalKind::Unreadable => {
-                        "Your saved music file is not a normal readable file, so it was left untouched."
-                    }
-                    persistence::RefusalKind::TooLarge => {
-                        "Your saved music file is too large to load safely, so it was left untouched."
-                    }
-                    persistence::RefusalKind::OverLimit => {
-                        "Your saved music file holds more than this app can load, so it was left untouched."
-                    }
-                    persistence::RefusalKind::Corrupt => {
-                        "Your saved music file is damaged and could not be read, so it was left untouched."
-                    }
+                let reason_key = match kind {
+                    persistence::RefusalKind::Unreadable => "music-persist-refusal-unreadable",
+                    persistence::RefusalKind::TooLarge => "music-persist-refusal-too-large",
+                    persistence::RefusalKind::OverLimit => "music-persist-refusal-over-limit",
+                    persistence::RefusalKind::Corrupt => "music-persist-refusal-corrupt",
                 };
+                let mut args = enzui_core::localization::Arguments::new();
+                args.set("reason", crate::i18n::text(reason_key));
                 let card = card(
-                    "Music data is read-only",
-                    format!("{reason} Nothing you change in this session will be saved."),
+                    crate::i18n::tr("music-persist-readonly-title"),
+                    crate::i18n::text_with("music-persist-unsaved-suffix", &args),
                     ToastTone::Error,
                 );
                 // Damaged bytes are recoverable only by an explicit Retire, which
                 // moves them aside through the identity-bound quarantine.
                 if matches!(kind, persistence::RefusalKind::Corrupt) {
-                    card.action(PERSISTENCE_RETIRE_ACTION, Message::RetirePersistence)
+                    card.action(
+                        crate::i18n::tr("music-persist-reset-action"),
+                        Message::RetirePersistence,
+                    )
                 } else {
                     card
                 }
             }
             PersistenceNotice::RetireRefused(reason) => {
-                let detail = match reason {
+                let detail_key = match reason {
                     persistence::RetireRefusal::NoExpectedIdentity => {
-                        "Music no longer knows which file to recover, so it was left untouched."
+                        "music-persist-retire-no-identity"
                     }
                     persistence::RetireRefusal::SourceMismatch => {
-                        "The file changed since it was read, so it was left untouched."
+                        "music-persist-retire-source-mismatch"
                     }
                     persistence::RetireRefusal::CollisionExhausted => {
-                        "Music could not find a free recovery name."
+                        "music-persist-retire-collision"
                     }
-                    persistence::RetireRefusal::SourceReplaced => {
-                        "The file was replaced by another program before it could be moved."
-                    }
+                    persistence::RetireRefusal::SourceReplaced => "music-persist-retire-replaced",
                     persistence::RetireRefusal::DurabilityUncertain => {
-                        "The recovery move could not be confirmed on disk."
+                        "music-persist-retire-durability"
                     }
-                    persistence::RetireRefusal::PartialCustody => {
-                        "The recovery move could only be partly verified."
-                    }
-                    persistence::RetireRefusal::Unsupported => {
-                        "This system does not support safe recovery of the file."
-                    }
-                    persistence::RetireRefusal::Refused => {
-                        "The saved file could not be recovered safely."
-                    }
+                    persistence::RetireRefusal::PartialCustody => "music-persist-retire-partial",
+                    persistence::RetireRefusal::Unsupported => "music-persist-retire-unsupported",
+                    persistence::RetireRefusal::Refused => "music-persist-retire-refused",
                     persistence::RetireRefusal::AuthorityUnavailable => {
-                        "A new saved file could not be opened after recovery."
+                        "music-persist-retire-authority"
                     }
                 };
+                let mut args = enzui_core::localization::Arguments::new();
+                args.set("reason", crate::i18n::text(detail_key));
                 card(
-                    "Music data could not be recovered",
-                    format!("{detail} Nothing you change in this session will be saved."),
+                    crate::i18n::tr("music-persist-recover-failed-title"),
+                    crate::i18n::text_with("music-persist-unsaved-suffix", &args),
                     ToastTone::Error,
                 )
-                .action(PERSISTENCE_RETIRE_ACTION, Message::RetirePersistence)
+                .action(
+                    crate::i18n::tr("music-persist-reset-action"),
+                    Message::RetirePersistence,
+                )
             }
             PersistenceNotice::PersistenceRootUnavailable(refusal) => {
-                let reason = match refusal {
-                    persistence::RootRefusal::NoDataHome => {
-                        "This system has no private data folder for Music to use."
-                    }
-                    persistence::RootRefusal::Unusable => {
-                        "Music's data folder can't be used safely on this system."
-                    }
+                let reason_key = match refusal {
+                    persistence::RootRefusal::NoDataHome => "music-persist-root-no-home",
+                    persistence::RootRefusal::Unusable => "music-persist-root-unusable",
                 };
+                let mut args = enzui_core::localization::Arguments::new();
+                args.set("reason", crate::i18n::text(reason_key));
                 card(
-                    "Changes are not saved",
-                    format!("{reason} Nothing you change in this session will be saved."),
+                    crate::i18n::tr("music-persist-changes-unsaved-title"),
+                    crate::i18n::text_with("music-persist-unsaved-suffix", &args),
                     ToastTone::Error,
                 )
             }
             PersistenceNotice::SaveFailed(summary) => {
-                let card = card("Changes are not saved", summary.clone(), ToastTone::Error)
-                    .action(PERSISTENCE_RETRY_ACTION, Message::RetryPersistence);
+                let card = card(
+                    crate::i18n::tr("music-persist-changes-unsaved-title"),
+                    summary.clone(),
+                    ToastTone::Error,
+                )
+                .action(
+                    crate::i18n::tr("music-retry"),
+                    Message::RetryPersistence,
+                );
                 // A vetoed close offers an explicit discard route beside Retry.
                 if self.close_after_save {
-                    card.secondary(DISCARD_AND_CLOSE_ACTION, Message::DiscardUnsavedAndClose)
+                    card.secondary(
+                        crate::i18n::tr("music-persist-discard-close"),
+                        Message::DiscardUnsavedAndClose,
+                    )
                 } else {
                     card
                 }

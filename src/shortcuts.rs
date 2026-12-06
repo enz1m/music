@@ -201,13 +201,33 @@ pub fn match_event(event: &keyboard::Event) -> Option<ShortcutAction> {
 /// Adapt a [`Binding`] to the framework's shortcut-catalog row.
 impl ShortcutCatalogRow for Binding {
     fn section(&self) -> &str {
-        self.section
+        crate::i18n::tr(match self.section {
+            "Playback" => "music-shortcuts-section-playback",
+            "Search & Queue" => "music-shortcuts-section-search-queue",
+            "Navigation" => "music-shortcuts-section-navigation",
+            other => other,
+        })
     }
     fn badge(&self) -> String {
         Binding::badge(self)
     }
     fn description(&self) -> &str {
-        self.description
+        crate::i18n::tr(match self.action {
+            ShortcutAction::PlayPause => "music-shortcut-play-pause",
+            ShortcutAction::NextTrack => "music-shortcut-next-track",
+            ShortcutAction::PreviousTrack => "music-shortcut-previous-track",
+            ShortcutAction::ToggleShuffle => "music-shortcut-toggle-shuffle",
+            ShortcutAction::CycleRepeat => "music-shortcut-cycle-repeat",
+            ShortcutAction::VolumeUp => "music-shortcut-volume-up",
+            ShortcutAction::VolumeDown => "music-shortcut-volume-down",
+            ShortcutAction::ToggleMute => "music-shortcut-toggle-mute",
+            ShortcutAction::ToggleEqualizer => "music-shortcut-equalizer",
+            ShortcutAction::ToggleSleepTimer => "music-shortcut-sleep-timer",
+            ShortcutAction::OpenSearch => "music-shortcut-open-search",
+            ShortcutAction::ToggleQueue => "music-shortcut-toggle-queue",
+            ShortcutAction::ToggleShortcuts => "music-shortcut-keyboard-shortcuts",
+            ShortcutAction::Dismiss => "music-shortcut-dismiss",
+        })
     }
 }
 

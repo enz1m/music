@@ -175,14 +175,18 @@ pub fn format_artists_header(visible_count: usize) -> String {
 
 /// The composed "no matches" string, `No matches for "X"`.
 pub fn format_no_matches_for(value: &str) -> String {
-    format!("No matches for {value:?}")
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("query", format!("{value:?}"));
+    crate::i18n::text_with("music-no-matches-for", &args)
 }
 
 /// The Search view's no-results specimen, `"No results for 'X'"`.
 ///
 /// Uses single quotes, unlike the double-quoted `format_no_matches_for`.
 pub fn format_no_results_for(query: &str) -> String {
-    format!("No results for '{query}'")
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("query", query);
+    crate::i18n::text_with("music-no-results-for", &args)
 }
 
 /// The queue's inline count sentence: `"1 track in queue"`, `"N tracks in
@@ -190,11 +194,9 @@ pub fn format_no_results_for(query: &str) -> String {
 ///
 /// Distinct from the header count (`"N tracks · MM:SS"`).
 pub fn format_queue_count_sentence(n: usize) -> String {
-    match n {
-        0 => "The play queue is empty. Pick a track to start.".to_string(),
-        1 => "1 track in queue".to_string(),
-        n => format!("{n} tracks in queue"),
-    }
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("count", n as u64);
+    crate::i18n::text_with("music-queue-count-sentence", &args)
 }
 
 /// Required Search-field placeholder; the order (tracks first) and the absent
@@ -223,9 +225,9 @@ pub fn transport_status_label(playback: &PlaybackState) -> Option<&'static str> 
     if playback.current_track_id.is_none() && playback.stream_selection().is_none() {
         None
     } else if playback.playing {
-        Some("Now playing")
+        Some(crate::i18n::tr("music-now-playing"))
     } else {
-        Some("Paused")
+        Some(crate::i18n::tr("music-paused"))
     }
 }
 
@@ -235,7 +237,7 @@ pub fn transport_status_label(playback: &PlaybackState) -> Option<&'static str> 
 pub fn filter_display_value(filter: LibraryFilter, library: &Library) -> Option<String> {
     match filter {
         LibraryFilter::None => None,
-        LibraryFilter::Rated => Some("Rated tracks".into()),
+        LibraryFilter::Rated => Some(crate::i18n::text("music-rated-tracks")),
         LibraryFilter::Artist(id) => library
             .artists
             .iter()

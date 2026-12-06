@@ -190,8 +190,12 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                 },
             )
             .active(on_search)
-            .aria_label(SEARCH_PLACEHOLDER)
-            .tooltip(if on_search { "Close Search" } else { "Search" })
+            .aria_label(crate::i18n::text("music-search-placeholder"))
+            .tooltip(crate::i18n::text(if on_search {
+                "music-close-search"
+            } else {
+                "music-view-search"
+            }))
             .id(iced::advanced::widget::Id::new(SEARCH_ICON_ID))
             .into_element()
         },
@@ -226,7 +230,8 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                     enzui_core::menu_model::OpenCause::Pointer,
                 )),
             )
-            .with_label(NOW_PLAYING_MENU_LABEL),
+            .with_label(crate::i18n::text("music-menu"))
+            ,
             move |_, _| {
                 enz_menu_button(
                     "",
@@ -238,8 +243,8 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                 .kind(enzui_widgets::menu_button::MenuButtonKind::Toolbar)
                 // The app menu is a kebab, as in the other enzUI apps.
                 .trigger_icon("ellipsis-vertical")
-                .tooltip(MAIN_MENU_TOOLTIP)
-                .aria_label(NOW_PLAYING_MENU_LABEL)
+                .tooltip(crate::i18n::text("music-main-menu"))
+                .aria_label(crate::i18n::text("music-menu"))
                 .into()
             },
         )
@@ -346,7 +351,7 @@ fn close_band<'a>() -> Element<'a, Message> {
 fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     use enzui_widgets::toolbar_icon::enz_toolbar_icon;
     let field = enz_search_field(query, Message::SearchQueryChanged)
-        .placeholder(SEARCH_PLACEHOLDER)
+        .placeholder(crate::i18n::text("music-search-placeholder"))
         .size(TextFieldSize::Md)
         .palette(enz_theme.palette.clone())
         .width(Length::Fill)
@@ -354,8 +359,8 @@ fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, M
         .id(iced::advanced::widget::Id::new(SEARCH_FIELD_ID));
     let close = enz_toolbar_icon("x", Message::ExitModal)
         .size(26.0, enz_theme.sizing.icon_sm)
-        .aria_label("Close search")
-        .tooltip("Close search")
+        .aria_label(crate::i18n::text("music-close-search-lower"))
+        .tooltip(crate::i18n::text("music-close-search-lower"))
         .id(iced::advanced::widget::Id::new(SEARCH_CLOSE_ID));
     iced::widget::stack![
         field,
@@ -389,7 +394,7 @@ fn nav_select<'a>(
         .kind(MenuButtonKind::Flat)
         .height(32.0)
         .label_size(enz_theme.typography.section_size)
-        .aria_label("Go to")
+        .aria_label(crate::i18n::text("music-go-to"))
         .menu_id(iced::advanced::widget::Id::new(NAV_SELECT_ID))
         .into()
 }

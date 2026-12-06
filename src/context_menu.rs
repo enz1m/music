@@ -229,20 +229,26 @@ pub fn label_for(
                 .unwrap_or_else(|| format!("Album {id}")),
             _ => target_track(target, library, playback)
                 .map(|t| t.display_title().to_string())
-                .unwrap_or_else(|| "Unknown".to_string()),
+                .unwrap_or_else(|| crate::i18n::text("music-unknown")),
         }
     };
 
     match (action, target) {
         (ContextAction::Play, ContextTarget::QueueEntry(_)) => {
-            format!("Play \u{201C}{}\u{201D} now", truncate_label(&title(), 28))
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", truncate_label(&title(), 28));
+            crate::i18n::text_with("music-play-quoted-now", &args)
         }
         (ContextAction::Play, ContextTarget::Track(_) | ContextTarget::Album(_)) => {
-            format!("Play \u{201C}{}\u{201D}", truncate_label(&title(), 32))
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", truncate_label(&title(), 32));
+            crate::i18n::text_with("music-play-quoted", &args)
         }
-        (ContextAction::AddToQueue, ContextTarget::Album(_)) => "Add album to queue".to_string(),
+        (ContextAction::AddToQueue, ContextTarget::Album(_)) => {
+            crate::i18n::text("music-add-album-to-queue")
+        }
         (ContextAction::AddToPlaylist, ContextTarget::Album(_)) => {
-            "Add album to playlist\u{2026}".to_string()
+            crate::i18n::text("music-add-album-to-playlist-ellipsis")
         }
         _ => action.label().to_string(),
     }

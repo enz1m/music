@@ -112,11 +112,11 @@ impl PlaylistNameError {
     /// The single-line message shown beneath the rename field.
     #[must_use]
     pub fn message(self) -> &'static str {
-        match self {
-            Self::Empty => "Enter a playlist name.",
-            Self::TooLong => "That name is too long.",
-            Self::Duplicate => "A playlist with that name already exists.",
-        }
+        crate::i18n::tr(match self {
+            Self::Empty => "music-playlist-name-empty",
+            Self::TooLong => "music-playlist-name-too-long",
+            Self::Duplicate => "music-playlist-name-duplicate",
+        })
     }
 }
 
@@ -228,19 +228,19 @@ view_routes! {
 
 impl View {
     pub fn label(self) -> &'static str {
-        match self {
-            View::Home => "Songs",
-            View::Artists => "Artists",
-            View::Albums => "Albums",
-            View::Genres => "Genres",
-            View::Tags => "Tags",
-            View::Playlist => "Playlists",
-            View::Radio => "Radio",
-            View::Podcasts => "Podcasts",
-            View::Spotify => "Spotify",
-            View::Search => "Search",
-            View::Queue => "Up Next",
-        }
+        crate::i18n::tr(match self {
+            View::Home => "music-view-songs",
+            View::Artists => "music-view-artists",
+            View::Albums => "music-view-albums",
+            View::Genres => "music-view-genres",
+            View::Tags => "music-view-tags",
+            View::Playlist => "music-view-playlists",
+            View::Radio => "music-view-radio",
+            View::Podcasts => "music-view-podcasts",
+            View::Spotify => "music-view-spotify",
+            View::Search => "music-view-search",
+            View::Queue => "music-view-up-next",
+        })
     }
 
     pub fn icon_name(self) -> &'static str {

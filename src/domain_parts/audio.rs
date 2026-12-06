@@ -44,13 +44,13 @@ impl EqPreset {
     ];
 
     pub fn label(self) -> &'static str {
-        match self {
-            EqPreset::Flat => "Flat",
-            EqPreset::BassBoost => "Bass Boost",
-            EqPreset::TrebleBoost => "Treble Boost",
-            EqPreset::Classical => "Classical",
-            EqPreset::Custom => "Custom",
-        }
+        crate::i18n::tr(match self {
+            EqPreset::Flat => "music-eq-preset-flat",
+            EqPreset::BassBoost => "music-eq-preset-bass-boost",
+            EqPreset::TrebleBoost => "music-eq-preset-treble-boost",
+            EqPreset::Classical => "music-eq-preset-classical",
+            EqPreset::Custom => "music-eq-preset-custom",
+        })
     }
 
     /// The band curve this preset applies, or `None` for `Custom`.
@@ -231,11 +231,11 @@ impl ReplayGainMode {
     ];
 
     pub fn label(self) -> &'static str {
-        match self {
-            ReplayGainMode::Off => "Off",
-            ReplayGainMode::Track => "Track",
-            ReplayGainMode::Album => "Album",
-        }
+        crate::i18n::tr(match self {
+            ReplayGainMode::Off => "music-rg-mode-off",
+            ReplayGainMode::Track => "music-rg-mode-track",
+            ReplayGainMode::Album => "music-rg-mode-album",
+        })
     }
 
     /// This mode's index within [`Self::SELECTABLE`].

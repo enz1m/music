@@ -11,6 +11,7 @@ mod context_menu;
 mod dispatch;
 mod domain;
 mod fetch_reaper;
+mod i18n;
 mod layout;
 mod library_root;
 mod library_watch;
@@ -424,6 +425,7 @@ mod message_kinds;
 mod state_types;
 pub(crate) use app_state::MusicApp;
 pub(crate) use jobs::{ExportJob, ImportJob, JobState, MprisSourceIdentity};
+#[allow(unused_imports)]
 pub(crate) use state_types::{
     AuthorityRefresh, BootStateReport, DISCARD_AND_CLOSE_ACTION, FOLDER_FAILURE_BANNER_ID,
     FOLDER_FAILURE_RETRY_ACTION, FOLDER_FAILURE_TITLE, LIBRARY_STATUS_COALESCE_KEY,
@@ -453,11 +455,12 @@ fn main() -> iced::Result {
             MusicApp::update,
             MusicApp::view,
         )
-        .title("Music")
+        .title(|_: &_| i18n::text("music-app-title"))
         .theme(MusicApp::theme)
         .subscription(MusicApp::subscription)
         .window(with_desktop_identity(music_window_settings())),
         enzui_widgets::app_setup::AppServices::default()
+            .localizer(i18n::localizer())
             .traversal(enzui_widgets::app_setup::TraversalBinding::Disabled)
             .accessibility_actions(false),
     )

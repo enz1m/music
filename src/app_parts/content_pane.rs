@@ -372,7 +372,7 @@ impl MusicApp {
         .scope(enzui_widgets::modal_host::presentation_scope_id(
             "music-now-playing-sheet",
         ))
-        .label("Now playing")
+        .label(crate::i18n::text("music-now-playing"))
         .into_element();
         iced::widget::stack![hosted, player_bar].into()
     }

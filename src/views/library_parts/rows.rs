@@ -149,7 +149,11 @@ pub fn track_row<'a>(
         .style(PressableStyle::Row)
         // Context-menu dismissal restores the playlist action's focus.
         .id(invoker.clone())
-        .aria_label(format!("Add {} to playlist", track.display_title())),
+        .aria_label({
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", track.display_title());
+            crate::i18n::text_with("music-add-track-to-playlist", &args)
+        }),
     )
     .width(layout::TrackRowLayout::ACTION_W)
     .center_x(layout::TrackRowLayout::ACTION_W);
@@ -170,7 +174,11 @@ pub fn track_row<'a>(
             "music-play-track",
             &format!("{scope}-{}", track.id),
         ))
-        .label(format!("Play {}", track.display_title()))
+        .label({
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", track.display_title());
+            crate::i18n::text_with("music-play-item", &args)
+        })
         .selected(is_playing)
         .content_height(true)
         .content_padding(layout::TrackRowLayout::PAD_L)
@@ -195,7 +203,11 @@ pub fn track_row<'a>(
         }
     })
     .id(context_id)
-    .label(format!("{track_title} actions"))
+    .label({
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("name", track_title.as_str());
+        crate::i18n::text_with("music-item-actions", &args)
+    })
     .height(Length::Shrink)
     .into()
 }
@@ -300,7 +312,11 @@ pub fn album_card<'a>(album: &Album, enz_theme: &'a EnzTheme) -> Element<'a, Mes
     .id(crate::context_menu::context_target_id(
         &crate::context_menu::album_card_id(album_id),
     ))
-    .label(format!("{album_title} actions"))
+    .label({
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("name", album_title.as_str());
+        crate::i18n::text_with("music-item-actions", &args)
+    })
     .height(Length::Shrink)
     .into()
 }
@@ -321,32 +337,32 @@ pub(crate) fn filter_chip<'a>(
         return None;
     }
     let label = match filter {
-        LibraryFilter::Artist(id) => library
-            .artists
-            .iter()
-            .find(|a| a.id == id)
-            .map(|a| format!("Artist: {}", a.name)),
-        LibraryFilter::Album(id) => library
-            .albums
-            .iter()
-            .find(|a| a.id == id)
-            .map(|a| format!("Album: {}", a.title)),
-        LibraryFilter::Genre(id) => library
-            .genres
-            .iter()
-            .find(|g| g.id == id)
-            .map(|g| format!("Genre: {}", g.name)),
-        LibraryFilter::Tag(id) => library
-            .tags
-            .iter()
-            .find(|t| t.id == id)
-            .map(|t| format!("Tag: {}", t.name)),
-        LibraryFilter::Playlist(id) => library
-            .playlists
-            .iter()
-            .find(|p| p.id == id)
-            .map(|p| format!("Playlist: {}", p.name)),
-        LibraryFilter::Rated => Some("Rated tracks".to_string()),
+        LibraryFilter::Artist(id) => library.artists.iter().find(|a| a.id == id).map(|a| {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("value", a.name.as_str());
+            crate::i18n::text_with("music-filter-artist", &args)
+        }),
+        LibraryFilter::Album(id) => library.albums.iter().find(|a| a.id == id).map(|a| {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("value", a.title.as_str());
+            crate::i18n::text_with("music-filter-album", &args)
+        }),
+        LibraryFilter::Genre(id) => library.genres.iter().find(|g| g.id == id).map(|g| {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("value", g.name.as_str());
+            crate::i18n::text_with("music-filter-genre", &args)
+        }),
+        LibraryFilter::Tag(id) => library.tags.iter().find(|t| t.id == id).map(|t| {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("value", t.name.as_str());
+            crate::i18n::text_with("music-filter-tag", &args)
+        }),
+        LibraryFilter::Playlist(id) => library.playlists.iter().find(|p| p.id == id).map(|p| {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("value", p.name.as_str());
+            crate::i18n::text_with("music-filter-playlist", &args)
+        }),
+        LibraryFilter::Rated => Some(crate::i18n::text("music-rated-tracks")),
         LibraryFilter::None => None,
     }?;
 
@@ -356,7 +372,7 @@ pub(crate) fn filter_chip<'a>(
             .aria_description(description)
             .icon("x")
             .icon_position(enzui_widgets::button::ButtonIconPosition::Trailing)
-            .aria_label("Clear filter")
+            .aria_label(crate::i18n::text("music-clear-filter"))
             .into_element(),
     )
 }
@@ -368,7 +384,9 @@ pub const SORT_MENU_TRIGGER_ID: &str = "music-sort-menu";
 ///
 /// Stating the current value makes it available to screen readers.
 pub fn sort_trigger_label(current: SortMode) -> String {
-    format!("Sort: {}", current.label())
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("mode", current.label());
+    crate::i18n::text_with("music-sort-trigger", &args)
 }
 
 /// Whether the Sort dropdown affects the content pane of `view`.
@@ -482,7 +500,11 @@ pub const QUEUE_TOGGLE_ID: &str = "music-queue-toggle";
 /// The Up Next toggle's accessible name and tooltip: `Up Next` when the queue
 /// is hidden, `Close Up Next` when it is shown.
 pub fn queue_toggle_label(on_queue: bool) -> &'static str {
-    if on_queue { "Close Up Next" } else { "Up Next" }
+    crate::i18n::tr(if on_queue {
+        "music-close-up-next"
+    } else {
+        "music-view-up-next"
+    })
 }
 
 pub(crate) fn sort_control<'a>(
@@ -498,11 +520,11 @@ pub(crate) fn sort_control<'a>(
     enz_menu_button("", sort_menu_model, sort_menu, Message::SortMenu)
         .kind(MenuButtonKind::Toolbar)
         .trigger_icon(SORT_ICON)
-        .tooltip(if view == View::Home {
-            SORT_AND_FILTER_TOOLTIP
+        .tooltip(crate::i18n::text(if view == View::Home {
+            "music-sort-and-filter"
         } else {
-            SORT_TOOLTIP
-        })
+            "music-sort"
+        }))
         .aria_label(sort_trigger_label(current))
         .menu_id(iced::advanced::widget::Id::new(SORT_MENU_TRIGGER_ID))
         .into()

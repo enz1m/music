@@ -188,10 +188,14 @@ impl TrackAvailability {
     pub fn disclosure(self) -> Option<&'static str> {
         match self {
             TrackAvailability::Present => None,
-            TrackAvailability::Unknown => Some(TRACK_CHECKING_DISCLOSURE),
-            TrackAvailability::Missing => Some(TRACK_MISSING_DISCLOSURE),
-            TrackAvailability::Undecodable => Some(TRACK_UNDECODABLE_DISCLOSURE),
-            TrackAvailability::Unverified => Some(TRACK_UNVERIFIED_DISCLOSURE),
+            TrackAvailability::Unknown => Some(crate::i18n::tr("music-track-checking-disclosure")),
+            TrackAvailability::Missing => Some(crate::i18n::tr("music-track-missing-disclosure")),
+            TrackAvailability::Undecodable => {
+                Some(crate::i18n::tr("music-track-undecodable-disclosure"))
+            }
+            TrackAvailability::Unverified => {
+                Some(crate::i18n::tr("music-track-unverified-disclosure"))
+            }
         }
     }
 
@@ -201,10 +205,10 @@ impl TrackAvailability {
     pub fn badge_label(self) -> Option<&'static str> {
         match self {
             TrackAvailability::Present => None,
-            TrackAvailability::Unknown => Some("Checking"),
-            TrackAvailability::Missing => Some("Missing"),
-            TrackAvailability::Undecodable => Some("Unplayable"),
-            TrackAvailability::Unverified => Some("Unverified"),
+            TrackAvailability::Unknown => Some(crate::i18n::tr("music-badge-checking")),
+            TrackAvailability::Missing => Some(crate::i18n::tr("music-badge-missing")),
+            TrackAvailability::Undecodable => Some(crate::i18n::tr("music-badge-unplayable")),
+            TrackAvailability::Unverified => Some(crate::i18n::tr("music-badge-unverified")),
         }
     }
 }
