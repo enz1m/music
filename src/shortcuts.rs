@@ -61,11 +61,6 @@ pub struct Binding {
 }
 
 impl Binding {
-    /// The canonical badge text drawn in the overlay for this row.
-    pub fn badge(&self) -> String {
-        self.primary.to_string()
-    }
-
     /// Whether any of this binding's chords matches a raw keyboard event.
     ///
     /// Key-repeat events never match.
@@ -209,7 +204,7 @@ impl ShortcutCatalogRow for Binding {
         })
     }
     fn badge(&self) -> String {
-        Binding::badge(self)
+        self.primary.localized_label()
     }
     fn description(&self) -> &str {
         crate::i18n::tr(match self.action {
