@@ -60,13 +60,6 @@ pub const ALBUM_CARD_ID_PREFIX: &str = "music-album-card";
 /// under, keyed by occurrence (see [`menu_invoker_id`]).
 pub const QUEUE_ENTRY_ID_PREFIX: &str = "music-queue-entry";
 
-/// Width of the menu surface, in px.
-///
-/// Documented exception: no `SizingTokens` rung fits a menu sized by its own
-/// text. 220 is a 200 px floor for `Add album to playlist…` plus the leading
-/// icon gutter.
-pub const MENU_WIDTH: f32 = 220.0;
-
 /// A context menu that is currently up.
 ///
 /// `at` is the raw click point; the framework host clamps against the live

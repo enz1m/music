@@ -50,7 +50,6 @@ impl MusicApp {
             menu.map(|open| (&open.model, &open.state)),
             Message::ContextMenuEvent,
         )
-        .menu_width(context_menu::MENU_WIDTH)
         .id_prefix("music-context-menu");
         if let Some(open) = menu {
             // Resolve the accessible name through the app-level resolver
