@@ -48,6 +48,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.7" date="2026-12-06">
+      <description><p>Music is now available in 10 languages and opens faster. Menus, labels and keyboard shortcuts read more clearly.</p></description>
+    </release>
     <release version="0.2.6" date="2026-12-02">
       <description><p>The Flatpak follows your system theme.</p></description>
     </release>
