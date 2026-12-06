@@ -425,3 +425,20 @@ music-persist-changes-unsaved-title = Wijzigingen worden niet opgeslagen
 music-persist-root-no-home = Dit systeem heeft geen persoonlijke gegevensmap voor Muziek.
 music-persist-root-unusable = De gegevensmap van Muziek kan niet veilig worden gebruikt op dit systeem.
 music-persist-discard-close = Niet-opgeslagen wijzigingen negeren en sluiten
+music-detail-title = Titel
+music-detail-artist = Artiest
+music-detail-album = Album
+music-detail-genre = Genre
+music-detail-album-artist = Albumartiest
+music-detail-position = Positie
+music-detail-track = Nummer { $track }
+music-detail-track-disc = Nummer { $track } · Schijf { $disc }
+music-detail-year = Jaar
+music-detail-duration = Duur
+music-detail-format = Indeling
+music-detail-file = Bestand
+music-detail-channels =
+    { $count ->
+        [one] { $count } kanaal
+       *[other] { $count } kanalen
+    }

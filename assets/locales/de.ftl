@@ -425,3 +425,20 @@ music-persist-changes-unsaved-title = Änderungen werden nicht gespeichert
 music-persist-root-no-home = Dieses System verfügt über keinen privaten Datenordner für Musik.
 music-persist-root-unusable = Der Datenordner von Musik kann auf diesem System nicht sicher verwendet werden.
 music-persist-discard-close = Ungespeicherte Änderungen verwerfen und schließen
+music-detail-title = Titel
+music-detail-artist = Interpret
+music-detail-album = Album
+music-detail-genre = Genre
+music-detail-album-artist = Albuminterpret
+music-detail-position = Position
+music-detail-track = Nr. { $track }
+music-detail-track-disc = Nr. { $track } · CD { $disc }
+music-detail-year = Jahr
+music-detail-duration = Dauer
+music-detail-format = Format
+music-detail-file = Datei
+music-detail-channels =
+    { $count ->
+        [one] { $count } Kanal
+       *[other] { $count } Kanäle
+    }

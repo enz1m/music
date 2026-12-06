@@ -408,3 +408,20 @@ music-persist-changes-unsaved-title = A módosítások nincsenek mentve
 music-persist-root-no-home = Ezen a rendszeren nincs privát adatmappa a Zene számára.
 music-persist-root-unusable = A Zene adatmappája ezen a rendszeren nem használható biztonságosan.
 music-persist-discard-close = Nem mentett módosítások elvetése és bezárás
+music-detail-title = Cím
+music-detail-artist = Előadó
+music-detail-album = Album
+music-detail-genre = Műfaj
+music-detail-album-artist = Album előadója
+music-detail-position = Pozíció
+music-detail-track = { $track }. dal
+music-detail-track-disc = { $track }. dal · { $disc }. lemez
+music-detail-year = Év
+music-detail-duration = Időtartam
+music-detail-format = Formátum
+music-detail-file = Fájl
+music-detail-channels =
+    { $count ->
+        [one] { $count } csatorna
+       *[other] { $count } csatorna
+    }

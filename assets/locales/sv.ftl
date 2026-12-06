@@ -425,3 +425,20 @@ music-persist-changes-unsaved-title = Ändringar sparas inte
 music-persist-root-no-home = Det här systemet har ingen privat datamapp för Musik.
 music-persist-root-unusable = Musiks datamapp kan inte användas säkert på det här systemet.
 music-persist-discard-close = Kassera osparade ändringar och stäng
+music-detail-title = Titel
+music-detail-artist = Artist
+music-detail-album = Album
+music-detail-genre = Genre
+music-detail-album-artist = Albumartist
+music-detail-position = Position
+music-detail-track = Spår { $track }
+music-detail-track-disc = Spår { $track } · Skiva { $disc }
+music-detail-year = År
+music-detail-duration = Längd
+music-detail-format = Format
+music-detail-file = Fil
+music-detail-channels =
+    { $count ->
+        [one] { $count } kanal
+       *[other] { $count } kanaler
+    }

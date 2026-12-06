@@ -438,3 +438,22 @@ music-persist-changes-unsaved-title = Zmiany nie są zapisywane
 music-persist-root-no-home = Ten system nie ma prywatnego folderu danych dla aplikacji Muzyka.
 music-persist-root-unusable = Folder danych aplikacji Muzyka nie może być bezpiecznie używany w tym systemie.
 music-persist-discard-close = Odrzuć niezapisane zmiany i zamknij
+music-detail-title = Tytuł
+music-detail-artist = Wykonawca
+music-detail-album = Album
+music-detail-genre = Gatunek
+music-detail-album-artist = Wykonawca albumu
+music-detail-position = Pozycja
+music-detail-track = Utwór { $track }
+music-detail-track-disc = Utwór { $track } · Płyta { $disc }
+music-detail-year = Rok
+music-detail-duration = Czas trwania
+music-detail-format = Format
+music-detail-file = Plik
+music-detail-channels =
+    { $count ->
+        [one] { $count } kanał
+        [few] { $count } kanały
+        [many] { $count } kanałów
+       *[other] { $count } kanału
+    }

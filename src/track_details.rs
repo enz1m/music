@@ -13,6 +13,8 @@ use lofty::probe::Probe;
 use lofty::tag::ItemValue;
 
 use crate::fetch_reaper::{CloseDebt, WorkerReaper};
+use crate::i18n::{text, text_with};
+use enzui_core::localization::Arguments;
 
 const MEDIA_BYTES: usize = 64 * 1024 * 1024;
 const TEXT_BYTES: usize = 256 * 1024;
@@ -419,59 +421,64 @@ fn inspect(path: &Path, cancel: &AtomicBool) -> Result<Inspection, Failure> {
         });
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
         for (key, value) in [
-            ("Title", tag.title()),
-            ("Artist", tag.artist()),
-            ("Album", tag.album()),
-            ("Genre", tag.genre()),
+            ("music-detail-title", tag.title()),
+            ("music-detail-artist", tag.artist()),
+            ("music-detail-album", tag.album()),
+            ("music-detail-genre", tag.genre()),
         ] {
             if let Some(value) = value {
-                push_row(&mut fields, &mut budget, key.into(), &value)?;
+                push_row(&mut fields, &mut budget, text(key), &value)?;
             }
         }
-        {
-            let (label, key) = ("Album Artist", ItemKey::AlbumArtist);
-            if let Some(value) = tag.get_string(&key) {
-                push_row(&mut fields, &mut budget, label.into(), value)?;
-            }
+        if let Some(value) = tag.get_string(&ItemKey::AlbumArtist) {
+            push_row(&mut fields, &mut budget, text("music-detail-album-artist"), value)?;
         }
-        push_row(
-            &mut fields,
-            &mut budget,
-            "Position".into(),
-            &format!(
-                "Track {} · Disc {}",
-                tag.track().unwrap_or(0),
-                tag.disk().unwrap_or(0)
-            ),
-        )?;
+        if let Some(track) = tag.track() {
+            let mut args = Arguments::new();
+            args.set("track", u64::from(track));
+            let position = match tag.disk() {
+                Some(disc) => {
+                    args.set("disc", u64::from(disc));
+                    text_with("music-detail-track-disc", &args)
+                }
+                None => text_with("music-detail-track", &args),
+            };
+            push_row(&mut fields, &mut budget, text("music-detail-position"), &position)?;
+        }
         if let Some(year) = tag.year() {
-            push_row(&mut fields, &mut budget, "Year".into(), &year.to_string())?;
+            push_row(&mut fields, &mut budget, text("music-detail-year"), &year.to_string())?;
         }
     }
     let properties = tagged.properties();
     push_row(
         &mut fields,
         &mut budget,
-        "Duration".into(),
+        text("music-detail-duration"),
         &crate::domain::format_duration(properties.duration().as_secs_f64()),
     )?;
+    let mut format = vec![
+        format!("{:?}", tagged.file_type()),
+        format!("{} kbps", properties.overall_bitrate().unwrap_or(0)),
+        format!("{} Hz", properties.sample_rate().unwrap_or(0)),
+    ];
+    if let Some(depth) = properties.bit_depth().filter(|depth| *depth > 0) {
+        format.push(format!("{depth} bit"));
+    }
+    if let Some(channels) = properties.channels() {
+        let mut args = Arguments::new();
+        args.set("count", u64::from(channels));
+        format.push(text_with("music-detail-channels", &args));
+    }
     push_row(
         &mut fields,
         &mut budget,
-        "Format".into(),
-        &format!(
-            "{:?} · {} kbps · {} Hz · {} bit · {} channels",
-            tagged.file_type(),
-            properties.overall_bitrate().unwrap_or(0),
-            properties.sample_rate().unwrap_or(0),
-            properties.bit_depth().unwrap_or(0),
-            properties.channels().unwrap_or(0)
-        ),
+        text("music-detail-format"),
+        &format.join(" · "),
     )?;
     push_row(
         &mut fields,
         &mut budget,
-        "File".into(),
+        text("music-detail-file"),
         &path.to_string_lossy(),
     )?;
     let lyrics = load_lyrics(path, embedded, cancel);
