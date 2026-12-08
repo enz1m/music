@@ -644,26 +644,26 @@ impl MusicApp {
         enzui_services::media::MprisNavigation::new(can_go_next, can_go_previous)
     }
 
+    fn mpris_track(&self, generation: u64) -> Option<&Track> {
+        let identity = self.mpris_source.as_ref()?;
+        let MprisSourceIdentity::Local { track_id, occurrence, .. } = identity else {
+            return None;
+        };
+        (identity.generation() == generation
+            && self.playback.current_track_id == Some(*track_id)
+            && self.playback.current_entry_id() == *occurrence)
+            .then(|| self.library.tracks.get(track_id))
+            .flatten()
+    }
+
     fn mpris_title(&self, generation: u64) -> Option<String> {
         let identity = self
             .mpris_source
             .as_ref()
             .filter(|identity| identity.generation() == generation)?;
         match identity {
-            MprisSourceIdentity::Local {
-                track_id,
-                occurrence,
-                ..
-            } => {
-                if self.playback.current_track_id != Some(*track_id)
-                    || self.playback.current_entry_id() != *occurrence
-                {
-                    return None;
-                }
-                self.library
-                    .tracks
-                    .get(track_id)
-                    .map(|track| track.title.clone())
+            MprisSourceIdentity::Local { .. } => {
+                self.mpris_track(generation).map(|track| track.title.clone())
             }
             MprisSourceIdentity::Radio { station_uuid, .. } => {
                 if self.radio.current_tuned_uuid.as_ref() != Some(station_uuid) {
@@ -690,6 +690,17 @@ impl MusicApp {
             self.mpris_navigation(),
         );
         properties.title = self.mpris_title(snapshot.generation.raw());
+        if let Some(track) = self.mpris_track(snapshot.generation.raw()) {
+            properties.artists = split_artist_names(&track.artist);
+            properties.album = (!track.album.is_empty()).then(|| track.album.clone());
+            properties.art_url = track.cover.as_ref()
+                .and_then(crate::art::CoverArt::cached_path)
+                .and_then(|path| url::Url::from_file_path(path).ok())
+                .map(Into::into);
+            if properties.length_micros.is_none() && track.duration_secs > 0.0 {
+                properties.length_micros = Some((track.duration_secs * 1_000_000.0) as i64);
+            }
+        }
         // Spotify, while it is the player's source.
         if let Some(remote) = self.spotify.remote() {
             use enzui_services::media::PlaybackStatus;
@@ -704,6 +715,9 @@ impl MusicApp {
                 properties.volume = volume;
             }
             properties.muted = false;
+            properties.artists.clear();
+            properties.album = None;
+            properties.art_url = None;
             properties.can_seek = true;
             properties.can_control = true;
             properties.can_go_next = true;

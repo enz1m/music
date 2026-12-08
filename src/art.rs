@@ -335,6 +335,10 @@ impl CoverArt {
         }
     }
 
+    pub(crate) fn cached_path(&self) -> Option<PathBuf> {
+        Some(STORE.dir.get()?.join(self.meta()?.key.file_name()))
+    }
+
     fn stored(stored: Arc<StoredCover>) -> Self {
         let meta = stored.meta;
         Self {
