@@ -448,6 +448,11 @@ fn a_failed_watch_install_retains_the_exact_prior_safe_set() {
         ),
         "a failed install degrades visibly to Partial"
     );
+    let deadline = watcher.periodic_deadline().unwrap();
+    assert!(watcher.dispatch_due(now).is_empty());
+    let retry = watcher.dispatch_due(deadline);
+    assert!(retry[0].scope.is_none());
+    assert!(retry[0].periodic);
 }
 
 fn write_wav(path: &Path, samples: u32) {
@@ -484,6 +489,7 @@ fn unchanged_files_are_reused_from_the_scan_index_across_runs() {
         generation: 1,
         scope,
         manual: false,
+        periodic: false,
     };
     let scan = |provider: &FilesystemScanProvider, scope| {
         let scan = provider.scan(&request(scope), &|| false);
@@ -530,4 +536,31 @@ fn a_change_in_one_folder_rescans_only_that_folder() {
     let due = watcher.dispatch_due(now + DEBOUNCE + Duration::from_millis(1));
     assert_eq!(due.len(), 1);
     assert_eq!(due[0].scope, Some(vec![root.join("album")]));
+}
+
+#[test]
+fn changes_in_large_libraries_reach_the_watcher() {
+    let root = PathBuf::from("/music/large");
+    let backend = Arc::new(InMemoryDirectoryBackend::new());
+    let mut watcher = LibraryWatcher::with_parts(
+        backend.clone(),
+        Arc::new(StagedScanProvider::default()),
+        owner(),
+    );
+    let now = Instant::now();
+    install_root_watch(&mut watcher, &root, now);
+    let mut directories = vec![root.clone()];
+    directories.extend((0..2200).map(|index| root.join(index.to_string())));
+    watcher.reconcile_watches(&root, &directories);
+    assert_eq!(watcher.watch_count(&root), directories.len());
+    assert!(watcher.status_notice().is_none());
+
+    let last = directories.last().unwrap();
+    backend.emit(
+        last,
+        RawEventKind::Change(DirectoryChange::Created(last.join("new.mp3"))),
+    );
+    watcher.on_deliveries(&watcher.service().take_deliveries(), now);
+    let due = watcher.dispatch_due(now + DEBOUNCE);
+    assert_eq!(due[0].scope.as_deref(), Some(std::slice::from_ref(last)));
 }

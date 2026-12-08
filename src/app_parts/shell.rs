@@ -132,6 +132,14 @@ impl MusicApp {
             subscriptions
                 .push(iced::time::every(library_watch::TICK).map(|_| Message::LibraryWatchTick));
         }
+        if let Some(deadline) = self.library_watch.periodic_deadline() {
+            let wait = deadline.saturating_duration_since(std::time::Instant::now());
+            subscriptions.push(
+                iced::time::every(wait.max(std::time::Duration::from_millis(1)))
+                    .with(deadline)
+                    .map(|_| Message::LibraryWatchTick),
+            );
+        }
         Subscription::batch(subscriptions)
     }
 }

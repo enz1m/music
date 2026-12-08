@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use enzui_core::blocking_task::{BlockingTask, BlockingTaskOwner};
 use enzui_core::file_tree_watch::{
     DirectoryChange, DirectoryWatchBackend, DirectoryWatchService, WatchDelivery, WatchId,
-    WatchOutcome, WatchRefusal,
+    WatchOutcome,
 };
 use iced::Subscription;
 
@@ -47,9 +47,9 @@ pub const TICK: Duration = Duration::from_millis(200);
 pub const BUSY_RETRY: Duration = Duration::from_millis(300);
 
 /// Total directory-watch cap this service declares across every configured
-/// root. Recursive coverage above this degrades to a partial state rather than
-/// silently dropping watches.
-pub const MAX_WATCHES: usize = 256;
+/// root. Periodic scans cover roots that cannot be watched in full.
+pub const MAX_WATCHES: usize = 16_384;
+pub const PERIODIC_RESCAN: Duration = Duration::from_secs(30);
 
 /// Bounds one recursive scan of a configured root.
 #[derive(Clone, Copy, Debug)]
@@ -191,6 +191,8 @@ pub struct ScanRequest {
     pub scope: Option<Vec<PathBuf>>,
     /// A user-requested rescan, bounded by [`ScanLimits::manual`].
     pub manual: bool,
+    /// Full-root fallback when native watch coverage is incomplete.
+    pub periodic: bool,
 }
 
 fn metadata_bytes(track: &Track) -> usize {
@@ -502,6 +504,11 @@ impl RootScanProvider for FilesystemScanProvider {
     fn scan(&self, request: &ScanRequest, is_cancelled: &dyn Fn() -> bool) -> RootScan {
         let limits = if request.manual {
             ScanLimits::manual()
+        } else if request.periodic {
+            ScanLimits {
+                max_duration: self.limits.max_duration,
+                ..ScanLimits::manual()
+            }
         } else {
             self.limits
         };
@@ -581,6 +588,7 @@ struct RootState {
     pending: Pending,
     follow_up: bool,
     due_at: Option<Instant>,
+    periodic_due: Option<Instant>,
     watches: Vec<(WatchId, PathBuf)>,
     last_safe_dirs: Vec<PathBuf>,
     availability: RootAvailability,
@@ -597,11 +605,17 @@ impl RootState {
             pending: Pending::Root,
             follow_up: false,
             due_at: None,
+            periodic_due: None,
             watches: Vec::new(),
             last_safe_dirs: Vec::new(),
             availability: RootAvailability::Live,
             manual: false,
         }
+    }
+
+    fn use_periodic_scans(&mut self) {
+        self.availability = RootAvailability::Partial("Folder watch coverage is limited.".into());
+        self.periodic_due.get_or_insert_with(|| Instant::now() + PERIODIC_RESCAN);
     }
 }
 
@@ -676,6 +690,14 @@ impl LibraryWatcher {
         self.roots.values().any(|r| r.due_at.is_some())
     }
 
+    pub fn periodic_deadline(&self) -> Option<Instant> {
+        self.roots
+            .values()
+            .filter(|root| root.in_flight.is_none())
+            .filter_map(|root| root.periodic_due)
+            .min()
+    }
+
     /// One bounded, persistent status line while any root is not fully live,
     /// or `None` when every configured root is live.
     #[must_use]
@@ -692,6 +714,13 @@ impl LibraryWatcher {
         }
         if partial == 0 && unavailable == 0 {
             return None;
+        }
+        if unavailable == 0
+            && self.roots.values().all(|root| {
+                matches!(root.availability, RootAvailability::Live) || root.periodic_due.is_some()
+            })
+        {
+            return Some("Music checks folders it cannot watch every 30 seconds.".into());
         }
         Some(
             "Automatic library updates are unavailable or partial. \
@@ -809,10 +838,11 @@ impl LibraryWatcher {
             if state.in_flight.is_some() {
                 continue;
             }
-            let Some(due) = state.due_at else {
-                continue;
-            };
-            if due > now {
+            let periodic = state.periodic_due.is_some_and(|due| due <= now);
+            if periodic {
+                state.pending = Pending::Root;
+                state.periodic_due = Some(now + PERIODIC_RESCAN);
+            } else if state.due_at.is_none_or(|due| due > now) {
                 continue;
             }
             state.due_at = None;
@@ -829,6 +859,7 @@ impl LibraryWatcher {
                 generation,
                 scope,
                 manual: state.manual,
+                periodic: periodic || (state.periodic_due.is_some() && state.in_flight_scope.is_none()),
             });
         }
         out
@@ -891,11 +922,8 @@ impl LibraryWatcher {
     /// prior safe set survives every failure: if temporary service capacity
     /// cannot hold the old and new sets at once, or an install fails, every
     /// newly installed id is rolled back, the prior set is left intact, and the
-    /// root becomes [`RootAvailability::Partial`]. A build whose backend refuses
-    /// with [`WatchRefusal::Unsupported`] falls back to manual refresh silently,
-    /// leaving availability unchanged. Only when every desired addition
-    /// succeeds are stale watches removed, the exact desired state installed,
-    /// and `last_safe_dirs` updated.
+    /// root falls back to periodic scans. Only when all additions succeed are
+    /// stale watches removed and the exact desired set installed.
     pub fn reconcile_watches(&mut self, root: &Path, directories: &[PathBuf]) {
         if !self.roots.contains_key(root) {
             return;
@@ -937,9 +965,7 @@ impl LibraryWatcher {
         let peak = others + current.len() + additions.len();
         if peak > self.service.max_watches() {
             if let Some(state) = self.roots.get_mut(root) {
-                state.availability = RootAvailability::Partial(
-                    "Automatic updates cover only part of this folder.".to_string(),
-                );
+                state.use_periodic_scans();
             }
             return;
         }
@@ -948,20 +974,12 @@ impl LibraryWatcher {
         for dir in &additions {
             match self.service.watch(dir.clone()) {
                 Ok(id) => installed.push((id, dir.clone())),
-                Err(WatchRefusal::Unsupported(_)) => {
-                    for (id, _) in installed {
-                        self.service.unwatch(id);
-                    }
-                    return;
-                }
                 Err(_) => {
                     for (id, _) in installed {
                         self.service.unwatch(id);
                     }
                     if let Some(state) = self.roots.get_mut(root) {
-                        state.availability = RootAvailability::Partial(
-                            "Some folder watches could not be installed.".to_string(),
-                        );
+                        state.use_periodic_scans();
                     }
                     return;
                 }
@@ -978,6 +996,7 @@ impl LibraryWatcher {
         next.extend(installed);
         if let Some(state) = self.roots.get_mut(root) {
             state.watches = next;
+            state.periodic_due = None;
             state.last_safe_dirs = desired;
             state.availability = RootAvailability::Live;
         }
@@ -998,6 +1017,9 @@ impl LibraryWatcher {
         let Some(state) = self.roots.get(root) else {
             return;
         };
+        if state.periodic_due.is_some() {
+            return;
+        }
         let mut desired: Vec<PathBuf> = state
             .last_safe_dirs
             .iter()
