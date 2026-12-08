@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::art::{CoverArt, CoverKey, CoverMeta};
 use crate::domain::{ReplayGain, Track};
 
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 2;
 const MAX_INDEX_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 400_000;
 
