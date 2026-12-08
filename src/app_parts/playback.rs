@@ -217,9 +217,43 @@ impl MusicApp {
         self.playback.completion_credited = false;
     }
 
+    fn local_successor(&self) -> Option<enzui_services::media::LocalSuccessor> {
+        use enzui_services::media::{DEFAULT_PLAYBACK_RATE, LocalSuccessor};
+
+        if self.close_after_save
+            || self.playback.stream_selection().is_some()
+            || matches!(self.sleep_timer, SleepTimerState::UntilTrackEnd { .. })
+            || self.rate_policy != DEFAULT_PLAYBACK_RATE
+        {
+            return None;
+        }
+        let current = self.playback.current_track_id?;
+        let index = if matches!(self.playback.repeat, RepeatMode::One)
+            && self.library.is_playable_now(current)
+        {
+            self.playback.queue_index
+        } else {
+            let wrap = matches!(self.playback.repeat, RepeatMode::All);
+            self.playback.present_index_forward(&self.library, wrap)?
+        };
+        let track = self.library.tracks.get(self.playback.queue.get(index)?)?;
+        Some(LocalSuccessor {
+            path: track.path.clone(),
+            occurrence: self.playback.entry_id_at(index)?.get(),
+            effects: self.audio_effects_for(&track.replay_gain),
+        })
+    }
+
+    pub(crate) fn sync_local_successor(&mut self) {
+        let Some(track_id) = self.playback.current_track_id else { return };
+        let Some(audio) = self.audio.as_ref() else { return };
+        if !audio.stage_local_successor(self.local_successor()) && !self.close_after_save {
+            self.route_local_track_to_audio(track_id, self.playback.playing);
+        }
+    }
+
     /// Open a local track in the audio service and realign the app generation.
     ///
-    /// `autoplay` selects `load_local_and_autoplay` over `load_local_paused`.
     /// This is the only local-source entry point: it refuses unless a completed
     /// scan proved the track `Present` under a live availability generation.
     /// Without an audio backend it does nothing. Streams are not gated here.
@@ -237,6 +271,7 @@ impl MusicApp {
             return;
         };
         let opened_path = path.clone();
+        let successor = self.local_successor();
         let admitted = {
             let Some(audio) = self.audio.as_mut() else {
                 if self.audio_boot_pending {
@@ -244,11 +279,7 @@ impl MusicApp {
                 }
                 return;
             };
-            if autoplay {
-                audio.load_local_and_autoplay(path, &mut self.media)
-            } else {
-                audio.load_local_paused(path, &mut self.media)
-            }
+            audio.load_local(path, &mut self.media, autoplay, successor)
         };
         if let Ok(generation) = admitted {
             self.sync_playback_generation_from_media();
@@ -290,12 +321,53 @@ impl MusicApp {
         let mut followups: Vec<Task<Message>> = Vec::new();
         for event in translated {
             match event {
+                audio::BridgeEvent::SourceAdvanced { previous_generation, next_generation, occurrence } => {
+                    let expected = self.local_successor().filter(|next| next.occurrence == occurrence);
+                    let index = QueueEntryId::new(occurrence)
+                        .and_then(|entry| self.playback.index_of_entry(entry));
+                    self.apply_playback_completion(previous_generation, PlaybackCompletionReason::EndOfStream);
+                    if let (Some(_), Some(index)) = (expected, index) {
+                        let track_id = self.playback.queue[index];
+                        self.playback.queue_index = index;
+                        self.playback.load_current_track(track_id, &self.library);
+                        self.playback.completion_generation = next_generation;
+                        self.playback.playing = true;
+                        self.seek_preview = None;
+                        self.seek_dragging = false;
+                        self.seek_settle_until = None;
+                        self.audio_live_generation = None;
+                        if let Some(track) = self.library.tracks.get(&track_id) {
+                            self.pending_source_open = Some(PendingSourceOpen {
+                                media_generation: next_generation,
+                                track_id,
+                                path: track.path.clone(),
+                                admission_generation: self.availability_generation,
+                                confirmed: true,
+                            });
+                        }
+                        self.mpris_source = Some(MprisSourceIdentity::Local {
+                            generation: next_generation,
+                            track_id,
+                            occurrence: self.playback.current_entry_id(),
+                        });
+                        self.mark_persistence_dirty();
+                    } else {
+                        if let Some(audio) = self.audio.as_ref() {
+                            let _ = audio.stop(&mut self.media);
+                        }
+                        followups.push(Task::done(Message::TrackEnded {
+                            generation: previous_generation,
+                        }));
+                        break;
+                    }
+                }
                 audio::BridgeEvent::SourceReady {
                     generation,
                     duration_secs,
                 } => {
                     // The pipeline exists: the listener's volume, mute and
                     // effects can reach it (see `sync_audio_processing`).
+                    let first_ready = self.audio_live_generation != Some(generation);
                     self.audio_live_generation = Some(generation);
                     // Keep the tag-reader duration when the backend reports none.
                     if duration_secs > 0.0 {
@@ -305,7 +377,7 @@ impl MusicApp {
                     // admission generation, so a later Missing scan still wins.
                     self.confirm_source_ready_present(generation);
                     // Seek a restored generation to its saved playhead; no Play.
-                    if self.playback.position_secs > 0.0 {
+                    if first_ready && self.playback.position_secs > 0.0 {
                         let target = if self.playback.duration_secs > 0.0 {
                             self.playback.position_secs.min(self.playback.duration_secs)
                         } else {

@@ -28,6 +28,7 @@ impl MusicApp {
         };
         self.prune_hidden_notices();
         self.sync_audio_processing();
+        self.sync_local_successor();
         self.publish_mpris_properties();
         if pending.is_empty() {
             task

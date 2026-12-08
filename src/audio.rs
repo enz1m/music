@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use enzui_core::url_policy::{UrlPolicy, UrlVerdict};
 use enzui_services::media::{
-    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, MediaCommand,
+    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, LocalSuccessor, MediaCommand,
     MediaError, MediaEvent, MediaEventKind, MediaSource, MediaState, PlaybackState, SendError,
 };
 
@@ -46,6 +46,8 @@ pub enum BridgeEvent {
     /// `generation` lets the reducer confirm availability only for the
     /// matching source open.
     SourceReady { generation: u64, duration_secs: f64 },
+    /// The decoder entered a queued track without retiring the output.
+    SourceAdvanced { previous_generation: u64, next_generation: u64, occurrence: u64 },
     /// The pipeline entered `Playing`.
     PlayingConfirmed,
     /// The pipeline entered `Paused` or `Stopped`.
@@ -200,47 +202,21 @@ impl Playback {
         receiver.subscription()
     }
 
-    /// Load a local track and play once its `SourceReady` arrives.
-    ///
-    /// On admission both generations advance and the previous source's work
-    /// is cancelled.
-    ///
-    /// # Errors
-    ///
-    /// [`LoadRefused::ChannelFull`] on backpressure and
-    /// [`LoadRefused::Disconnected`] when the service thread has exited.
-    /// Neither changes any generation.
-    pub fn load_local_and_autoplay(
+    pub fn load_local(
         &mut self,
         path: PathBuf,
         state: &mut MediaState,
+        autoplay: bool,
+        successor: Option<LocalSuccessor>,
     ) -> Result<Generation, LoadRefused> {
-        let source = MediaSource::local(path);
-        let generation = self.service.load_into(source, state)?;
-        self.pending_play_generation = Some(generation);
+        let generation = self.service.load_local_gapless_into(path, state, successor)?;
+        self.pending_play_generation = autoplay.then_some(generation);
         self.threshold_fired_generation = None;
         Ok(generation)
     }
 
-    /// Load a local track and stay paused, for session restore.
-    ///
-    /// The reducer seeks to the saved playhead with [`Self::seek`] once
-    /// `SourceReady` arrives.
-    ///
-    /// # Errors
-    ///
-    /// Same as [`Self::load_local_and_autoplay`].
-    pub fn load_local_paused(
-        &mut self,
-        path: PathBuf,
-        state: &mut MediaState,
-    ) -> Result<Generation, LoadRefused> {
-        let source = MediaSource::local(path);
-        let generation = self.service.load_into(source, state)?;
-        // Restore never autoplays.
-        self.pending_play_generation = None;
-        self.threshold_fired_generation = None;
-        Ok(generation)
+    pub fn stage_local_successor(&self, successor: Option<LocalSuccessor>) -> bool {
+        self.service.stage_local_successor(successor)
     }
 
     /// Load a remote source such as a podcast episode, then autoplay.
@@ -384,6 +360,15 @@ impl Playback {
             return;
         }
         match &event.kind {
+            MediaEventKind::SourceAdvanced { next_generation, occurrence, .. } => {
+                self.service.acknowledge_local_advance(*next_generation);
+                self.threshold_fired_generation = None;
+                out.push(BridgeEvent::SourceAdvanced {
+                    previous_generation: event.generation.raw(),
+                    next_generation: next_generation.raw(),
+                    occurrence: *occurrence,
+                });
+            }
             MediaEventKind::SourceReady { duration, .. } => {
                 let duration_secs = duration.map(duration_to_secs).unwrap_or(0.0);
                 out.push(BridgeEvent::SourceReady {

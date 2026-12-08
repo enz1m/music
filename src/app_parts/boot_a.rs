@@ -501,7 +501,11 @@ impl MusicApp {
         }
         let snapshot = self.media.snapshot();
         let ended = snapshot.playback.is_terminal();
+        let stopped_local = snapshot.playback == enzui_core::media::PlaybackState::Stopped
+            && self.playback.current_track_id.is_some()
+            && self.pending_source_open.as_ref().is_some_and(|open| open.confirmed);
         let reload = ended
+            || stopped_local
             || snapshot.error.as_ref().is_some_and(|error| {
                 error.kind != enzui_services::media::MediaErrorKind::SeekFailed
             });
@@ -579,6 +583,13 @@ impl MusicApp {
     }
 
     pub(crate) fn request_seek(&mut self, position: std::time::Duration) {
+        if let Some(track_id) = self.playback.current_track_id
+            && self.audio.as_ref().is_some_and(|audio| !audio.stage_local_successor(None))
+        {
+            self.playback.position_secs = position.as_secs_f64();
+            self.route_local_track_to_audio(track_id, self.playback.playing);
+            return;
+        }
         if let Some(audio) = self.audio.as_ref() {
             if audio.seek(position, &mut self.media).is_err() {
                 eprintln!("music audio: seek command refused");
