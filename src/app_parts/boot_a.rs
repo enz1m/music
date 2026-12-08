@@ -421,7 +421,7 @@ impl MusicApp {
         let calls = self.mpris.drain_calls();
         let mut tasks = Vec::new();
         for call in calls {
-            match self.mpris.translate(&call, &self.media.snapshot()) {
+            match self.mpris.translate(&call, &self.mpris_snapshot()) {
                 Ok(command) => tasks.push(self.route_mpris_command(command)),
                 Err(refusal) => self.mpris.refuse(&call, refusal),
             }
@@ -683,8 +683,20 @@ impl MusicApp {
         }
     }
 
+    fn mpris_snapshot(&self) -> enzui_services::media::Snapshot {
+        use enzui_core::media::PlaybackState;
+        use enzui_services::media::MediaErrorKind;
+
+        let mut snapshot = self.media.snapshot();
+        if snapshot.error.as_ref().is_some_and(|error| error.kind == MediaErrorKind::DeviceLost) {
+            snapshot.playback = PlaybackState::Paused;
+            snapshot.capabilities.seekable = false;
+        }
+        snapshot
+    }
+
     pub(crate) fn mpris_properties(&self) -> enzui_services::media::MprisProperties {
-        let snapshot = self.media.snapshot();
+        let snapshot = self.mpris_snapshot();
         let mut properties = enzui_services::media::MprisProperties::from_snapshot_with_navigation(
             &snapshot,
             self.mpris_navigation(),
@@ -732,17 +744,6 @@ impl MusicApp {
     }
 
     pub(crate) fn publish_mpris_properties(&mut self) {
-        if self
-            .media
-            .snapshot()
-            .error
-            .as_ref()
-            .is_some_and(|error| error.kind == enzui_services::media::MediaErrorKind::DeviceLost)
-        {
-            self.mpris.begin_close();
-            self.mpris_source = None;
-            return;
-        }
         let properties = self.mpris_properties();
         self.mpris.publish(properties);
     }
