@@ -81,6 +81,7 @@ pub struct BootStateReport {
     pub(crate) generation: u64,
     pub(crate) path: std::path::PathBuf,
     pub(crate) doc: Option<persistence::PersistedState>,
+    pub(crate) external_tracks: Vec<Track>,
     pub(crate) origin: persistence::Origin,
     /// The identity-bound publication authority acquired off-thread,
     /// installed only when this report's generation is still current.
@@ -102,6 +103,7 @@ impl BootStateReport {
             generation,
             path: std::path::PathBuf::new(),
             doc: None,
+            external_tracks: Vec::new(),
             origin: persistence::Origin::PersistenceRootUnavailable(refusal),
             authority: None,
             retire_identity: None,

@@ -395,6 +395,9 @@ fn episode_resume_recs_from_app(app: &MusicApp) -> Vec<EpisodeResumeRec> {
 /// what the app itself could resolve.
 #[must_use]
 fn playback_rec_from_app(app: &MusicApp) -> PlaybackRec {
+    if let Some(pending) = &app.pending_playback_session {
+        return pending.clone();
+    }
     let playback = &app.playback;
     let path_of = |id: u64| app.library.tracks.get(&id).map(|track| track.path.clone());
     let current_track_path = playback.current_track_id.and_then(path_of);

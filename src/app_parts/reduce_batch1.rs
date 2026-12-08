@@ -18,6 +18,7 @@ impl MusicApp {
                 self.desktop_open_pending = false;
                 match result {
                     Ok(tracks) => {
+                        self.pending_playback_session = None;
                         let ids = self.absorb_scanned_tracks(tracks);
                         let play = self.update(Message::PlayTrackSet(ids));
                         let next = self.pump_desktop_paths();

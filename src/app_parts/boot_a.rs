@@ -114,8 +114,12 @@ impl MusicApp {
                 Ok(path) => {
                     spotify::saved::note_new_profile(&path);
                     let (doc, origin, authority, retire_identity) = persistence::acquire(&path);
+                    let external_tracks = doc.as_ref().map_or_else(Vec::new, |doc| {
+                        crate::desktop_open::scan_external_session_tracks(doc, || context.is_cancelled())
+                    });
                     BootStateReport {
                         generation,
+                        external_tracks,
                         path,
                         doc,
                         origin,
@@ -159,6 +163,7 @@ impl MusicApp {
         let (mut app, scan) = Self::boot_with(scan_settled, start_playing, folders);
         if let Some(doc) = &doc {
             persistence::restore(&mut app, doc);
+            app.absorb_scanned_tracks(crate::desktop_open::scan_external_session_tracks(doc, || false));
             // Episodes are not persisted; refresh each restored subscription
             // once through the bounded managed service.
             app.start_restored_podcast_fetches();
@@ -232,6 +237,7 @@ impl MusicApp {
             origin,
             authority,
             retire_identity,
+            external_tracks,
             ..
         } = report;
 
@@ -254,6 +260,7 @@ impl MusicApp {
         }
         self.persist = persist;
         self.persistence_notice = Self::notice_for_origin(origin);
+        self.absorb_scanned_tracks(external_tracks);
 
         let now = std::time::Instant::now();
         for root in self.library.folders.clone() {
