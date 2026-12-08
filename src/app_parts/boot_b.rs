@@ -83,6 +83,7 @@ impl MusicApp {
             mpris_source: None,
             persist: persistence::Persist::inert(),
             persistence_dirty: false,
+            next_playhead_checkpoint: None,
             persistence_queue: persistence::PersistenceQueue::default(),
             pending_save: None,
             persistence_notice: None,

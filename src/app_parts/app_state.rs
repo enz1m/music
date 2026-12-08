@@ -47,6 +47,7 @@ pub(crate) struct MusicApp {
     /// `persistence::snapshot`. The outer update wrapper consumes it once,
     /// after nested reducer dispatch has finished.
     pub(crate) persistence_dirty: bool,
+    pub(crate) next_playhead_checkpoint: Option<std::time::Instant>,
     /// Orders the off-reducer state writes. Cloned into every
     /// persistence task; the reducer only registers tickets.
     pub(crate) persistence_queue: persistence::PersistenceQueue,

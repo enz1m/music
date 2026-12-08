@@ -304,9 +304,7 @@ impl MusicApp {
     /// inside its atomic rename. Without it, the last edit before the window
     /// closes is a write nobody ever polls.
     pub(crate) fn drain_persistence_blocking(&mut self) -> bool {
-        // Position ticks do not dirty persistence, so capture the playhead
-        // here to keep the newest episode position.
-        if self.record_episode_resume() {
+        if self.record_episode_resume() || self.playback.current_track_id.is_some() {
             self.mark_persistence_dirty();
         }
         if self.persistence_dirty && self.persist.is_enabled() {

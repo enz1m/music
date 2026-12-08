@@ -2,6 +2,8 @@
 
 use super::*;
 
+const PLAYHEAD_CHECKPOINT: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl MusicApp {
     /// Apply the pending playback session once the boot scan has resolved
     /// paths to ids.
@@ -330,15 +332,18 @@ impl MusicApp {
                     }
                 }
                 audio::BridgeEvent::PlayingConfirmed => {
+                    self.next_playhead_checkpoint
+                        .get_or_insert_with(|| std::time::Instant::now() + PLAYHEAD_CHECKPOINT);
                     self.playback.playing = true;
                     self.playback.stream_phase = crate::StreamPhase::Idle;
                 }
                 audio::BridgeEvent::NotPlaying => {
                     self.sleep_pause_pending = false;
-                    self.playback.playing = false;
-                    // Pause and stop are resume boundaries: flush the podcast
-                    // playhead so a quit while paused keeps it.
-                    if self.record_episode_resume() {
+                    let was_playing = std::mem::replace(&mut self.playback.playing, false);
+                    self.next_playhead_checkpoint = None;
+                    if was_playing && self.playback.current_track_id.is_some()
+                        || self.record_episode_resume()
+                    {
                         self.mark_persistence_dirty();
                     }
                 }
@@ -358,9 +363,15 @@ impl MusicApp {
                     }
                     // Track the resume point only after confirmed playback, so a
                     // pre-roll `PositionUpdated(0)` cannot clear a seeded resume.
-                    // Persistence happens at boundaries, not per tick.
                     if self.playback.playing {
                         self.record_episode_resume();
+                        let now = std::time::Instant::now();
+                        if self.playback.current_track_id.is_some()
+                            && self.next_playhead_checkpoint.is_some_and(|deadline| now >= deadline)
+                        {
+                            self.next_playhead_checkpoint = Some(now + PLAYHEAD_CHECKPOINT);
+                            self.mark_persistence_dirty();
+                        }
                     }
                 }
                 audio::BridgeEvent::VolumeChanged { volume } => {
