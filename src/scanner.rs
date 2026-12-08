@@ -3,6 +3,8 @@
 //! The direct folder-walk primitive; production traversal is
 //! [`crate::library_watch::scan_root_bounded`].
 
+mod adts;
+
 use std::path::{Path, PathBuf};
 
 use crate::art::CoverCache;
@@ -43,18 +45,34 @@ pub fn scan_track_with_covers(
     use lofty::prelude::*;
     use lofty::probe::Probe;
 
-    let tagged = Probe::open(path)
+    let probe = Probe::open(path)
         .map_err(|e| format!("probe: {e}"))?
-        .options(ParseOptions::new().read_properties(true))
         .guess_file_type()
-        .map_err(|e| format!("guess: {e}"))?
-        .read()
-        .map_err(|e| format!("read: {e}"))?;
-
-    let properties = tagged.properties();
-    let duration_secs = properties.duration().as_secs_f64();
-
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag()).cloned();
+        .map_err(|e| format!("guess: {e}"))?;
+    let (format, duration_secs, bitrate_kbps, sample_rate, channels, bit_depth, tag) =
+        if probe.file_type() == Some(lofty::file::FileType::Aac) {
+            // Lofty's ADTS property reader searches inside frame payloads for sync words.
+            let props = adts::read(path).map_err(|e| format!("read ADTS: {e}"))?;
+            let tagged = probe.options(ParseOptions::new().read_properties(false)).read().ok();
+            let tag = tagged
+                .as_ref()
+                .and_then(|file| file.primary_tag().or_else(|| file.first_tag()))
+                .cloned();
+            ("Aac".into(), props.duration_secs, props.bitrate_kbps, props.sample_rate,
+                props.channels, 0, tag)
+        } else {
+            let tagged = probe.read().map_err(|e| format!("read: {e}"))?;
+            let props = tagged.properties();
+            (
+                format!("{:?}", tagged.file_type()),
+                props.duration().as_secs_f64(),
+                props.overall_bitrate().unwrap_or(0),
+                props.sample_rate().unwrap_or(0),
+                props.channels().unwrap_or(0),
+                props.bit_depth().unwrap_or(0),
+                tagged.primary_tag().or_else(|| tagged.first_tag()).cloned(),
+            )
+        };
 
     let (title, artist, album, album_artist, track_no, year, disc_no, genre) =
         if let Some(ref tag) = tag {
@@ -84,12 +102,6 @@ pub fn scan_track_with_covers(
                 String::new(),
             )
         };
-
-    let format = format!("{:?}", tagged.file_type());
-    let bitrate_kbps = properties.overall_bitrate().unwrap_or(0);
-    let sample_rate = properties.sample_rate().unwrap_or(0);
-    let channels = properties.channels().unwrap_or(0);
-    let bit_depth = properties.bit_depth().unwrap_or(0);
 
     let mut cover_path: Option<PathBuf> = None;
     // Decoded and downscaled on the scan worker so the UI thread never decodes
@@ -333,5 +345,17 @@ mod tests {
             "and without protection this parsed track must clip, or the tags \
              are not reaching the audio path at all"
         );
+    }
+}
+
+#[test]
+fn scans_adts_files_at_both_common_sample_rates() {
+    for rate in [44_100, 48_000] {
+        let path = PathBuf::from(format!("tests/fixtures/aac/adts-{rate}.aac"));
+        let tracks = crate::desktop_open::scan_opened_paths(&[path]).unwrap();
+        let track = &tracks[0];
+        assert_eq!(track.sample_rate, rate);
+        assert_eq!(track.channels, 2);
+        assert!(track.duration_secs > 0.1);
     }
 }
