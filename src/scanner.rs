@@ -27,6 +27,10 @@ const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "flac", "m4a", "ogg", "opus", "wav", "aac", "wma", "oga",
 ];
 
+pub(crate) const COVER_SIDECARS: [&str; 6] = [
+    "cover.jpg", "cover.png", "folder.jpg", "folder.png", "front.jpg", "front.png",
+];
+
 pub(crate) fn is_audio_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -103,41 +107,34 @@ pub fn scan_track_with_covers(
             )
         };
 
-    let mut cover_path: Option<PathBuf> = None;
-    // Decoded and downscaled on the scan worker so the UI thread never decodes
-    // a cover and the model holds no full-size bitmap.
-    let mut cover: Option<crate::art::CoverArt> = None;
+    let mut cover_path = None;
+    let mut cover = None;
+    if let Some(tag) = &tag {
+        use lofty::picture::PictureType;
 
-    if let Some(ref tag) = tag
-        && let Some(pic) = tag.pictures().first()
-    {
-        let bytes = pic.data();
-        cover = covers.embedded(bytes);
-        if let Some(cache) = cache {
-            let hash = hash_bytes(bytes);
-            let cover_file = cache.join(format!("{hash}.jpg"));
-            if !cover_file.exists()
-                && let Some(ref art) = cover
-            {
-                let _ = art.save_jpeg(&cover_file);
+        let (front, other): (Vec<_>, Vec<_>) = tag.pictures().iter()
+            .partition(|picture| picture.pic_type() == PictureType::CoverFront);
+        for picture in front.into_iter().chain(other) {
+            let bytes = picture.data();
+            if let Some(art) = covers.embedded(bytes) {
+                cover_path = cache.and_then(|cache| {
+                    let file = cache.join(format!("{}.jpg", hash_bytes(bytes)));
+                    (file.is_file() || art.save_jpeg(&file)).then_some(file)
+                });
+                cover = Some(art);
+                break;
             }
-            cover_path = Some(cover_file);
         }
     }
 
-    // Sidecar fallback (e.g. `cover.jpg`) when no embedded picture decodes.
-    if (cover_path.is_none() || cover.is_none())
+    if cover.is_none()
         && let Some(parent) = path.parent()
     {
-        for name in ["cover.jpg", "cover.png", "folder.jpg", "folder.png"] {
+        for name in COVER_SIDECARS {
             let candidate = parent.join(name);
-            if candidate.exists() {
-                if cover.is_none() {
-                    cover = covers.sidecar(&candidate);
-                }
-                if cover_path.is_none() {
-                    cover_path = Some(candidate);
-                }
+            if let Some(art) = covers.sidecar(&candidate) {
+                cover = Some(art);
+                cover_path = Some(candidate);
                 break;
             }
         }
@@ -382,4 +379,41 @@ fn scans_replay_gain_from_id3_user_text() {
     assert_eq!(track.replay_gain.track_peak, Some(0.98765));
     assert_eq!(track.replay_gain.album_gain_db, Some(-4.5));
     assert_eq!(track.replay_gain.album_peak, Some(0.95));
+}
+
+#[test]
+fn selects_embedded_front_cover_and_accepts_front_sidecar() {
+    use lofty::config::WriteOptions;
+    use lofty::id3::v2::Id3v2Tag;
+    use lofty::picture::{MimeType, Picture, PictureType};
+    use lofty::prelude::*;
+
+    let temporary = tempfile::tempdir().unwrap();
+    let path = temporary.path().join("album.mp3");
+    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &path).unwrap();
+    let png = |width| {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgb8(width, 10)
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        bytes.into_inner()
+    };
+    let mut tag = Id3v2Tag::new();
+    for (kind, width) in [(PictureType::CoverBack, 15), (PictureType::CoverFront, 20)] {
+        tag.insert_picture(Picture::new_unchecked(kind, Some(MimeType::Png), None, png(width)));
+    }
+    tag.save_to_path(&path, WriteOptions::default()).unwrap();
+    let mut covers = CoverCache::new();
+    let track = scan_track_with_covers(&path, None, &mut covers).unwrap();
+    assert_eq!(track.cover.unwrap().dimensions(), (20, 10));
+
+    let mut tag = Id3v2Tag::new();
+    tag.insert_user_text("NOTE".into(), "Sidecar".into());
+    tag.save_to_path(&path, WriteOptions::default()).unwrap();
+    std::fs::write(temporary.path().join("cover.jpg"), b"invalid").unwrap();
+    let sidecar = temporary.path().join("front.png");
+    std::fs::write(&sidecar, png(25)).unwrap();
+    let track = scan_track_with_covers(&path, None, &mut covers).unwrap();
+    assert_eq!(track.cover_path, Some(sidecar));
+    assert_eq!(track.cover.unwrap().dimensions(), (25, 10));
 }

@@ -1075,10 +1075,8 @@ fn is_significant_change(change: &DirectoryChange) -> bool {
     // directory, so creation and deletion are always significant.
     let touches_audio = |p: &Path| -> bool {
         scanner::is_audio_file(p)
-            || matches!(
-                p.file_name().and_then(|n| n.to_str()),
-                Some("cover.jpg" | "cover.png" | "folder.jpg" | "folder.png")
-            )
+            || p.file_name().and_then(|name| name.to_str())
+                .is_some_and(|name| scanner::COVER_SIDECARS.contains(&name))
     };
     match change {
         DirectoryChange::Created(_) | DirectoryChange::Deleted(_) => true,
