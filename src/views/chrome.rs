@@ -288,8 +288,9 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         );
     } else if enzui_widgets::phone::is_phone() {
         // Phone: the bottom bar switches destinations, so the title is a plain app-bar title
-        // (beside the actions, a select has no room to show anything)
-        bar = bar.title(model.title);
+        // (beside the actions, a select has no room to show anything): a destination's root,
+        // so the large title, as the other apps' main screens
+        bar = bar.title(model.title).phone_large_title(true);
     } else {
         // A destination's title is the select that switches destinations,
         // in place of a sidebar.
