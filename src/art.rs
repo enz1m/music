@@ -286,6 +286,35 @@ fn open_sidecar(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+/// Preference tier of a cover sidecar file name, lower first, or `None` when the
+/// name is not a cover sidecar. Matching ignores case.
+pub(crate) fn cover_sidecar_tier(name: &str) -> Option<u8> {
+    let (stem, extension) = name.rsplit_once('.')?;
+    if !["jpg", "jpeg", "png", "webp"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
+    {
+        return None;
+    }
+    let stem = stem.to_ascii_lowercase();
+    match stem.as_str() {
+        "front" | "cover" => Some(0),
+        "folder" | "album" => Some(1),
+        // `AlbumArtSmall`, `AlbumArtLarge` and `AlbumArt_{id}_Large`.
+        _ if stem.starts_with("albumart") => Some(1),
+        _ => None,
+    }
+}
+
+/// Pixel area from an image header, without decoding the pixels.
+fn sidecar_area(path: &Path) -> u64 {
+    open_sidecar(path)
+        .and_then(|file| image::ImageReader::new(io::BufReader::new(file)).with_guessed_format())
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .map_or(0, |(width, height)| u64::from(width) * u64::from(height))
+}
+
 fn read_sidecar(path: &Path) -> io::Result<BoundedRead> {
     read_bounded(open_sidecar(path)?, COVER_DECODE_LIMITS.max_encoded_bytes)
 }
@@ -741,6 +770,7 @@ pub struct CoverCache {
     /// pictures of different sizes cannot serve the wrong art.
     by_bytes: HashMap<(u64, usize), Option<CoverArt>>,
     by_path: HashMap<PathBuf, Option<CoverArt>>,
+    sidecars_by_dir: HashMap<PathBuf, Vec<PathBuf>>,
     decodes: usize,
     #[cfg(test)]
     last_sidecar_read_bytes: usize,
@@ -764,6 +794,27 @@ impl CoverCache {
         });
         self.by_bytes.insert(key, art.clone());
         art
+    }
+
+    /// A directory's cover sidecars in preference order: front and cover
+    /// before folder and album art, then the larger image first.
+    pub fn sidecars_in(&mut self, dir: &Path) -> &[PathBuf] {
+        self.sidecars_by_dir.entry(dir.to_path_buf()).or_insert_with(|| {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return Vec::new();
+            };
+            let mut ranked: Vec<_> = entries
+                .filter_map(Result::ok)
+                .filter_map(|entry| {
+                    let name = entry.file_name().into_string().ok()?;
+                    let tier = cover_sidecar_tier(&name)?;
+                    let path = entry.path();
+                    Some((tier, std::cmp::Reverse(sidecar_area(&path)), name, path))
+                })
+                .collect();
+            ranked.sort();
+            ranked.into_iter().map(|(.., path)| path).collect()
+        })
     }
 
     /// Decode a sidecar cover file, reusing an earlier decode of the same path.

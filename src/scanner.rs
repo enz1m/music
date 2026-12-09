@@ -27,10 +27,6 @@ const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "flac", "m4a", "ogg", "opus", "wav", "aac", "wma", "oga",
 ];
 
-pub(crate) const COVER_SIDECARS: [&str; 6] = [
-    "cover.jpg", "cover.png", "folder.jpg", "folder.png", "front.jpg", "front.png",
-];
-
 pub(crate) fn is_audio_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -130,8 +126,7 @@ pub fn scan_track_with_covers(
     if cover.is_none()
         && let Some(parent) = path.parent()
     {
-        for name in COVER_SIDECARS {
-            let candidate = parent.join(name);
+        for candidate in covers.sidecars_in(parent).to_vec() {
             if let Some(art) = covers.sidecar(&candidate) {
                 cover = Some(art);
                 cover_path = Some(candidate);
@@ -416,4 +411,79 @@ fn selects_embedded_front_cover_and_accepts_front_sidecar() {
     let track = scan_track_with_covers(&path, None, &mut covers).unwrap();
     assert_eq!(track.cover_path, Some(sidecar));
     assert_eq!(track.cover.unwrap().dimensions(), (25, 10));
+}
+
+#[cfg(test)]
+fn sidecar_fixture(images: &[(&str, u32)]) -> (tempfile::TempDir, Track) {
+    let temporary = tempfile::tempdir().unwrap();
+    let path = temporary.path().join("01.mp3");
+    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &path).unwrap();
+    let mut tag = lofty::id3::v2::Id3v2Tag::new();
+    tag.insert_user_text("NOTE".into(), "Sidecar".into());
+    lofty::prelude::TagExt::save_to_path(&tag, &path, lofty::config::WriteOptions::default())
+        .unwrap();
+    for &(name, width) in images {
+        // Other extensions get PNG bytes, which the decoder would accept.
+        let format = image::ImageFormat::from_path(name)
+            .ok()
+            .filter(|format| [image::ImageFormat::Jpeg, image::ImageFormat::WebP].contains(format))
+            .unwrap_or(image::ImageFormat::Png);
+        image::DynamicImage::new_rgb8(width, 10)
+            .save_with_format(temporary.path().join(name), format)
+            .unwrap();
+    }
+    let track = scan_track_with_covers(&path, None, &mut CoverCache::new()).unwrap();
+    (temporary, track)
+}
+
+#[test]
+fn recognizes_common_sidecar_names_in_any_case() {
+    for name in [
+        "Front.jpg", "Cover.jpg", "cover.jpeg", "COVER.PNG", "Folder.jpg", "folder.png",
+        "album.jpg", "Album.webp", "AlbumArtSmall.jpg", "AlbumArtLarge.jpg",
+        "AlbumArt_{6D7A5B3C-0000-0000-0000-000000000000}_Large.jpg", "front.webp",
+    ] {
+        let (temporary, track) = sidecar_fixture(&[(name, 12)]);
+        assert_eq!(track.cover_path, Some(temporary.path().join(name)), "{name}");
+        assert_eq!(track.cover.unwrap().dimensions(), (12, 10), "{name}");
+    }
+}
+
+#[test]
+fn ignores_unrelated_images_and_formats() {
+    for name in ["booklet.jpg", "back.png", "cover.gif", "cover.bmp", "scan.webp"] {
+        let (_temporary, track) = sidecar_fixture(&[(name, 12)]);
+        assert_eq!(track.cover_path, None, "{name}");
+    }
+}
+
+#[test]
+fn prefers_front_and_cover_over_folder_and_album_art() {
+    let (temporary, track) =
+        sidecar_fixture(&[("Folder.jpg", 400), ("AlbumArtLarge.jpg", 500), ("Cover.png", 30)]);
+    assert_eq!(track.cover_path, Some(temporary.path().join("Cover.png")));
+
+    let (temporary, track) = sidecar_fixture(&[("album.png", 400), ("Front.jpeg", 30)]);
+    assert_eq!(track.cover_path, Some(temporary.path().join("Front.jpeg")));
+}
+
+#[test]
+fn prefers_the_larger_sidecar_within_a_tier() {
+    let (temporary, track) =
+        sidecar_fixture(&[("AlbumArtSmall.jpg", 75), ("AlbumArtLarge.jpg", 300)]);
+    assert_eq!(track.cover_path, Some(temporary.path().join("AlbumArtLarge.jpg")));
+
+    let (temporary, track) = sidecar_fixture(&[("front.png", 40), ("Cover.jpg", 90)]);
+    assert_eq!(track.cover_path, Some(temporary.path().join("Cover.jpg")));
+}
+
+#[test]
+fn falls_back_past_an_undecodable_preferred_sidecar() {
+    let (temporary, track) = sidecar_fixture(&[("folder.png", 20)]);
+    std::fs::write(temporary.path().join("Cover.jpg"), b"invalid").unwrap();
+    assert_eq!(track.cover_path, Some(temporary.path().join("folder.png")));
+    let track =
+        scan_track_with_covers(&temporary.path().join("01.mp3"), None, &mut CoverCache::new())
+            .unwrap();
+    assert_eq!(track.cover_path, Some(temporary.path().join("folder.png")));
 }
