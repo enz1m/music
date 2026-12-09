@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.8" date="2026-12-09">
+      <description><p>Large libraries stay up to date, more cover filenames and ReplayGain tags are recognized, and playback resumes from the saved position. Desktop controls show the current track and stay available after an audio device disconnects. Continuous playback advances the queue. Cover art refreshes when cover files change.</p></description>
+    </release>
     <release version="0.2.7" date="2026-12-06">
       <description><p>Music is now available in 10 languages and opens faster. Menus, labels and keyboard shortcuts read more clearly.</p></description>
     </release>
