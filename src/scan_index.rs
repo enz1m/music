@@ -11,12 +11,14 @@ use serde::{Deserialize, Serialize};
 use crate::art::{CoverArt, CoverKey, CoverMeta};
 use crate::domain::{ReplayGain, Track};
 
-const FORMAT_VERSION: u32 = 2;
+// Version 3 records every cover sidecar, so an index from an earlier
+// release, whose cover choices used other names and ranking, is rebuilt.
+const FORMAT_VERSION: u32 = 3;
 const MAX_INDEX_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 400_000;
 
 /// The modification time and size a cached result was read at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct FileStamp {
     secs: i64,
     nanos: i64,
@@ -55,6 +57,8 @@ struct IndexedTrack {
     sidecar_stamp: Option<FileStamp>,
     // Without an embedded picture, a sidecar added to the folder changes the cover.
     folder_stamp: Option<FileStamp>,
+    // Without an embedded picture, an edit to any sidecar can change which one ranks first.
+    sidecars: Vec<(String, FileStamp)>,
     added_at: u64,
     track_gain_db: Option<f32>,
     track_peak: Option<f32>,
@@ -153,17 +157,17 @@ impl ScanIndex {
             })
             .and_then(|path| std::fs::metadata(path).ok())
             .map(|meta| FileStamp::of(&meta));
-        let folder_stamp = if track
+        let (folder_stamp, sidecars) = if track
             .cover
             .as_ref()
             .is_some_and(|cover| cover.source() == crate::art::CoverSource::Embedded)
         {
-            None
+            (None, Vec::new())
         } else {
             let Some(stamp) = folder_stamp(&track.path) else {
                 return;
             };
-            Some(stamp)
+            (Some(stamp), sidecar_stamps(&track.path))
         };
         let indexed = IndexedTrack {
             title: track.title.clone(),
@@ -184,6 +188,7 @@ impl ScanIndex {
             cover: cover.flatten(),
             sidecar_stamp,
             folder_stamp,
+            sidecars,
             added_at: track.added_at,
             track_gain_db: track.replay_gain.track_gain_db,
             track_peak: track.replay_gain.track_peak,
@@ -263,7 +268,9 @@ fn restore(path: &Path, indexed: &IndexedTrack) -> Option<Track> {
             return None;
         }
     }
-    if indexed.folder_stamp.is_some() && folder_stamp(path) != indexed.folder_stamp {
+    if indexed.folder_stamp.is_some()
+        && (folder_stamp(path) != indexed.folder_stamp || sidecar_stamps(path) != indexed.sidecars)
+    {
         return None;
     }
     let cover = match &indexed.cover {
@@ -308,6 +315,23 @@ fn folder_stamp(path: &Path) -> Option<FileStamp> {
     Some(FileStamp::of(&meta))
 }
 
+// The cover sidecars beside `path`, by name, with their stamps.
+fn sidecar_stamps(path: &Path) -> Vec<(String, FileStamp)> {
+    let Some(entries) = path.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else {
+        return Vec::new();
+    };
+    let mut stamps: Vec<_> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            crate::art::cover_sidecar_tier(&name)?;
+            Some((name, FileStamp::of(&std::fs::metadata(entry.path()).ok()?)))
+        })
+        .collect();
+    stamps.sort();
+    stamps
+}
+
 fn read_document(file: &Path) -> Option<Document> {
     let handle = std::fs::File::open(file).ok()?;
     let meta = handle.metadata().ok()?;
@@ -327,4 +351,83 @@ fn write_document(file: &Path, document: &Document) -> std::io::Result<()> {
     let bytes = serde_json::to_vec(document).map_err(std::io::Error::other)?;
     std::fs::write(&staged, bytes)?;
     std::fs::rename(&staged, file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn indexed(path: &Path) -> IndexedTrack {
+        IndexedTrack {
+            title: "Song".into(),
+            artist: String::new(),
+            album: String::new(),
+            album_artist: String::new(),
+            track_no: 0,
+            disc_no: 0,
+            year: 0,
+            genre: String::new(),
+            format: "WAV".into(),
+            duration_secs: 1.0,
+            bitrate_kbps: 0,
+            sample_rate: 8_000,
+            channels: 1,
+            bit_depth: 16,
+            cover_path: None,
+            cover: None,
+            sidecar_stamp: None,
+            folder_stamp: folder_stamp(path),
+            sidecars: sidecar_stamps(path),
+            added_at: 0,
+            track_gain_db: None,
+            track_peak: None,
+            album_gain_db: None,
+            album_peak: None,
+        }
+    }
+
+    #[test]
+    fn an_edit_to_any_cover_sidecar_invalidates_the_cover_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let track = dir.path().join("a.wav");
+        std::fs::write(&track, b"audio").unwrap();
+        std::fs::write(dir.path().join("Cover.png"), b"small").unwrap();
+        std::fs::write(dir.path().join("Front.png"), b"small").unwrap();
+        std::fs::write(dir.path().join("notes.txt"), b"text").unwrap();
+        let remembered = indexed(&track);
+        assert!(restore(&track, &remembered).is_some());
+
+        // Rewriting files in place leaves the folder's own stamp unchanged.
+        std::fs::write(dir.path().join("notes.txt"), b"longer text").unwrap();
+        assert!(restore(&track, &remembered).is_some());
+        std::fs::write(dir.path().join("Front.png"), b"a larger picture").unwrap();
+        assert_eq!(folder_stamp(&track), remembered.folder_stamp);
+        assert!(restore(&track, &remembered).is_none());
+    }
+
+    #[test]
+    fn an_index_from_an_earlier_format_is_rebuilt() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("library-index.json");
+        let track = dir.path().join("a.wav");
+        std::fs::write(&track, b"audio").unwrap();
+        let stamp = FileStamp::of(&std::fs::metadata(&track).unwrap());
+        let mut document = Document {
+            version: FORMAT_VERSION,
+            entries: vec![Entry {
+                path: track.clone(),
+                stamp,
+                probe: Probe::Undecodable,
+            }],
+        };
+        write_document(&file, &document).unwrap();
+        assert!(
+            ScanIndex::load(file.clone())
+                .lookup(&track, stamp)
+                .is_some()
+        );
+        document.version = FORMAT_VERSION - 1;
+        write_document(&file, &document).unwrap();
+        assert!(ScanIndex::load(file).lookup(&track, stamp).is_none());
+    }
 }
