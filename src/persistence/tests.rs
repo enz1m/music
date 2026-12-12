@@ -134,3 +134,18 @@ mod authority_tests;
 mod bounds_tests;
 #[path = "tests/roundtrip_tests.rs"]
 mod roundtrip_tests;
+
+#[test]
+fn opening_an_extra_file_keeps_saved_first_seen_dates_within_budget() {
+    let previous: Vec<_> = (0..crate::domain::MAX_PERSISTED_TRACKS)
+        .map(|i| TrackAddedRec {
+            path: format!("song-{i}").into(),
+            added_at: 42,
+        })
+        .collect();
+    let mut library = crate::domain::Library::new();
+    library.add_track(track("extra", 101));
+    let records = rebuild_track_added_at(&library, Some(&previous));
+    assert_eq!(records.len(), previous.len());
+    assert!(records.iter().all(|record| record.added_at == 42));
+}

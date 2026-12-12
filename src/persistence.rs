@@ -479,15 +479,17 @@ fn rebuild_track_added_at(
     library: &crate::domain::Library,
     previous: Option<&[TrackAddedRec]>,
 ) -> Vec<TrackAddedRec> {
-    let mut by_path: std::collections::BTreeMap<PathBuf, u64> = library
-        .tracks
-        .values()
-        .map(|track| (track.path.clone(), track.added_at))
+    // Keep saved timestamps first. Opening extra files at capacity must
+    // neither evict old dates nor make every later preferences save fail.
+    let mut by_path: std::collections::BTreeMap<PathBuf, u64> = previous
+        .unwrap_or_default()
+        .iter()
+        .map(|record| (record.path.clone(), record.added_at))
         .collect();
-    for record in previous.unwrap_or_default() {
-        by_path
-            .entry(record.path.clone())
-            .or_insert(record.added_at);
+    for track in library.track_order.iter().filter_map(|id| library.tracks.get(id)) {
+        if by_path.len() < crate::domain::MAX_PERSISTED_TRACKS || by_path.contains_key(&track.path) {
+            by_path.insert(track.path.clone(), track.added_at);
+        }
     }
     by_path
         .into_iter()
