@@ -111,27 +111,30 @@ pub(crate) fn track_list_section<'a>(
 
     // Shown only while rows are withheld.
     if visible < total {
-        section = section.push(
-            row![
-                enz_button(
-                    format_show_all_tracks(total),
-                    Message::ExpandTrackList(scope),
-                )
-                .id(enzui_core::identity::derive_id(
-                    "music-expand-tracks",
-                    &format!("{scope:?}")
-                ))
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .icon("chevron-down")
-                .into_element(),
-                h_space(),
-            ]
-            .align_y(Alignment::Center),
-        );
+        section = section.push(show_all(total, scope));
     }
 
     section.into()
+}
+
+pub(crate) fn show_all<'a>(total: usize, scope: TrackListScope) -> Element<'a, Message> {
+    row![
+        enz_button(
+            format_show_all_tracks(total),
+            Message::ExpandTrackList(scope),
+        )
+        .id(enzui_core::identity::derive_id(
+            "music-expand-tracks",
+            &format!("{scope:?}")
+        ))
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
+        .icon("chevron-down")
+        .into_element(),
+        h_space(),
+    ]
+    .align_y(Alignment::Center)
+    .into()
 }
 
 #[derive(Debug, PartialEq)]
@@ -251,6 +254,8 @@ pub(crate) fn home_view<'a>(
     enz_theme: &'a EnzTheme,
     filter: LibraryFilter,
     expansion: TrackListExpansion,
+    progress: Option<crate::library_watch::ScanProgress>,
+    browse: &mut BrowseCache,
     projection: &HomeProjection,
 ) -> Element<'a, Message> {
     let sc = theme::secondary_text_color(enz_theme);
@@ -258,6 +263,47 @@ pub(crate) fn home_view<'a>(
     let mut content = column![]
         .spacing(enz_theme.spacing.md())
         .padding(super::page_padding(enz_theme));
+
+    if let Some(progress) = progress {
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("count", progress.count as u64);
+        content = content.push(
+            enz_text(format!(
+                "{}… {}",
+                crate::i18n::text("music-badge-checking"),
+                crate::i18n::text_with("music-count-tracks", &args)
+            ))
+            .size(TextSize::Footnote)
+            .color(sc),
+        );
+        if library.track_count() == 0 {
+            for track in progress.sample.iter() {
+                content = content.push(
+                    row![
+                        track_artwork(
+                            track.cover.as_ref(),
+                            track.display_album().to_string(),
+                            enz_theme
+                        ),
+                        column![
+                            enz_text(track.display_title().to_string())
+                                .full_width()
+                                .single_line_elided(),
+                            enz_text(track.display_artist().to_string())
+                                .size(TextSize::Footnote)
+                                .color(sc)
+                                .full_width()
+                                .single_line_elided(),
+                        ]
+                        .width(Length::Fill),
+                    ]
+                    .spacing(layout::TrackRowLayout::SPACING)
+                    .align_y(Alignment::Center),
+                );
+            }
+            return crate::views::page_scroll(content);
+        }
+    }
 
     if library.track_count() > 0 {
         // Each fact led by its glyph, spaced apart rather than run together
@@ -298,6 +344,20 @@ pub(crate) fn home_view<'a>(
         );
     }
 
+    if ids.len() > track_list_visible(ids.len(), false)
+        && expansion.is_expanded(TrackListScope::Library)
+    {
+        browse.refresh(library);
+        let rows = browse.songs(
+            library,
+            playback.current_track_id,
+            enz_theme,
+            ids,
+            &projection.most_played,
+            &projection.recently_played,
+        );
+        return content.push(rows).height(Length::Fill).into();
+    }
     if !ids.is_empty() {
         content = content.push(track_list_section(
             "Tracks",

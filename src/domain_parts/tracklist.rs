@@ -227,6 +227,7 @@ pub struct AvailabilityRecord {
 /// row.
 #[derive(Clone, Debug, Default)]
 pub struct AvailabilityAuthority {
+    pub(crate) revision: u64,
     entries: HashMap<PathBuf, AvailabilityRecord>,
 }
 
@@ -249,6 +250,9 @@ impl AvailabilityAuthority {
                 return false;
             }
         }
+        if self.state(&path).is_present() != state.is_present() {
+            self.revision = self.revision.wrapping_add(1);
+        }
         self.entries
             .insert(path, AvailabilityRecord { state, generation });
         true
@@ -257,7 +261,9 @@ impl AvailabilityAuthority {
     /// Forget the decision for `path` when its row is removed, so a re-add
     /// starts from [`TrackAvailability::Unknown`].
     pub fn forget(&mut self, path: &std::path::Path) {
-        self.entries.remove(path);
+        if self.entries.remove(path).is_some() {
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 }
 

@@ -266,6 +266,8 @@ pub fn filter_display_value(filter: LibraryFilter, library: &Library) -> Option<
     }
 }
 
+mod listing;
+pub(crate) use listing::BrowseCache;
 mod library;
 pub(crate) use library::*;
 

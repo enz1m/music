@@ -64,6 +64,7 @@ impl MusicApp {
             album_projection: views::IdProvider::default(),
             artist_projection: views::IdProvider::default(),
             projection_key: std::cell::Cell::new(None),
+            browse: Default::default(),
             home_projection: Default::default(),
             album_scroll: Default::default(),
             album_anchor: std::cell::RefCell::new(None),

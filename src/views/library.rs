@@ -2,7 +2,7 @@ use super::*;
 
 #[path = "library_parts/home.rs"]
 mod home;
-pub(super) use home::track_list_section;
+pub(super) use home::{format_track_list_caption, show_all, track_list_section};
 pub use home::ADD_FOLDER_ID;
 pub(crate) use home::{HomeProjectionCache, home_view};
 pub(crate) use rows::filter_chip;

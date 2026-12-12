@@ -341,11 +341,104 @@ pub fn episode_details_overlay<'a>(
     .into_element()
 }
 
+pub(super) fn artist_result<'a>(a: &'a Artist, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
+    let tc = theme::text_color(enz_theme);
+    let sc = theme::secondary_text_color(enz_theme);
+    let n_tracks = a.track_ids.len();
+    let id = a.id;
+    enz_list_row_surface(
+        container(
+            row![
+                enz_avatar(a.name.as_str()).avatar_size(32.0).into_element(),
+                column![
+                    enz_text(a.name.as_str())
+                        .size(TextSize::Body)
+                        .color(tc)
+                        .full_width()
+                        .single_line_elided(),
+                    enz_text(format_count(n_tracks, "track", "tracks"))
+                        .size(TextSize::Footnote)
+                        .color(sc),
+                ]
+                .spacing(enz_theme.spacing.space1)
+                .width(Length::Fill),
+                drill_in_chevron(enz_theme),
+            ]
+            .spacing(layout::TrackRowLayout::SPACING)
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding(
+            Padding::new(0.0)
+                .top(TRACK_ROW_PAD_Y)
+                .bottom(TRACK_ROW_PAD_Y),
+        ),
+        Message::SelectArtist(id),
+    )
+    .content_padding(layout::TrackRowLayout::PAD_L)
+    .outer_gutter(0.0)
+    .content_height(true)
+    .id_prefix(format!("music-search-artist-{id}"))
+    .into()
+}
+
+pub(super) fn album_result<'a>(a: &'a Album, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
+    let tc = theme::text_color(enz_theme);
+    let sc = theme::secondary_text_color(enz_theme);
+    let n_tracks = a.track_ids.len();
+    let id = a.id;
+    enz_list_row_surface(
+        container(
+            row![
+                track_artwork(
+                    a.cover.as_ref(),
+                    format!("{} album art", a.title),
+                    enz_theme
+                ),
+                column![
+                    enz_text(a.title.as_str())
+                        .size(TextSize::Body)
+                        .color(tc)
+                        .full_width()
+                        .single_line_elided(),
+                    enz_text(format!(
+                        "{} · {}",
+                        a.display_artist(),
+                        format_count(n_tracks, "track", "tracks")
+                    ))
+                    .size(TextSize::Footnote)
+                    .color(sc)
+                    .full_width()
+                    .single_line_elided(),
+                ]
+                .spacing(enz_theme.spacing.space1)
+                .width(Length::Fill),
+                drill_in_chevron(enz_theme),
+            ]
+            .spacing(layout::TrackRowLayout::SPACING)
+            .align_y(Alignment::Center),
+        )
+        .padding(
+            Padding::new(0.0)
+                .top(TRACK_ROW_PAD_Y)
+                .bottom(TRACK_ROW_PAD_Y),
+        )
+        .width(Length::Fill),
+        Message::SelectAlbum(id),
+    )
+    .content_padding(layout::TrackRowLayout::PAD_L)
+    .outer_gutter(0.0)
+    .content_height(true)
+    .id_prefix(format!("music-search-album-{id}"))
+    .into()
+}
+
 pub fn search_view<'a>(
     library: &'a Library,
     playback: &PlaybackState,
     enz_theme: &'a EnzTheme,
     query: &'a str,
+    browse: &mut BrowseCache,
     expansion: TrackListExpansion,
 ) -> Element<'a, Message> {
     let tc = theme::text_color(enz_theme);
@@ -366,7 +459,8 @@ pub fn search_view<'a>(
         return crate::views::page_scroll(content);
     }
 
-    let results = library.search(query);
+    browse.refresh(library);
+    let results = browse.results(library, query);
 
     if results.is_empty() {
         // Single-quoted `No results for '<query>'` keeps search-empty distinct
@@ -386,6 +480,13 @@ pub fn search_view<'a>(
             .color(sc),
     );
 
+    let expanded = expansion.is_expanded(TrackListScope::Search);
+    let visible = results.artists.len() + results.albums.len() + track_list_visible(results.tracks.len(), expanded);
+    if visible > track_list_visible(visible, false)
+    {
+        let rows = browse.search(library, playback.current_track_id, enz_theme, expanded);
+        return content.push(rows).height(Length::Fill).into();
+    }
     // Artists section
     if !results.artists.is_empty() {
         content = content.push(
@@ -397,43 +498,7 @@ pub fn search_view<'a>(
         let mut rows = column![].spacing(enz_theme.spacing.space0);
         for aid in &results.artists {
             if let Some(a) = library.artist(*aid) {
-                let n_tracks = a.track_ids.len();
-                let aid_ = a.id;
-                let el: Element<'_, Message> = enz_list_row_surface(
-                    container(
-                        row![
-                            enz_avatar(a.name.as_str()).avatar_size(32.0).into_element(),
-                            column![
-                                enz_text(a.name.as_str())
-                                    .size(TextSize::Body)
-                                    .color(tc)
-                                    .full_width()
-                                    .single_line_elided(),
-                                enz_text(format_count(n_tracks, "track", "tracks"))
-                                    .size(TextSize::Footnote)
-                                    .color(sc),
-                            ]
-                            .spacing(enz_theme.spacing.space1)
-                            .width(Length::Fill),
-                            drill_in_chevron(enz_theme),
-                        ]
-                        .spacing(layout::TrackRowLayout::SPACING)
-                        .align_y(Alignment::Center),
-                    )
-                    .width(Length::Fill)
-                    .padding(
-                        Padding::new(0.0)
-                            .top(TRACK_ROW_PAD_Y)
-                            .bottom(TRACK_ROW_PAD_Y),
-                    ),
-                    Message::SelectArtist(aid_),
-                )
-                .content_padding(layout::TrackRowLayout::PAD_L)
-                .outer_gutter(0.0)
-                .content_height(true)
-                .id_prefix(format!("music-search-artist-{aid_}"))
-                .into();
-                rows = rows.push(el);
+                rows = rows.push(artist_result(a, enz_theme));
             }
         }
         content = content.push(rows);
@@ -450,53 +515,7 @@ pub fn search_view<'a>(
         let mut rows = column![].spacing(enz_theme.spacing.space0);
         for aid in &results.albums {
             if let Some(a) = library.album(*aid) {
-                let n_tracks = a.track_ids.len();
-                let aid_ = a.id;
-                let el: Element<'_, Message> = enz_list_row_surface(
-                    container(
-                        row![
-                            track_artwork(
-                                a.cover.as_ref(),
-                                format!("{} album art", a.title),
-                                enz_theme
-                            ),
-                            column![
-                                enz_text(a.title.as_str())
-                                    .size(TextSize::Body)
-                                    .color(tc)
-                                    .full_width()
-                                    .single_line_elided(),
-                                enz_text(format!(
-                                    "{} · {}",
-                                    a.display_artist(),
-                                    format_count(n_tracks, "track", "tracks")
-                                ))
-                                .size(TextSize::Footnote)
-                                .color(sc)
-                                .full_width()
-                                .single_line_elided(),
-                            ]
-                            .spacing(enz_theme.spacing.space1)
-                            .width(Length::Fill),
-                            drill_in_chevron(enz_theme),
-                        ]
-                        .spacing(layout::TrackRowLayout::SPACING)
-                        .align_y(Alignment::Center),
-                    )
-                    .padding(
-                        Padding::new(0.0)
-                            .top(TRACK_ROW_PAD_Y)
-                            .bottom(TRACK_ROW_PAD_Y),
-                    )
-                    .width(Length::Fill),
-                    Message::SelectAlbum(aid_),
-                )
-                .content_padding(layout::TrackRowLayout::PAD_L)
-                .outer_gutter(0.0)
-                .content_height(true)
-                .id_prefix(format!("music-search-album-{aid_}"))
-                .into();
-                rows = rows.push(el);
+                rows = rows.push(album_result(a, enz_theme));
             }
         }
         content = content.push(rows);

@@ -19,16 +19,28 @@ impl MusicApp {
             .max(320.0);
         let master_content: Element<Message> = match self.current_view {
             View::Spotify => self.spotify.view(&self.podcast_art_cache, master_w, enz),
-            View::Home => views::home_view(
-                &self.library,
-                &self.playback,
-                enz,
-                self.filter,
-                self.track_list_expansion,
-                self.home_projection
-                    .borrow_mut()
-                    .get(&self.library, self.sort_mode, self.filter),
-            ),
+            View::Home => {
+                let mut browse = self.browse.borrow_mut();
+                browse.order(
+                    self.sort_mode,
+                    self.filter,
+                    self.library.track_stats_revision(),
+                );
+                views::home_view(
+                    &self.library,
+                    &self.playback,
+                    enz,
+                    self.filter,
+                    self.track_list_expansion,
+                    self.library_watch.progress(),
+                    &mut browse,
+                    self.home_projection.borrow_mut().get(
+                        &self.library,
+                        self.sort_mode,
+                        self.filter,
+                    ),
+                )
+            }
             View::Albums => views::albums_view(
                 &self.library,
                 &self.playback,
@@ -87,6 +99,7 @@ impl MusicApp {
                 &self.playback,
                 enz,
                 &self.search_query,
+                &mut self.browse.borrow_mut(),
                 self.track_list_expansion,
             ),
             View::Queue => views::queue_view(
