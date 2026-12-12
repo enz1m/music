@@ -48,6 +48,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.11" date="2026-12-12">
+      <description><p>Library scans take about half as long and show progress, and search and long song lists stay responsive. Scrolling long lists reuses the rows already on screen, software rendering skips hidden work, and keyboard focus stays visible on selected rows and highlighted cards.</p></description>
+    </release>
     <release version="0.2.10" date="2026-12-12">
       <description><p>Opens faster and uses less memory.</p></description>
     </release>
