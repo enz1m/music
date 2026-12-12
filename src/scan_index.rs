@@ -2,7 +2,7 @@
 //! unchanged, kept in memory across scans and in the user cache across runs.
 
 use std::collections::{HashMap, HashSet};
-use std::io::Read;
+use std::io::{BufWriter, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
@@ -91,6 +91,24 @@ pub enum Cached {
     Undecodable,
 }
 
+/// Shared by siblings for one directory visit only. A later scan must check
+/// even in-place edits, which do not change the directory timestamp.
+#[derive(Default)]
+pub struct FolderSnapshot {
+    stamp: std::cell::OnceCell<Option<FileStamp>>,
+    sidecars: std::cell::OnceCell<Vec<(String, FileStamp)>>,
+}
+
+impl FolderSnapshot {
+    fn stamp(&self, path: &Path) -> Option<FileStamp> {
+        *self.stamp.get_or_init(|| folder_stamp(path))
+    }
+
+    fn sidecars(&self, path: &Path) -> &[(String, FileStamp)] {
+        self.sidecars.get_or_init(|| sidecar_stamps(path))
+    }
+}
+
 /// Scan results keyed by path.
 #[derive(Default)]
 pub struct ScanIndex {
@@ -126,7 +144,7 @@ impl ScanIndex {
     }
 
     /// The remembered probe of `path` when `stamp` still matches it.
-    pub fn lookup(&self, path: &Path, stamp: FileStamp) -> Option<Cached> {
+    pub fn lookup(&self, path: &Path, stamp: FileStamp, folder: &FolderSnapshot) -> Option<Cached> {
         let (known, probe) = self.entries.get(path)?;
         if *known != stamp {
             return None;
@@ -134,13 +152,13 @@ impl ScanIndex {
         match probe {
             Probe::Undecodable => Some(Cached::Undecodable),
             Probe::Track(indexed) => {
-                restore(path, indexed).map(|track| Cached::Track(Box::new(track)))
+                restore(path, indexed, folder).map(|track| Cached::Track(Box::new(track)))
             }
         }
     }
 
     /// Remember a successful probe.
-    pub fn record_track(&mut self, track: &Track, stamp: FileStamp) {
+    pub fn record_track(&mut self, track: &Track, stamp: FileStamp, folder: &FolderSnapshot) {
         let cover = track.cover.as_ref().map(CoverArt::meta);
         // A cover that cannot be revived from the thumbnail cache needs a fresh probe.
         if cover.is_some_and(|meta| meta.is_none()) {
@@ -164,10 +182,10 @@ impl ScanIndex {
         {
             (None, Vec::new())
         } else {
-            let Some(stamp) = folder_stamp(&track.path) else {
+            let Some(stamp) = folder.stamp(&track.path) else {
                 return;
             };
-            (Some(stamp), sidecar_stamps(&track.path))
+            (Some(stamp), folder.sidecars(&track.path).to_vec())
         };
         let indexed = IndexedTrack {
             title: track.title.clone(),
@@ -239,15 +257,26 @@ impl ScanIndex {
         if !self.dirty {
             return;
         }
-        let document = Document {
+        #[derive(Serialize)]
+        struct BorrowedEntry<'a> {
+            path: &'a Path,
+            stamp: FileStamp,
+            probe: &'a Probe,
+        }
+        #[derive(Serialize)]
+        struct Snapshot<'a> {
+            version: u32,
+            entries: Vec<BorrowedEntry<'a>>,
+        }
+        let document = Snapshot {
             version: FORMAT_VERSION,
             entries: self
                 .entries
                 .iter()
-                .map(|(path, (stamp, probe))| Entry {
-                    path: path.clone(),
+                .map(|(path, (stamp, probe))| BorrowedEntry {
+                    path,
                     stamp: *stamp,
-                    probe: probe.clone(),
+                    probe,
                 })
                 .collect(),
         };
@@ -257,7 +286,7 @@ impl ScanIndex {
     }
 }
 
-fn restore(path: &Path, indexed: &IndexedTrack) -> Option<Track> {
+fn restore(path: &Path, indexed: &IndexedTrack, folder: &FolderSnapshot) -> Option<Track> {
     if let Some(expected) = indexed.sidecar_stamp {
         let current = indexed
             .cover_path
@@ -269,7 +298,7 @@ fn restore(path: &Path, indexed: &IndexedTrack) -> Option<Track> {
         }
     }
     if indexed.folder_stamp.is_some()
-        && (folder_stamp(path) != indexed.folder_stamp || sidecar_stamps(path) != indexed.sidecars)
+        && (folder.stamp(path) != indexed.folder_stamp || folder.sidecars(path) != indexed.sidecars)
     {
         return None;
     }
@@ -344,12 +373,13 @@ fn read_document(file: &Path) -> Option<Document> {
     (document.version == FORMAT_VERSION).then_some(document)
 }
 
-fn write_document(file: &Path, document: &Document) -> std::io::Result<()> {
+fn write_document(file: &Path, document: &impl Serialize) -> std::io::Result<()> {
     let dir = file.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
     let staged = file.with_extension("json.part");
-    let bytes = serde_json::to_vec(document).map_err(std::io::Error::other)?;
-    std::fs::write(&staged, bytes)?;
+    let mut writer = BufWriter::with_capacity(128 * 1024, std::fs::File::create(&staged)?);
+    serde_json::to_writer(&mut writer, document).map_err(std::io::Error::other)?;
+    writer.flush()?;
     std::fs::rename(&staged, file)
 }
 
@@ -395,14 +425,14 @@ mod tests {
         std::fs::write(dir.path().join("Front.png"), b"small").unwrap();
         std::fs::write(dir.path().join("notes.txt"), b"text").unwrap();
         let remembered = indexed(&track);
-        assert!(restore(&track, &remembered).is_some());
+        assert!(restore(&track, &remembered, &FolderSnapshot::default()).is_some());
 
         // Rewriting files in place leaves the folder's own stamp unchanged.
         std::fs::write(dir.path().join("notes.txt"), b"longer text").unwrap();
-        assert!(restore(&track, &remembered).is_some());
+        assert!(restore(&track, &remembered, &FolderSnapshot::default()).is_some());
         std::fs::write(dir.path().join("Front.png"), b"a larger picture").unwrap();
         assert_eq!(folder_stamp(&track), remembered.folder_stamp);
-        assert!(restore(&track, &remembered).is_none());
+        assert!(restore(&track, &remembered, &FolderSnapshot::default()).is_none());
     }
 
     #[test]
@@ -423,11 +453,15 @@ mod tests {
         write_document(&file, &document).unwrap();
         assert!(
             ScanIndex::load(file.clone())
-                .lookup(&track, stamp)
+                .lookup(&track, stamp, &FolderSnapshot::default())
                 .is_some()
         );
         document.version = FORMAT_VERSION - 1;
         write_document(&file, &document).unwrap();
-        assert!(ScanIndex::load(file).lookup(&track, stamp).is_none());
+        assert!(
+            ScanIndex::load(file)
+                .lookup(&track, stamp, &FolderSnapshot::default())
+                .is_none()
+        );
     }
 }

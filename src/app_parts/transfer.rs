@@ -377,7 +377,9 @@ impl MusicApp {
         Task::batch(dispatches.into_iter().map(|dispatch| {
             let root = dispatch.root.clone();
             let generation = dispatch.generation;
-            let task = self.library_watch.submit_scan(dispatch);
+            let task = self
+                .library_watch
+                .submit_scan(dispatch, self.library.can_adopt_scan());
             Task::perform(task, move |settlement| match settlement.into_result() {
                 Ok(scan) => Message::RootScanComplete(Box::new(scan)),
                 Err(_) => Message::RootScanFailed {
@@ -464,7 +466,7 @@ impl MusicApp {
     /// root-owned paths [`Missing`](domain::TrackAvailability::Missing). Rows are
     /// never deleted, so a remount and rescan restores them. A partial scan never
     /// marks absence, and nested roots each own their own subtree.
-    pub(crate) fn reconcile_root_scan(&mut self, scan: library_watch::RootScan) {
+    pub(crate) fn reconcile_root_scan(&mut self, mut scan: library_watch::RootScan) {
         if self
             .track_details
             .as_ref()
@@ -480,6 +482,37 @@ impl MusicApp {
         let Some(generation) = self.next_availability_generation() else {
             return;
         };
+        // An open or another root may have populated the library during the walk.
+        if self.library.can_adopt_scan()
+            && let Some(mut indexed) = scan.prepared.take()
+        {
+            for track in indexed.tracks.values_mut() {
+                self.persist.apply_track_state(track);
+                self.library.decide_availability(
+                    track.path.clone(),
+                    domain::TrackAvailability::Present,
+                    generation,
+                );
+            }
+            for path in scan.undecodable {
+                self.library.decide_availability(
+                    path,
+                    domain::TrackAvailability::Undecodable,
+                    generation,
+                );
+            }
+            self.library.adopt_scan(*indexed);
+            self.mark_persistence_dirty();
+            self.library_watch.reconcile_scan_watches(
+                &root,
+                None,
+                &scan.directories,
+                scan.poll_only,
+            );
+            self.resolve_restore_intent();
+            return;
+        }
+        scan.unpack();
         match scan.completion {
             ScanCompletion::Complete => {
                 let mut present: std::collections::HashSet<std::path::PathBuf> =
@@ -536,6 +569,7 @@ impl MusicApp {
                     &root,
                     scope.as_deref(),
                     &scan.directories,
+                    scan.poll_only,
                 );
             }
             ScanCompletion::Vanished => {

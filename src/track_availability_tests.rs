@@ -55,6 +55,8 @@ fn complete_scan(root: &std::path::Path, generation: u64, tracks: Vec<Track>) ->
         completion: ScanCompletion::Complete,
         scope: None,
         probed: 0,
+        prepared: None,
+        poll_only: false,
     }
 }
 
@@ -420,4 +422,31 @@ fn a_folder_rescan_classifies_absence_only_inside_that_folder() {
         app.library.availability_of(inside),
         TrackAvailability::Missing
     );
+}
+
+#[test]
+fn prepared_scan_keeps_an_intervening_open_and_its_identity() {
+    let root = PathBuf::from("music");
+    for open in [false, true] {
+        let (mut app, generation) = app_with_root(&root);
+        let mut scan = complete_scan(
+            &root,
+            generation,
+            vec![track("music/a.mp3", "A"), track("music/b.mp3", "B")],
+        );
+        scan.prepare_initial();
+        assert!(scan.prepared.is_some());
+        if open {
+            app.absorb_scanned_tracks(vec![track("outside.mp3", "Outside")]);
+        }
+        let _ = app.update(Message::RootScanComplete(Box::new(scan)));
+        assert_eq!(app.library.track_count(), 2 + usize::from(open));
+        let id = app.library.track_id_for_path(&root.join("a.mp3")).unwrap();
+        assert!(app.library.is_present(id));
+        assert!(app.library.search("A").tracks.contains(&id));
+        assert!(app.library.albums.iter().any(|a| a.track_ids.contains(&id)));
+        if open {
+            assert_eq!(app.library.tracks[&0].title, "Outside");
+        }
+    }
 }

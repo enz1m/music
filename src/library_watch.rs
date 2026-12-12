@@ -19,9 +19,11 @@
 //! for removals; a vanished, refused, or partial scan never interprets absence
 //! as deletion.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -162,9 +164,39 @@ pub struct RootScan {
     pub scope: Option<Vec<PathBuf>>,
     /// Files whose tags were read in this scan rather than reused unchanged.
     pub probed: usize,
+    pub poll_only: bool,
+    /// An initial scan can carry its tracks already grouped. Only a still
+    /// empty destination may adopt the worker's ids.
+    pub prepared: Option<Box<crate::domain::Library>>,
 }
 
 impl RootScan {
+    pub fn prepare_initial(&mut self) {
+        if !self.is_complete()
+            || self.scope.is_some()
+            || self.tracks.iter().any(|t| t.host_path.is_some())
+        {
+            return;
+        }
+        let mut library = crate::domain::Library::new();
+        for track in self.tracks.drain(..) {
+            library.add_track(track);
+        }
+        library.rebuild_groups();
+        self.tracks = Vec::new();
+        self.prepared = Some(Box::new(library));
+    }
+
+    pub fn unpack(&mut self) {
+        if let Some(mut library) = self.prepared.take() {
+            self.tracks = library
+                .track_order
+                .into_iter()
+                .filter_map(|id| library.tracks.remove(&id))
+                .collect();
+        }
+    }
+
     /// Whether this scan is authoritative for removals.
     #[must_use]
     pub fn is_complete(&self) -> bool {
@@ -226,7 +258,80 @@ pub fn scan_root_bounded(
         limits,
         &mut ScanIndex::ephemeral(),
         is_cancelled,
+        &|_| {},
     )
+}
+
+// Keep siblings on one decoder to reuse embedded art and directory listings.
+// Only the coordinator admits results, in walk order, under the scan limits.
+type ProbeJob = (PathBuf, mpsc::Sender<Option<Track>>);
+struct ProbePool {
+    senders: Vec<mpsc::Sender<ProbeJob>>,
+    workers: Vec<std::thread::JoinHandle<()>>,
+    fallback: CoverCache,
+}
+
+impl ProbePool {
+    fn new() -> Self {
+        let mut pool = Self {
+            senders: Vec::new(),
+            workers: Vec::new(),
+            fallback: CoverCache::new(),
+        };
+        for _ in 0..3 {
+            let (tx, rx) = mpsc::channel::<ProbeJob>();
+            let Ok(worker) = std::thread::Builder::new()
+                .name("music-probe".into())
+                .spawn(move || {
+                    let mut covers = CoverCache::new();
+                    for (path, reply) in rx {
+                        let result = scanner::scan_track_with_covers(&path, None, &mut covers).ok();
+                        if reply.send(result).is_err() {
+                            break;
+                        }
+                    }
+                })
+            else {
+                break;
+            };
+            pool.workers.push(worker);
+            pool.senders.push(tx);
+        }
+        pool
+    }
+
+    fn submit(&mut self, directory: usize, path: &Path) -> mpsc::Receiver<Option<Track>> {
+        let (tx, rx) = mpsc::channel();
+        if self.senders.is_empty()
+            || self.senders[directory % self.senders.len()]
+                .send((path.to_owned(), tx.clone()))
+                .is_err()
+        {
+            let _ = tx.send(scanner::scan_track_with_covers(path, None, &mut self.fallback).ok());
+        }
+        rx
+    }
+}
+
+impl Drop for ProbePool {
+    fn drop(&mut self) {
+        self.senders.clear();
+        for worker in self.workers.drain(..) {
+            let _ = worker.join();
+        }
+    }
+}
+
+enum PendingProbe {
+    Cached(Cached),
+    Reading(mpsc::Receiver<Option<Track>>),
+}
+
+struct Candidate {
+    path: PathBuf,
+    stamp: Option<FileStamp>,
+    folder: Rc<crate::scan_index::FolderSnapshot>,
+    probe: PendingProbe,
 }
 
 /// [`scan_root_bounded`] over the subtrees in `scope`, reusing the tags of
@@ -238,12 +343,14 @@ pub fn scan_root_indexed(
     limits: &ScanLimits,
     index: &mut ScanIndex,
     is_cancelled: &dyn Fn() -> bool,
+    progress: &dyn Fn(&[Track]),
 ) -> RootScan {
     let start = Instant::now();
     let mut tracks: Vec<Track> = Vec::new();
     let mut undecodable: Vec<PathBuf> = Vec::new();
     let mut directories: Vec<PathBuf> = Vec::new();
-    let mut covers = CoverCache::new();
+    let mut pool = None;
+    let mut pending = VecDeque::<Candidate>::new();
     let mut path_bytes = 0usize;
     let mut meta_bytes = 0usize;
     let mut files_visited = 0usize;
@@ -260,6 +367,8 @@ pub fn scan_root_indexed(
         completion,
         scope: scope.clone(),
         probed,
+        prepared: None,
+        poll_only: false,
     };
 
     let root_meta = match std::fs::symlink_metadata(root) {
@@ -302,6 +411,46 @@ pub fn scan_root_indexed(
     };
     let mut completion = ScanCompletion::Complete;
 
+    let mut admit = |candidate: Candidate, index: &mut ScanIndex| -> Result<(), RefusalReason> {
+        let Candidate {
+            path,
+            stamp,
+            folder,
+            probe,
+        } = candidate;
+        let result = match probe {
+            PendingProbe::Cached(Cached::Track(track)) => Some(*track),
+            PendingProbe::Cached(Cached::Undecodable) => None,
+            PendingProbe::Reading(rx) => {
+                let result = rx.recv().map_err(|_| RefusalReason::Unreadable)?;
+                if let Some(stamp) = stamp {
+                    match &result {
+                        Some(track) => index.record_track(track, stamp, &folder),
+                        None => index.record_undecodable(&path, stamp),
+                    }
+                }
+                result
+            }
+        };
+        let Some(mut track) = result else {
+            undecodable.push(path);
+            return Ok(());
+        };
+        if tracks.len() >= limits.max_tracks {
+            return Err(RefusalReason::Tracks);
+        }
+        track.host_path = crate::portal_path::host_below(root, root_host.as_deref(), &path);
+        meta_bytes = meta_bytes.saturating_add(metadata_bytes(&track));
+        if meta_bytes > limits.max_metadata_bytes {
+            return Err(RefusalReason::MetadataBytes);
+        }
+        tracks.push(track);
+        if tracks.len() == 8 || tracks.len().is_multiple_of(100) {
+            progress(&tracks);
+        }
+        Ok(())
+    };
+
     'outer: while let Some((dir, depth)) = stack.pop() {
         if is_cancelled() {
             completion = ScanCompletion::Refused(RefusalReason::Cancelled);
@@ -337,7 +486,12 @@ pub fn scan_root_indexed(
             }
         };
 
+        let folder = Rc::new(crate::scan_index::FolderSnapshot::default());
         for entry in read {
+            if is_cancelled() {
+                completion = ScanCompletion::Refused(RefusalReason::Cancelled);
+                break 'outer;
+            }
             let entry = match entry {
                 Ok(e) => e,
                 Err(_) => {
@@ -395,47 +549,49 @@ pub fn scan_root_indexed(
                 if !scanner::is_audio_file(&path) {
                     continue;
                 }
-                if tracks.len() >= limits.max_tracks {
-                    completion = ScanCompletion::Refused(RefusalReason::Tracks);
-                    break 'outer;
-                }
                 seen.insert(path.clone());
                 let stamp = std::fs::metadata(&path)
                     .ok()
                     .map(|meta| FileStamp::of(&meta));
-                let probe = match stamp.and_then(|stamp| index.lookup(&path, stamp)) {
-                    Some(Cached::Track(track)) => Ok(*track),
-                    Some(Cached::Undecodable) => Err(()),
+                let probe = match stamp.and_then(|stamp| index.lookup(&path, stamp, &folder)) {
+                    Some(hit) => PendingProbe::Cached(hit),
                     None => {
                         probed += 1;
-                        let probe = scanner::scan_track_with_covers(&path, None, &mut covers);
-                        if let Some(stamp) = stamp {
-                            match &probe {
-                                Ok(track) => index.record_track(track, stamp),
-                                Err(_) => index.record_undecodable(&path, stamp),
-                            }
-                        }
-                        probe.map_err(drop)
+                        PendingProbe::Reading(
+                            pool.get_or_insert_with(ProbePool::new)
+                                .submit(directories.len(), &path),
+                        )
                     }
                 };
-                match probe {
-                    Ok(mut track) => {
-                        track.host_path =
-                            crate::portal_path::host_below(root, root_host.as_deref(), &path);
-                        let cost = metadata_bytes(&track);
-                        if meta_bytes.saturating_add(cost) > limits.max_metadata_bytes {
-                            completion = ScanCompletion::Refused(RefusalReason::MetadataBytes);
-                            break 'outer;
-                        }
-                        meta_bytes = meta_bytes.saturating_add(cost);
-                        tracks.push(track);
-                    }
-                    // A failed probe marks only this file `Undecodable`; the row
-                    // survives a Complete reconcile.
-                    Err(()) => {
-                        undecodable.push(path.clone());
-                    }
+                pending.push_back(Candidate {
+                    path,
+                    stamp,
+                    folder: folder.clone(),
+                    probe,
+                });
+                if pending.len() >= 64
+                    && let Err(reason) = admit(pending.pop_front().unwrap(), index)
+                {
+                    completion = ScanCompletion::Refused(reason);
+                    break 'outer;
                 }
+            }
+        }
+    }
+    if !matches!(
+        completion,
+        ScanCompletion::Refused(
+            RefusalReason::Cancelled | RefusalReason::Tracks | RefusalReason::MetadataBytes
+        )
+    ) {
+        for candidate in pending {
+            if is_cancelled() {
+                completion = ScanCompletion::Refused(RefusalReason::Cancelled);
+                break;
+            }
+            if let Err(reason) = admit(candidate, index) {
+                completion = ScanCompletion::Refused(reason);
+                break;
             }
         }
     }
@@ -474,8 +630,21 @@ fn effective_scope(root: &Path, dirs: &[PathBuf]) -> Option<Vec<PathBuf>> {
     (!outermost.is_empty()).then_some(outermost)
 }
 
+/// A read-only sample. Only the completed scan can change availability or
+/// resolve saved queue entries.
+#[derive(Clone, Default)]
+pub struct ScanProgress {
+    generation: u64,
+    pub count: usize,
+    pub sample: Arc<[Track]>,
+}
+
 /// Performs bounded root scans.
 pub trait RootScanProvider: Send + Sync + 'static {
+    fn progress(&self) -> Option<ScanProgress> {
+        None
+    }
+
     /// Run `request`, stamping the result with its generation.
     fn scan(&self, request: &ScanRequest, is_cancelled: &dyn Fn() -> bool) -> RootScan;
 }
@@ -487,6 +656,7 @@ pub struct FilesystemScanProvider {
     index_file: Option<PathBuf>,
     // Loaded on the first scan so startup never reads it on the UI thread.
     index: Mutex<Option<ScanIndex>>,
+    progress: Mutex<ScanProgress>,
 }
 
 impl FilesystemScanProvider {
@@ -501,8 +671,24 @@ impl FilesystemScanProvider {
 }
 
 impl RootScanProvider for FilesystemScanProvider {
+    fn progress(&self) -> Option<ScanProgress> {
+        self.progress
+            .try_lock()
+            .ok()
+            .map(|progress| progress.clone())
+    }
+
     fn scan(&self, request: &ScanRequest, is_cancelled: &dyn Fn() -> bool) -> RootScan {
-        let limits = if request.manual {
+        // Remote changes may never produce inotify events. Avoid a blocking
+        // watch installation per directory on these mounts.
+        let poll_only = !crate::portal_path::is_document_path(&request.root)
+            && rustix::fs::statfs(&request.root).is_ok_and(|fs| {
+                let kind = fs.f_type as u32;
+                kind == libc::FUSE_SUPER_MAGIC as u32
+                    || kind == libc::NFS_SUPER_MAGIC as u32
+                    || matches!(kind, 0xff534d42 | 0xfe534d42) // CIFS and SMB2
+            });
+        let mut limits = if request.manual {
             ScanLimits::manual()
         } else if request.periodic {
             ScanLimits {
@@ -512,22 +698,43 @@ impl RootScanProvider for FilesystemScanProvider {
         } else {
             self.limits
         };
+        if poll_only && !request.manual {
+            limits.max_duration = Duration::from_secs(300);
+        }
         let mut guard = self
             .index
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *self
+            .progress
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = ScanProgress {
+            generation: request.generation,
+            ..Default::default()
+        };
         let index = guard.get_or_insert_with(|| match &self.index_file {
             Some(file) => ScanIndex::load(file.clone()),
             None => ScanIndex::ephemeral(),
         });
-        let scan = scan_root_indexed(
+        let mut scan = scan_root_indexed(
             &request.root,
             request.generation,
             request.scope.as_deref(),
             &limits,
             index,
             is_cancelled,
+            &|tracks| {
+                let mut progress = self
+                    .progress
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                progress.count = tracks.len();
+                if progress.sample.is_empty() {
+                    progress.sample = Arc::from(&tracks[..8]);
+                }
+            },
         );
+        scan.poll_only = poll_only;
         index.save_if_dirty();
         if scan.completion == ScanCompletion::Complete && self.index_file.is_some() {
             crate::art::prune_cover_store(index.cover_keys());
@@ -615,7 +822,8 @@ impl RootState {
 
     fn use_periodic_scans(&mut self) {
         self.availability = RootAvailability::Partial("Folder watch coverage is limited.".into());
-        self.periodic_due.get_or_insert_with(|| Instant::now() + PERIODIC_RESCAN);
+        self.periodic_due
+            .get_or_insert_with(|| Instant::now() + PERIODIC_RESCAN);
     }
 }
 
@@ -683,11 +891,21 @@ impl LibraryWatcher {
         self.service.subscription()
     }
 
+    pub fn progress(&self) -> Option<ScanProgress> {
+        let progress = self.provider.progress()?;
+        self.roots
+            .values()
+            .any(|root| root.in_flight == Some(progress.generation))
+            .then_some(progress)
+    }
+
     /// Whether the coordinator has debounce or retry work pending, so its wake
     /// tick should be armed this frame.
     #[must_use]
     pub fn wants_tick(&self) -> bool {
-        self.roots.values().any(|r| r.due_at.is_some())
+        self.roots
+            .values()
+            .any(|r| r.due_at.is_some() || r.in_flight.is_some())
     }
 
     pub fn periodic_deadline(&self) -> Option<Instant> {
@@ -859,7 +1077,8 @@ impl LibraryWatcher {
                 generation,
                 scope,
                 manual: state.manual,
-                periodic: periodic || (state.periodic_due.is_some() && state.in_flight_scope.is_none()),
+                periodic: periodic
+                    || (state.periodic_due.is_some() && state.in_flight_scope.is_none()),
             });
         }
         out
@@ -867,10 +1086,14 @@ impl LibraryWatcher {
 
     /// Submit one scan to the bounded owner. The returned future settles once;
     /// dropping it cancels the generation but the running walk keeps its slot.
-    pub fn submit_scan(&self, request: ScanRequest) -> BlockingTask<RootScan> {
+    pub fn submit_scan(&self, request: ScanRequest, initial: bool) -> BlockingTask<RootScan> {
         let provider = Arc::clone(&self.provider);
         self.owner.submit(request.generation, move |ctx| {
-            provider.scan(&request, &|| ctx.is_cancelled())
+            let mut scan = provider.scan(&request, &|| ctx.is_cancelled());
+            if initial && scan.tracks.len() >= 1024 && !ctx.is_cancelled() {
+                scan.prepare_initial();
+            }
+            scan
         })
     }
 
@@ -1009,7 +1232,19 @@ impl LibraryWatcher {
         root: &Path,
         scope: Option<&[PathBuf]>,
         directories: &[PathBuf],
+        poll_only: bool,
     ) {
+        if poll_only {
+            if let Some(state) = self.roots.get_mut(root) {
+                for (id, _) in state.watches.drain(..) {
+                    self.service.unwatch(id);
+                }
+                state.last_safe_dirs.clear();
+                state.use_periodic_scans();
+                state.periodic_due = Some(Instant::now() + Duration::from_secs(300));
+            }
+            return;
+        }
         let Some(scope) = scope else {
             self.reconcile_watches(root, directories);
             return;
@@ -1075,7 +1310,8 @@ fn is_significant_change(change: &DirectoryChange) -> bool {
     // directory, so creation and deletion are always significant.
     let touches_audio = |p: &Path| -> bool {
         scanner::is_audio_file(p)
-            || p.file_name().and_then(|name| name.to_str())
+            || p.file_name()
+                .and_then(|name| name.to_str())
                 .is_some_and(|name| crate::art::cover_sidecar_tier(name).is_some())
     };
     match change {

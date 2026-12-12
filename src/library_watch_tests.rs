@@ -91,6 +91,8 @@ impl RootScanProvider for StagedScanProvider {
             completion,
             scope: request.scope.clone(),
             probed: 0,
+            prepared: None,
+            poll_only: false,
         }
     }
 }
@@ -114,6 +116,8 @@ fn install_root_watch(watcher: &mut LibraryWatcher, root: &Path, now: Instant) {
         completion: ScanCompletion::Complete,
         scope: None,
         probed: 0,
+        prepared: None,
+        poll_only: false,
     };
     assert!(watcher.accept_completion(&complete, now));
     watcher.reconcile_watches(root, &complete.directories);
@@ -279,6 +283,8 @@ fn a_complete_scan_adds_new_preserves_survivors_and_marks_absent_missing() {
         completion: ScanCompletion::Complete,
         scope: None,
         probed: 0,
+        prepared: None,
+        poll_only: false,
     };
     let _ = app.update(Message::RootScanComplete(Box::new(scan)));
 
@@ -344,6 +350,8 @@ fn a_refused_scan_merges_discoveries_but_never_removes() {
         completion: ScanCompletion::Refused(RefusalReason::Directories),
         scope: None,
         probed: 0,
+        prepared: None,
+        poll_only: false,
     };
     let _ = app.update(Message::RootScanComplete(Box::new(scan)));
 
@@ -383,6 +391,8 @@ fn a_removed_folder_makes_its_late_completion_inert_through_the_reducer() {
         completion: ScanCompletion::Complete,
         scope: None,
         probed: 0,
+        prepared: None,
+        poll_only: false,
     };
     let _ = app.update(Message::RootScanComplete(Box::new(scan)));
 
@@ -563,4 +573,25 @@ fn changes_in_large_libraries_reach_the_watcher() {
     watcher.on_deliveries(&watcher.service().take_deliveries(), now);
     let due = watcher.dispatch_due(now + DEBOUNCE);
     assert_eq!(due[0].scope.as_deref(), Some(std::slice::from_ref(last)));
+}
+
+#[test]
+fn corrupt_candidates_do_not_consume_the_track_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let limits = ScanLimits {
+        max_tracks: 1,
+        ..ScanLimits::default()
+    };
+    write_wav(&dir.path().join("song.wav"), 800);
+    std::fs::write(dir.path().join("broken.mp3"), b"bad").unwrap();
+    let scan = scan_root_bounded(dir.path(), 1, &limits, &|| false);
+    assert_eq!(scan.completion, ScanCompletion::Complete);
+    assert_eq!((scan.tracks.len(), scan.undecodable.len()), (1, 1));
+    write_wav(&dir.path().join("next.wav"), 800);
+    let scan = scan_root_bounded(dir.path(), 2, &limits, &|| false);
+    assert_eq!(
+        scan.completion,
+        ScanCompletion::Refused(RefusalReason::Tracks)
+    );
+    assert_eq!(scan.tracks.len(), 1);
 }

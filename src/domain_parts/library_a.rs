@@ -3,6 +3,16 @@
 use super::playlists::PlaylistIdAllocator;
 use super::tracklist::{AvailabilityAuthority, TrackAvailability};
 use super::*;
+use std::collections::HashSet;
+
+fn albums_for_tracks(tracks: &[u64], membership: &HashMap<u64, u64>) -> Vec<u64> {
+    let mut seen = HashSet::new();
+    tracks
+        .iter()
+        .filter_map(|id| membership.get(id).copied())
+        .filter(|album| seen.insert(*album))
+        .collect()
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct TrackSortKeys {
@@ -93,6 +103,30 @@ pub struct Library {
 }
 
 impl Library {
+    pub(crate) fn can_adopt_scan(&self) -> bool {
+        self.next_id == 0 && self.tracks.is_empty() && self.playlists.is_empty()
+    }
+
+    pub(crate) fn adopt_scan(&mut self, indexed: Self) {
+        debug_assert!(self.can_adopt_scan());
+        self.next_id = indexed.next_id;
+        self.tracks = indexed.tracks;
+        self.track_order = indexed.track_order;
+        self.sort_keys = indexed.sort_keys;
+        self.path_index = indexed.path_index;
+        self.identity_index = indexed.identity_index;
+        self.albums = indexed.albums;
+        self.album_positions = indexed.album_positions;
+        self.artists = indexed.artists;
+        self.artist_positions = indexed.artist_positions;
+        self.genres = indexed.genres;
+        self.tags = indexed.tags;
+        self.revision = self.revision.wrapping_add(1);
+        self.track_identity_revision = self
+            .track_identity_revision
+            .wrapping_add(indexed.track_identity_revision);
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -375,7 +409,6 @@ impl Library {
     /// Rebuild all derived groupings (albums, artists, genres, tags) from
     /// scratch.
     pub fn reindex(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
         // Tests and imports may fill `tracks` directly; reindex makes every
         // derived index current.
         self.sort_keys = self
@@ -389,6 +422,11 @@ impl Library {
             .values()
             .filter_map(|id| Some((self.tracks.get(id)?.identity().to_path_buf(), *id)))
             .collect();
+        self.rebuild_groups();
+    }
+
+    pub(crate) fn rebuild_groups(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
         self.rebuild_albums();
         self.album_positions = self
             .albums
@@ -396,14 +434,19 @@ impl Library {
             .enumerate()
             .map(|(position, album)| (album.id, position))
             .collect();
-        self.rebuild_artists();
+        let membership: HashMap<_, _> = self
+            .albums
+            .iter()
+            .flat_map(|album| album.track_ids.iter().map(move |id| (*id, album.id)))
+            .collect();
+        self.rebuild_artists(&membership);
         self.artist_positions = self
             .artists
             .iter()
             .enumerate()
             .map(|(position, artist)| (artist.id, position))
             .collect();
-        self.rebuild_genres();
+        self.rebuild_genres(&membership);
         self.rebuild_tags();
     }
 
@@ -427,7 +470,7 @@ impl Library {
                         }
                     });
                     // Dedup: a track with `"Rock, Rock"` must be listed once.
-                    if !entry.track_ids.contains(&tid) {
+                    if entry.track_ids.last() != Some(&tid) {
                         entry.track_ids.push(tid);
                     }
                 }
@@ -506,7 +549,7 @@ impl Library {
         self.albums = albums;
     }
 
-    pub(crate) fn rebuild_artists(&mut self) {
+    fn rebuild_artists(&mut self, membership: &HashMap<u64, u64>) {
         // Map from lowercase name → (original-case display name, track ids).
         let mut artist_map: HashMap<String, (String, Vec<u64>)> = HashMap::new();
         for (&id, track) in &self.tracks {
@@ -526,7 +569,7 @@ impl Library {
                     let entry = artist_map
                         .entry(key)
                         .or_insert_with(|| (name.clone(), Vec::new()));
-                    if !entry.1.contains(&id) {
+                    if entry.1.last() != Some(&id) {
                         entry.1.push(id);
                     }
                 }
@@ -537,14 +580,7 @@ impl Library {
             .into_iter()
             .enumerate()
             .map(|(idx, (_, (display_name, track_ids)))| {
-                let mut album_ids: Vec<u64> = Vec::new();
-                for &tid in &track_ids {
-                    for album in &self.albums {
-                        if album.track_ids.contains(&tid) && !album_ids.contains(&album.id) {
-                            album_ids.push(album.id);
-                        }
-                    }
-                }
+                let album_ids = albums_for_tracks(&track_ids, membership);
                 Artist {
                     id: idx as u64,
                     name: display_name,
@@ -558,7 +594,7 @@ impl Library {
         self.artists = artists;
     }
 
-    pub(crate) fn rebuild_genres(&mut self) {
+    fn rebuild_genres(&mut self, membership: &HashMap<u64, u64>) {
         let mut genre_map: HashMap<String, Vec<u64>> = HashMap::new();
         for (&id, track) in &self.tracks {
             if !track.genre.is_empty() {
@@ -573,14 +609,7 @@ impl Library {
             .into_iter()
             .enumerate()
             .map(|(idx, (_, track_ids))| {
-                let mut album_ids: Vec<u64> = Vec::new();
-                for &tid in &track_ids {
-                    for album in &self.albums {
-                        if album.track_ids.contains(&tid) && !album_ids.contains(&album.id) {
-                            album_ids.push(album.id);
-                        }
-                    }
-                }
+                let album_ids = albums_for_tracks(&track_ids, membership);
                 let display_name = self
                     .tracks
                     .get(&track_ids[0])

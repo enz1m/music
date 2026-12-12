@@ -161,10 +161,10 @@ pub fn decode_cover_within(
         let CoverHandle::Rgba { pixels, .. } = decoded.handle else {
             return None;
         };
-        let rgba = image::RgbaImage::from_raw(width, height, pixels.to_vec())?;
-        let rgba = image::DynamicImage::ImageRgba8(rgba)
-            .thumbnail(COVER_THUMB_PX, COVER_THUMB_PX)
-            .to_rgba8();
+        let source = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(width, height, &pixels[..])?;
+        let scale = f64::from(COVER_THUMB_PX) / f64::from(width.max(height));
+        let edge = |n| (f64::from(n) * scale).round().max(1.0) as u32;
+        let rgba = image::imageops::thumbnail(&source, edge(width), edge(height));
         let (width, height) = rgba.dimensions();
         (
             CoverHandle::from_rgba(width, height, rgba.into_raw()),
@@ -530,7 +530,7 @@ impl CoverStore {
         if file.is_file() {
             mark_used(&file);
         } else {
-            let staged = file.with_extension("part");
+            let staged = file.with_extension(format!("{}.part", fastrand::u64(..)));
             if !art.save_jpeg(&staged) || std::fs::rename(&staged, &file).is_err() {
                 let _ = std::fs::remove_file(&staged);
                 return art;
@@ -550,6 +550,9 @@ impl CoverStore {
         let mut state = lock(&self.state);
         if state.known.len() >= 4096 && state.known.len().is_power_of_two() {
             state.known.retain(|_, weak| weak.strong_count() > 0);
+        }
+        if let Some(existing) = state.known.get(&key).and_then(Weak::upgrade) {
+            return CoverArt::stored(existing);
         }
         state.known.insert(key, Arc::downgrade(&stored));
         state.resident.push(Arc::downgrade(&stored));
