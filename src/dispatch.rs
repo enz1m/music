@@ -188,6 +188,7 @@ impl MusicApp {
             | Message::EqSelectPreset(..)
             | Message::EqSetBand { .. } => self.reduce_batch3(message),
             Message::RescanComplete(..)
+            | Message::MountsChanged(..)
             | Message::WatchDeliveries(..)
             | Message::LibraryWatchTick
             | Message::RootScanComplete(..)

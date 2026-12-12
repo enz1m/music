@@ -116,6 +116,9 @@ impl MusicApp {
                 iced::time::every(PODCAST_POLL_INTERVAL).map(|_| Message::MprisLifecycleWake),
             );
         }
+        subscriptions.push(
+            crate::mount_watch::subscription(&self.library.folders).map(Message::MountsChanged),
+        );
         // Event-driven directory-change deliveries; idle watches never wake the
         // runtime. Coalesced bursts arrive as one batch per drain.
         subscriptions.push(

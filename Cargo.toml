@@ -29,7 +29,7 @@ enzui-theme = { git = "https://github.com/enz1m/enzui.git", rev = "d11571e1d46ff
 enzui-widgets = { features = ["portal-dbus", "application-dbus"], git = "https://github.com/enz1m/enzui.git", rev = "d11571e1d46ff300a1645ebad44ae42861f841a1" }
 quick-xml = "0.41"
 curl = { version = "0.4.50", default-features = false, features = ["ssl"] }
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt", "net", "time"] }
 
 lofty = "0.22"
 # Decode waveforms for the now-playing seek bar.

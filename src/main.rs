@@ -15,6 +15,7 @@ mod i18n;
 mod layout;
 mod library_root;
 mod library_watch;
+mod mount_watch;
 mod message;
 pub use message::Message;
 mod desktop_open;

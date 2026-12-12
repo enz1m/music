@@ -44,6 +44,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::BootStateSettled(..) => "BootStateSettled",
             Self::PlaybackCompleted { .. } => "PlaybackCompleted",
             Self::RescanComplete(..) => "RescanComplete",
+            Self::MountsChanged(..) => "MountsChanged",
             Self::WatchDeliveries(..) => "WatchDeliveries",
             Self::LibraryWatchTick => "LibraryWatchTick",
             Self::RootScanComplete(..) => "RootScanComplete",

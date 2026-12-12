@@ -20,6 +20,16 @@ impl MusicApp {
                 );
                 return self.reconcile_track_info_model();
             }
+            Message::MountsChanged(roots) => {
+                let now = std::time::Instant::now();
+                for root in roots {
+                    if self.library.folders.contains(&root) {
+                        self.library_watch.register_root(root, now);
+                    }
+                }
+                let dispatches = self.library_watch.dispatch_due(now);
+                return self.dispatch_root_scans(dispatches);
+            }
             Message::WatchDeliveries(deliveries) => {
                 // Coalesce the burst into per-root debounce deadlines; the
                 // wake tick dispatches the due scans. No filesystem work runs

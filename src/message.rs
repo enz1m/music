@@ -106,6 +106,7 @@ pub enum Message {
     /// A coalesced batch of directory-change deliveries from the library
     /// watcher's event-driven subscription. The reducer routes each through the
     /// watcher's typed policy (debounce, overflow, vanished, probe-failed).
+    MountsChanged(Vec<std::path::PathBuf>),
     WatchDeliveries(Vec<enzui_core::file_tree_watch::WatchDelivery>),
     /// The library watcher's own low-rate wake, armed only while a debounce or
     /// busy-retry deadline is pending. Dispatches every due root scan.
