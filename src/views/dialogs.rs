@@ -140,24 +140,15 @@ pub fn playlist_picker_overlay<'a>(
     };
 
     // A new playlist: its name, and Create adds the track to it.
-    let name_field: Element<'a, Message> = enz_text_field(
+    let new_row: Element<'a, Message> = enz_text_field(
         "",
         crate::i18n::text("music-new-playlist-name"),
         &picker.new_name,
         Message::PickerNameChanged,
     )
-    .on_submit(Message::PickerCreateAndAdd)
+    .submit_action(crate::i18n::text("music-create"), Message::PickerCreateAndAdd)
     .id(iced::advanced::widget::Id::new("music-picker-new-name"))
     .into();
-    let create_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-create"), Message::PickerCreateAndAdd)
-            .icon("plus")
-            .kind(ButtonKind::Quiet)
-            .enabled(!picker.new_name.trim().is_empty())
-            .into_element();
-    let new_row = row![name_field, create_btn]
-        .spacing(enz.spacing.sm())
-        .align_y(Alignment::Center);
 
     // Done closes after an add already applied; Cancel closes without adding.
     let footer = row![

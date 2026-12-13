@@ -558,40 +558,27 @@ pub fn podcasts_view<'a>(
         enz_theme,
     ));
 
+    let normalized_input = subscribe_input.trim();
+    let can_subscribe = !normalized_input.is_empty()
+        && !subscriptions
+            .iter()
+            .any(|feed| feed.feed_url == normalized_input);
     let subscribe_field: Element<'_, Message> = enz_text_field(
         crate::i18n::tr("music-podcasts-feed-url-label"),
         crate::i18n::tr("music-podcasts-feed-url-placeholder"),
         subscribe_input,
         Message::PodcastSubscribeInputChanged,
     )
-    .on_submit(Message::PodcastSubscribeSubmit)
-    .size(TextFieldSize::Md)
+    .submit_action(crate::i18n::text("music-podcasts-subscribe"), Message::PodcastSubscribeSubmit)
+    .submit_action_enabled(can_subscribe)
+    .submit_action_id(enzui_core::identity::derive_id(PODCAST_SUBSCRIBE_BUTTON_ID, ""))
     .into();
-    let normalized_input = subscribe_input.trim();
-    let can_subscribe = !normalized_input.is_empty()
-        && !subscriptions
-            .iter()
-            .any(|feed| feed.feed_url == normalized_input);
-    let subscribe_button: Element<'_, Message> =
-        enz_button(crate::i18n::text("music-podcasts-subscribe"), Message::PodcastSubscribeSubmit)
-            .id(enzui_core::identity::derive_id(
-                PODCAST_SUBSCRIBE_BUTTON_ID,
-                "",
-            ))
-            .kind(ButtonKind::Accent)
-            .size(ButtonSize::Md)
-            .enabled(can_subscribe)
-            .into();
-    // Pointer and Enter share one reducer message; the disabled state exposes
-    // blank and duplicate submissions without a second validation path.
     // Adding by URL and importing sit at the foot: browsing comes first.
     let add_by_url: Element<'a, Message> = column![
         enz_text(crate::i18n::text("music-podcasts-add-rss-title"))
             .size(TextSize::Headline)
             .color(tc),
-        row![subscribe_field, subscribe_button]
-            .spacing(enz_theme.spacing.sm())
-            .align_y(Alignment::End),
+        subscribe_field,
         row![
             enz_text(crate::i18n::text("music-podcasts-opml-hint"))
                 .size(TextSize::Footnote)

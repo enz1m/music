@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.13
+
+- The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.
+
 ## 0.2.5 — 2026-12-02
 
 - Large song libraries scroll and search faster.

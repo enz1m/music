@@ -48,6 +48,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.13" date="2026-12-13">
+      <description><p>The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.</p></description>
+    </release>
     <release version="0.2.12" date="2026-12-12">
       <description><p>Rescan music folders when drives connect or disconnect.</p></description>
     </release>
