@@ -9,14 +9,6 @@ pub const SEARCH_FIELD_ID: &str = "music-search-field";
 
 // Radio view
 
-/// The Search tab's field placeholder.
-pub const RADIO_SEARCH_PLACEHOLDER: &str = "Search all stations by name";
-
-/// The favourite toggle's accessible name when the station is not starred.
-pub const RADIO_ADD_FAVORITE_LABEL: &str = "Add to favorites";
-/// The favourite toggle's accessible name when the station is starred.
-pub const RADIO_REMOVE_FAVORITE_LABEL: &str = "Remove from favorites";
-
 /// The favourite toggle's accessible name for a station in a given state.
 pub fn radio_favorite_label(is_favorite: bool) -> &'static str {
     if is_favorite {

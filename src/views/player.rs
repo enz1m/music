@@ -1,9 +1,6 @@
 use super::*;
 use iced::widget::{column, row};
 
-pub(crate) const NO_AUDIO_OUTPUT_TITLE: &str = "No audio output";
-pub(crate) const NO_AUDIO_OUTPUT_BODY: &str = "The audio service could not start. Library browsing is still available, but playback is unavailable.";
-
 /// The current track's availability disclosure and recovery actions.
 ///
 /// Shown when a probe proved the current library track

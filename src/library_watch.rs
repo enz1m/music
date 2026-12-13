@@ -1290,11 +1290,6 @@ impl LibraryWatcher {
     }
 
     #[cfg(test)]
-    pub(crate) fn service(&self) -> &DirectoryWatchService {
-        &self.service
-    }
-
-    #[cfg(test)]
     pub(crate) fn in_flight_generation(&self, root: &Path) -> Option<u64> {
         self.roots.get(root).and_then(|s| s.in_flight)
     }

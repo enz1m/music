@@ -8,12 +8,8 @@ pub const PODCAST_SEARCH_BUTTON_ID: &str = "music-app-podcast-search";
 /// The discovery Clear button's routable id and label, shown only while a
 /// search is live.
 pub const PODCAST_SEARCH_CLEAR_ID: &str = "music-app-podcast-search-clear";
-pub const PODCAST_SEARCH_CLEAR_LABEL: &str = "Clear";
 /// The per-result Subscribe button's id prefix, suffixed with the feed URL.
 pub const PODCAST_RESULT_SUBSCRIBE_ID: &str = "music-app-podcast-result-subscribe";
-/// The empty-results label.
-pub const PODCAST_SEARCH_NO_MATCHES_LABEL: &str = "No podcasts matched your search.";
-
 /// A small square artwork tile: the cached decoded thumbnail, else the themed
 /// podcast-glyph placeholder. Never decodes during `view`.
 pub(crate) fn podcast_art_thumb<'a>(

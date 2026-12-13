@@ -5,8 +5,6 @@ use std::net::TcpListener;
 const TRACK: &str = "spotify:track:0123456789ABCDEFGHIJKL";
 const ALBUM: &str = "spotify:album:0123456789ABCDEFGHIJKL";
 const ARTIST: &str = "spotify:artist:0123456789ABCDEFGHIJKL";
-const PLAYLIST: &str = "spotify:playlist:abcdefghijklmnopqrstuv";
-
 fn session() -> Arc<Mutex<Session>> {
     Arc::new(Mutex::new(Session {
         client: ClientConfig::new(AUTHORIZE, TOKEN, "fixture-client").unwrap(),

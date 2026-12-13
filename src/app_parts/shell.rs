@@ -284,9 +284,6 @@ pub fn sort_menu_model() -> MenuModel {
 
 /// The Songs-only `Rated tracks only` filter row id in the Sort menu.
 pub const SORT_MENU_RATED_ID: &str = "filter.rated";
-/// The Songs-only filter row's label.
-pub const SORT_MENU_RATED_LABEL: &str = "Rated tracks only";
-
 /// The Sort menu rows for `view`: the applicable sort modes as radio rows
 /// with the current one checked and, on Songs, a separator and the
 /// `Rated tracks only` check row (the former `Rated` checkbox).

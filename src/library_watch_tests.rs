@@ -5,16 +5,16 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use enzui_core::blocking_task::BlockingTaskOwner;
 use enzui_core::file_tree_watch::{
-    DirectoryChange, InMemoryDirectoryBackend, RawEventKind, WatchOutcome, WatchRefusal,
+    InMemoryDirectoryBackend, WatchRefusal,
 };
 
 use crate::domain::Track;
 use crate::library_watch::{
-    DEBOUNCE, LibraryWatcher, RefusalReason, RootScan, RootScanProvider, ScanCompletion,
+    LibraryWatcher, RefusalReason, RootScan, RootScanProvider, ScanCompletion,
     ScanLimits, ScanRequest, scan_root_bounded,
 };
 use crate::{Message, MusicApp};

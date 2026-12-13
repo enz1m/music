@@ -161,7 +161,6 @@ impl AuthorityRefresh {
 }
 
 pub(crate) const PERSISTENCE_RETRY_ACTION: &str = "Retry";
-pub(crate) const PERSISTENCE_RETIRE_ACTION: &str = "Reset saved data";
 pub(crate) const DISCARD_AND_CLOSE_ACTION: &str = "Discard unsaved changes and close";
 
 pub(crate) const PLAYLIST_ID_EXHAUSTED_STATUS: &str = "Cannot create another playlist.";
@@ -188,13 +187,3 @@ pub(crate) const FOLDER_FAILURE_BANNER_ID: &str = "music-folder-failure";
 /// Id of the standing notice shown while automatic library updates are
 /// unavailable or partial.
 pub(crate) const WATCH_STATUS_BANNER_ID: &str = "music-watch-status";
-
-/// The authored title of the standing folder-chooser failure notice.
-///
-/// One constant so the notice and the gate that looks its live region up read
-/// the same string; the region's aggregate announcement is
-/// `"{severity}: {title}. {body}"`.
-pub(crate) const FOLDER_FAILURE_TITLE: &str = "A music folder could not be chosen";
-
-/// The notice action that retries the folder chooser.
-pub(crate) const FOLDER_FAILURE_RETRY_ACTION: &str = "Try again";

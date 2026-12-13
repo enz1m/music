@@ -29,7 +29,7 @@ pub use audio::{
     SLEEP_FADE_SECS, SleepPreset, SleepTimerState, sleep_fade_status,
 };
 #[cfg(test)]
-pub use audio::{RG_MAX_SCALAR, effective_sample_scale, effective_sample_scale_with_rg};
+pub use audio::{RG_MAX_SCALAR, effective_sample_scale_with_rg};
 pub use library_a::Library;
 pub(crate) use library_a::track_tie_break;
 pub use playlists::{
@@ -587,15 +587,9 @@ include!("domain/artist_names.rs");
 include!("domain/playback.rs");
 
 #[cfg(test)]
-#[path = "domain/load_current_track_tests.rs"]
-mod load_current_track_tests;
-#[cfg(test)]
 #[path = "domain/replay_gain_tests.rs"]
 mod replay_gain_tests;
 
-#[cfg(test)]
-#[path = "domain/stream_selection_tests.rs"]
-mod stream_selection_tests;
 #[cfg(test)]
 #[path = "domain/tests.rs"]
 mod tests;

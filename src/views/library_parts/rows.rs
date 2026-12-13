@@ -480,11 +480,6 @@ pub const SEARCH_ICON: &str = "search";
 /// The stable widget id the compact-rung search icon publishes.
 pub const SEARCH_ICON_ID: &str = "music-titlebar-search";
 
-/// The main menu trigger's accessible name.
-pub const NOW_PLAYING_MENU_LABEL: &str = "Menu";
-/// The main menu trigger's tooltip.
-pub const MAIN_MENU_TOOLTIP: &str = "Main Menu";
-
 /// The stable widget id the now-playing overflow trigger publishes.
 pub const NOW_PLAYING_MENU_TRIGGER_ID: &str = "music-now-playing-menu";
 
@@ -532,5 +527,3 @@ pub(crate) fn sort_control<'a>(
 
 /// The Sort menu trigger's glyph and tooltips.
 pub const SORT_ICON: &str = "arrow-up-down";
-pub const SORT_TOOLTIP: &str = "Sort";
-pub const SORT_AND_FILTER_TOOLTIP: &str = "Sort and Filter";

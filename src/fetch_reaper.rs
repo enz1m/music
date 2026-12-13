@@ -187,12 +187,6 @@ impl WorkerReaper {
             });
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub fn admission_exhausted(&self) -> bool {
-        self.admission_exhausted.load(Ordering::Acquire)
-    }
-
     /// Mark admission closed. Idempotent; the owning service is responsible for
     /// cancelling active work and dropping the job sender.
     pub fn begin_close(&mut self) {
@@ -288,41 +282,6 @@ impl WorkerReaper {
             }
         }
         self.close_debt()
-    }
-
-    #[cfg(test)]
-    pub fn force_failed_reaper_spawn(&mut self) {
-        self.begin_close();
-        self.launch_reaper_via(|_, _, _| Err(std::io::Error::from(std::io::ErrorKind::WouldBlock)));
-    }
-
-    #[cfg(test)]
-    pub fn seed_occupancy(&self, value: usize) {
-        self.occupancy.store(value, Ordering::Release);
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub fn retained_worker_count(&self) -> usize {
-        self.workers.lock().map(|guard| guard.len()).unwrap_or(0)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub fn reaper_present(&self) -> bool {
-        self.reaper.is_some()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub fn reaper_owed(&self) -> bool {
-        self.reaper_owed
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub fn reaper_joined(&self) -> bool {
-        self.reaper_joined
     }
 }
 

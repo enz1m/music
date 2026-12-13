@@ -1,8 +1,6 @@
 use super::*;
 use iced::widget::{column, row};
 
-pub const TRACK_INFO_DIALOG_TITLE: &str = "Track Info";
-
 fn track_info_max_height(enz: &EnzTheme, window_height: f32) -> f32 {
     let h = if window_height > 0.0 {
         window_height
@@ -304,14 +302,3 @@ pub fn sleep_timer_overlay<'a>(
     .scoped_to(lifecycle)
     .into_element()
 }
-
-/// The sleep-timer preset labels, in `SleepPreset::SELECTABLE` order.
-pub const SLEEP_PRESET_LABELS: &[&str] = &[
-    "5 min",
-    "10 min",
-    "15 min",
-    "30 min",
-    "45 min",
-    "60 min",
-    "End of current track",
-];

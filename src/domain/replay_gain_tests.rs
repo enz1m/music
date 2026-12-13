@@ -8,15 +8,6 @@ fn playing() -> PlaybackState {
     }
 }
 
-fn tagged() -> ReplayGain {
-    ReplayGain {
-        track_gain_db: Some(-6.0),
-        track_peak: Some(0.98),
-        album_gain_db: Some(-3.0),
-        album_peak: Some(0.99),
-    }
-}
-
 #[test]
 fn the_preamp_clamps_to_its_stated_range_and_refuses_poison() {
     let mut s = ReplayGainState::default();

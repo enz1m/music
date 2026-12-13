@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::playlist_io::{ParseReport, PlaylistFormat};
-use crate::playlist_transfer::{ExportPublishError, ExportSettlement, ImportSettlement};
+use crate::playlist_transfer::ImportSettlement;
 
 fn report(path: &str) -> ParseReport {
     ParseReport {
@@ -39,14 +39,4 @@ fn stale_import_generation_creates_no_playlist() {
         matches!(a.import_job.as_ref().map(|j| j.generation), Some(7)),
         "the current in-flight import must be left untouched by a stale settlement"
     );
-}
-
-fn export_job(name: &str) -> ExportJob {
-    ExportJob {
-        playlist_id: 0,
-        display_name: name.to_string(),
-        paths: vec![std::path::PathBuf::from("/music/a.mp3")],
-        grant: None,
-        state: JobState::InFlight,
-    }
 }

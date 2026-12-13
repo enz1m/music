@@ -66,15 +66,6 @@ pub(crate) fn localizer() -> Localizer {
     localizer
 }
 
-#[cfg(test)]
-pub(crate) fn for_locale(tag: &str) -> Localizer {
-    Localizer::new(
-        CATALOG.clone(),
-        vec![tag.parse().expect("valid test locale")],
-        Locale::default(),
-    )
-}
-
 pub(crate) fn current() -> Localizer {
     localization::scoped().unwrap_or_else(localizer)
 }

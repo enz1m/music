@@ -412,26 +412,3 @@ fn selects_embedded_front_cover_and_accepts_front_sidecar() {
     assert_eq!(track.cover_path, Some(sidecar));
     assert_eq!(track.cover.unwrap().dimensions(), (25, 10));
 }
-
-#[cfg(test)]
-fn sidecar_fixture(images: &[(&str, u32)]) -> (tempfile::TempDir, Track) {
-    let temporary = tempfile::tempdir().unwrap();
-    let path = temporary.path().join("01.mp3");
-    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &path).unwrap();
-    let mut tag = lofty::id3::v2::Id3v2Tag::new();
-    tag.insert_user_text("NOTE".into(), "Sidecar".into());
-    lofty::prelude::TagExt::save_to_path(&tag, &path, lofty::config::WriteOptions::default())
-        .unwrap();
-    for &(name, width) in images {
-        // Other extensions get PNG bytes, which the decoder would accept.
-        let format = image::ImageFormat::from_path(name)
-            .ok()
-            .filter(|format| [image::ImageFormat::Jpeg, image::ImageFormat::WebP].contains(format))
-            .unwrap_or(image::ImageFormat::Png);
-        image::DynamicImage::new_rgb8(width, 10)
-            .save_with_format(temporary.path().join(name), format)
-            .unwrap();
-    }
-    let track = scan_track_with_covers(&path, None, &mut CoverCache::new()).unwrap();
-    (temporary, track)
-}

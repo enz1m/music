@@ -113,22 +113,6 @@ pub enum TrackAvailability {
     Unverified,
 }
 
-/// The bounded, stable disclosure text for a missing source.
-///
-/// Never interpolates a path, so no music path leaks into screenshots.
-pub const TRACK_MISSING_DISCLOSURE: &str =
-    "This track's file is missing. Rescan to restore it, or remove it from the library.";
-/// The bounded, stable disclosure text for an undecodable source.
-pub const TRACK_UNDECODABLE_DISCLOSURE: &str =
-    "This track can't be played — its file couldn't be read. Rescan after fixing it, or remove it.";
-/// The bounded, stable disclosure text for an unverified source.
-pub const TRACK_UNVERIFIED_DISCLOSURE: &str =
-    "This track hasn't been verified yet. Rescan the library to check it.";
-/// The bounded, stable disclosure text for a not-yet-verified (freshly
-/// restored) source. It is not healthy until a completed scan proves it
-/// present, so it reads `Checking` rather than playing.
-pub const TRACK_CHECKING_DISCLOSURE: &str =
-    "Checking this track — it will be playable once the library scan confirms it.";
 /// The bounded, terminal disclosure shown once when the session's availability
 /// generation counter is exhausted. No further scan/backend decision is
 /// admitted and local playback is refused until the app is restarted; a rescan

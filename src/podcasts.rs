@@ -170,12 +170,6 @@ pub fn feed_loading_phase_label(phase: FeedLoadingPhase) -> &'static str {
     }
 }
 
-/// Search suggestions for podcast discovery.
-pub const PODCAST_SEARCH_PLACEHOLDER: &str = "Try “Reply All”, “Radiolab”, “In Our Time”…";
-
-/// The discovery status while its query is in flight.
-pub const PODCAST_SEARCH_IN_FLIGHT_LABEL: &str = "Searching…";
-
 // ---------------------------------------------------------------------------
 // N-episodes formatter
 // ---------------------------------------------------------------------------
@@ -1045,7 +1039,7 @@ fn accented(name: &str) -> Option<char> {
 
 #[cfg(test)]
 mod summary_tests {
-    use super::{plain_paragraphs, plain_summary, published_epoch};
+    use super::published_epoch;
 
     #[test]
     fn dates_read_from_rss_and_atom_feeds() {
@@ -1087,8 +1081,4 @@ mod tests;
 
 #[cfg(test)]
 impl PodcastRequests {
-    /// The generation of the fetch in flight for `url`, to answer it.
-    pub fn generation_of(&self, url: &str) -> Option<u64> {
-        self.in_flight.get(url).map(|flight| flight.generation)
-    }
 }

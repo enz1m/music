@@ -848,23 +848,6 @@ impl CoverCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
-
-    fn thumbnail(dir: &Path, name: &str, len: usize, age_secs: u64) -> PathBuf {
-        let path = dir.join(name);
-        std::fs::write(&path, vec![0u8; len]).unwrap();
-        File::options()
-            .write(true)
-            .open(&path)
-            .unwrap()
-            .set_modified(SystemTime::now() - Duration::from_secs(age_secs))
-            .unwrap();
-        path
-    }
-
-    fn names(list: &[&str]) -> HashSet<String> {
-        list.iter().map(|name| (*name).to_string()).collect()
-    }
 
     #[test]
     fn a_3000_pixel_podcast_cover_decodes_to_a_thumbnail() {

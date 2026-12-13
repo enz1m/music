@@ -199,10 +199,6 @@ pub fn format_queue_count_sentence(n: usize) -> String {
     crate::i18n::text_with("music-queue-count-sentence", &args)
 }
 
-/// Required Search-field placeholder; the order (tracks first) and the absent
-/// ellipsis are part of the specification, and `search_input` reads only this.
-pub const SEARCH_PLACEHOLDER: &str = "Search tracks, albums, artists";
-
 /// The shuffle transport button's label: `"Shuffle"` when off, `"Shuffle on"`
 /// when on.
 ///

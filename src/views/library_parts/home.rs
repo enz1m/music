@@ -6,17 +6,9 @@ use iced::widget::column;
 
 // Home view
 
-/// The Add Folder action's label (Songs titlebar, Settings › Library and
-/// the empty library); opens the native XDG directory chooser.
-pub const ADD_FOLDER_LABEL: &str = "Add Folder";
-
 /// The Add Folder button's stable widget id; its icon label is not a
 /// plain-text selector target.
 pub const ADD_FOLDER_ID: &str = "music-app-add-folder";
-
-/// The per-folder trash control's accessible label and tooltip, on the
-/// Settings Library page.
-pub const REMOVE_FOLDER_LABEL: &str = "Remove folder";
 
 /// The label on the control that lifts a track list's page cap.
 ///

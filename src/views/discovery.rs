@@ -15,16 +15,8 @@ mod radio;
 // Manage Feeds dialog (OPML import/export)
 // ---------------------------------------------------------------------------
 
-/// The per-row Retry button's label, shown only on a feed whose fetch failed.
-pub const PODCAST_RETRY_LABEL: &str = "Retry";
-
 /// The routable id of the Podcasts header Manage Feeds button.
 pub const MANAGE_FEEDS_BUTTON_ID: &str = "music-app-manage-feeds";
-
-/// The playlist detail header's Rename action label. The trailing ellipsis
-/// marks a dialog opener and keeps this distinct from the dialog's own
-/// `Rename` commit label while both are in the tree.
-pub const RENAME_PLAYLIST_ACTION_LABEL: &str = "Rename\u{2026}";
 
 /// Id prefix for a playlist detail header's Rename button.
 pub const RENAME_PLAYLIST_BUTTON_ID: &str = "music-app-playlist-rename";
@@ -38,17 +30,8 @@ pub fn rename_playlist_button_id(pid: u64) -> iced::advanced::widget::Id {
 /// The Feed URL form's visible Subscribe button. Enter in the field and this
 /// button both dispatch [`Message::PodcastSubscribeSubmit`].
 pub const PODCAST_SUBSCRIBE_BUTTON_ID: &str = "music-app-podcast-subscribe";
-/// The Manage Feeds dialog title.
-pub const MANAGE_FEEDS_TITLE: &str = "Manage Feeds";
-/// The import section heading / textarea label.
-pub const MANAGE_FEEDS_IMPORT_LABEL: &str = "Import OPML";
 /// The import textarea placeholder.
 pub const MANAGE_FEEDS_IMPORT_PLACEHOLDER: &str = "<opml version=\"2.0\">…";
-/// What an OPML file is, for someone moving from another app.
-pub const MANAGE_FEEDS_FILE_HINT: &str = "Podcast apps such as AntennaPod, Pocket Casts, Overcast and Apple Podcasts export subscriptions as an OPML file.";
-/// The export section heading.
-pub const MANAGE_FEEDS_EXPORT_LABEL: &str = "Export OPML";
-
 /// Compose the Manage Feeds dialog: OPML import by paste, export as copyable
 /// text, and the subscription list with per-row Unsubscribe.
 ///

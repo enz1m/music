@@ -44,7 +44,7 @@ pub enum ShortcutAction {
 }
 
 /// One binding: a primary chord, hidden alternate chords, an overlay section
-/// and description, and the action.
+/// and the action.
 ///
 /// The overlay badge is the primary [`Shortcut`]'s canonical
 /// [`Display`](std::fmt::Display), so the visible chord cannot drift from the
@@ -56,7 +56,6 @@ pub struct Binding {
     pub primary: Shortcut,
     /// Alternate chords for the same action, not shown in the overlay.
     pub alternates: Vec<Shortcut>,
-    pub description: &'static str,
     pub action: ShortcutAction,
 }
 
@@ -79,14 +78,12 @@ pub static SHORTCUTS: LazyLock<Vec<Binding>> = LazyLock::new(|| {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, Named::Space),
             alternates: vec![],
-            description: "Play / Pause",
             action: ShortcutAction::PlayPause,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, Named::ArrowRight),
             alternates: vec![Shortcut::new(Modifier::NONE, 'n')],
-            description: "Next track",
             action: ShortcutAction::NextTrack,
             // Badge reads "Right", not an arrow glyph some screen readers drop.
         },
@@ -94,21 +91,18 @@ pub static SHORTCUTS: LazyLock<Vec<Binding>> = LazyLock::new(|| {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, Named::ArrowLeft),
             alternates: vec![Shortcut::new(Modifier::NONE, 'p')],
-            description: "Previous track",
             action: ShortcutAction::PreviousTrack,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, 's'),
             alternates: vec![],
-            description: "Toggle shuffle",
             action: ShortcutAction::ToggleShuffle,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, 'r'),
             alternates: vec![],
-            description: "Cycle repeat mode",
             action: ShortcutAction::CycleRepeat,
         },
         Binding {
@@ -118,21 +112,18 @@ pub static SHORTCUTS: LazyLock<Vec<Binding>> = LazyLock::new(|| {
                 Shortcut::new(Modifier::SHIFT, '+'),
                 Shortcut::new(Modifier::NONE, '='),
             ],
-            description: "Volume up",
             action: ShortcutAction::VolumeUp,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, '-'),
             alternates: vec![],
-            description: "Volume down",
             action: ShortcutAction::VolumeDown,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, 'm'),
             alternates: vec![],
-            description: "Mute / unmute",
             action: ShortcutAction::ToggleMute,
         },
         // Sections must stay contiguous: `enz_shortcut_list` prints a header
@@ -141,42 +132,36 @@ pub static SHORTCUTS: LazyLock<Vec<Binding>> = LazyLock::new(|| {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, 'e'),
             alternates: vec![],
-            description: "Equalizer",
             action: ShortcutAction::ToggleEqualizer,
         },
         Binding {
             section: "Playback",
             primary: Shortcut::new(Modifier::NONE, 't'),
             alternates: vec![],
-            description: "Sleep timer",
             action: ShortcutAction::ToggleSleepTimer,
         },
         Binding {
             section: "Search & Queue",
             primary: Shortcut::new(Modifier::NONE, '/'),
             alternates: vec![Shortcut::new(Modifier::CTRL, 'f')],
-            description: "Open search",
             action: ShortcutAction::OpenSearch,
         },
         Binding {
             section: "Search & Queue",
             primary: Shortcut::new(Modifier::NONE, 'q'),
             alternates: vec![],
-            description: "Toggle Up Next queue",
             action: ShortcutAction::ToggleQueue,
         },
         Binding {
             section: "Navigation",
             primary: Shortcut::new(Modifier::CTRL, '/'),
             alternates: vec![],
-            description: "Keyboard shortcuts",
             action: ShortcutAction::ToggleShortcuts,
         },
         Binding {
             section: "Navigation",
             primary: Shortcut::new(Modifier::NONE, Named::Escape),
             alternates: vec![],
-            description: "Close dialog / menu / search",
             action: ShortcutAction::Dismiss,
         },
     ]

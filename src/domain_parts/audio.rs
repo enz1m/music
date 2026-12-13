@@ -156,25 +156,6 @@ impl EqState {
     }
 }
 
-/// The linear sample multiplier for a track, folding volume, mute and the
-/// equalizer (preamp and clip protection) into one number.
-///
-/// Equivalent to [`effective_sample_scale_with_rg`] with ReplayGain `Off` and
-/// an untagged track.
-#[cfg(test)]
-pub fn effective_sample_scale(playback: &PlaybackState, eq: &EqState) -> f32 {
-    effective_sample_scale_with_rg(
-        playback,
-        eq,
-        &ReplayGainState {
-            mode: ReplayGainMode::Off,
-            preamp_db: 0.0,
-            prevent_clip: true,
-        },
-        &ReplayGain::default(),
-    )
-}
-
 /// The full sample multiplier: volume × mute × equalizer × ReplayGain.
 ///
 /// Combines user volume, EQ preamp and attenuation, and the independently
@@ -238,10 +219,6 @@ impl ReplayGainMode {
         })
     }
 
-    /// This mode's index within [`Self::SELECTABLE`].
-    pub fn selectable_index(self) -> Option<usize> {
-        Self::SELECTABLE.iter().position(|m| *m == self)
-    }
 }
 
 /// The ReplayGain preamp range in dB, as the settings copy states it:

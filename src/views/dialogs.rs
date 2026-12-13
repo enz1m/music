@@ -201,11 +201,6 @@ const PICKER_LIST_MAX_HEIGHT: f32 = 280.0;
 /// One playlist row's height in the picker.
 const PICKER_ROW_HEIGHT: f32 = 40.0;
 
-/// The visible title of the Rename dialog.
-pub const PLAYLIST_RENAME_TITLE: &str = "Rename playlist";
-/// The Rename dialog's commit button label.
-pub const PLAYLIST_RENAME_COMMIT_LABEL: &str = "Rename";
-
 /// The playlist Rename dialog, presented over `background`.
 ///
 /// Focus lands in the text field on open, and the dialog stays open until an
@@ -274,11 +269,6 @@ pub fn playlist_rename_overlay<'a>(
     .scoped_to(lifecycle)
     .into_element()
 }
-
-/// The playlist Delete confirmation title.
-pub const PLAYLIST_DELETE_TITLE: &str = "Delete playlist?";
-/// The confirmation's affirmative (destructive) button label.
-pub const PLAYLIST_DELETE_CONFIRM_LABEL: &str = "Delete";
 
 /// The playlist Delete confirmation, presented over `background`.
 ///
@@ -535,32 +525,9 @@ const EQ_BAND_NAMES: [&str; EQ_BAND_COUNT] = [
     "31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz",
 ];
 
-/// The preset labels for the EQ preset menu, in `EqPreset::SELECTABLE` order.
-pub const EQ_PRESET_LABELS: &[&str] = &["Flat", "Bass Boost", "Treble Boost", "Classical"];
-
 // ---------------------------------------------------------------------------
 // Settings: Library (folders, rescan) and Playback (ReplayGain)
 // ---------------------------------------------------------------------------
-
-/// The dialog title, also the main menu's row label.
-pub const RG_TITLE: &str = "Settings";
-
-/// The Playback page's title (volume normalization).
-pub const RG_PAGE_TITLE: &str = "Playback";
-/// The Library section's title (music folders and rescan).
-pub const PREFS_LIBRARY_TITLE: &str = "Library";
-
-/// The Library section's description.
-pub const PREFS_FOLDERS_DESCRIPTION: &str =
-    "Music in these folders appears in your library and stays up to date as files change.";
-/// The Library page's rescan row title and subtitle.
-pub const PREFS_RESCAN_TITLE: &str = "Rescan Library";
-pub const PREFS_RESCAN_SUBTITLE: &str =
-    "Read every folder again for new, changed and removed files.";
-/// The rescan row's button label.
-pub const PREFS_RESCAN_ACTION: &str = "Rescan";
-/// The empty folder list's copy.
-pub const PREFS_NO_FOLDERS: &str = "No music folders yet.";
 
 /// The Settings pages' ids, in sidebar order.
 pub const SETTINGS_LIBRARY_PAGE: &str = "library";
@@ -584,49 +551,12 @@ pub struct PreferencesPages<'a> {
     pub spotify: Option<&'a crate::spotify::State>,
 }
 
-/// The volume group's title and description, and the mode row's copy.
-pub const RG_GROUP_TITLE: &str = "Volume";
-pub const RG_GROUP_DESCRIPTION: &str =
-    "ReplayGain plays tracks at a similar loudness. Radio streams are unaffected.";
-pub const RG_MODE_TITLE: &str = "Normalize volume";
-pub const RG_MODE_DESCRIPTION: &str =
-    "Track evens out every song, best for shuffle. Album keeps an album's quiet and loud parts.";
-
-/// The preamp group's title and description.
-///
-/// The quoted range is pinned to the slider bounds by
-/// `the_preamp_description_quotes_the_real_range`. The minus sign is U+2212,
-/// not a hyphen-minus.
-pub const RG_PREAMP_TITLE: &str = "Preamp";
-pub const RG_PREAMP_DESCRIPTION: &str =
-    "Boost or cut the ReplayGain adjustment (\u{2212}15 to +15 dB).";
-
-/// The clip-protection row's description and title.
-///
-/// The toggle drives [`crate::domain::ReplayGainState::prevent_clip`], which
-/// caps the scalar at `1.0 / peak` in `scalar_for`.
-pub const RG_CLIP_DESCRIPTION: &str = "Limit the boost so loud peaks don't distort. Recommended.";
-pub const RG_PREVENT_CLIP_LABEL: &str = "Prevent clipping";
-
 /// The search view's result-count line: `"1 result"` / `"N results"`.
 pub fn format_search_result_count(total: usize) -> String {
     let mut args = enzui_core::localization::Arguments::new();
     args.set("count", total as u64);
     crate::i18n::text_with("music-search-result-count", &args)
 }
-
-/// The mode labels for the ReplayGain radio group, in
-/// [`ReplayGainMode::SELECTABLE`] order, derived from `ReplayGainMode::label()`.
-///
-/// `enz_radio_group` selects by index, so the order binds each label to its
-/// mode.
-pub static RG_MODE_LABELS: std::sync::LazyLock<Vec<&'static str>> =
-    std::sync::LazyLock::new(|| {
-        ReplayGainMode::SELECTABLE
-            .iter()
-            .map(|m| m.label())
-            .collect()
-    });
 
 /// One keyboard step of the preamp slider, in dB: about the smallest change a
 /// listener can hear.
