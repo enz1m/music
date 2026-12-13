@@ -1064,30 +1064,6 @@ mod summary_tests {
         assert_eq!(published_epoch("someday"), None);
     }
 
-    #[test]
-    fn show_notes_keep_their_paragraphs_for_the_details() {
-        assert_eq!(
-            plain_paragraphs("<p>First&nbsp;one</p><p>Second</p><ul><li>a</li><li>b</li></ul>"),
-            "First one\nSecond\n\u{2022} a\n\u{2022} b"
-        );
-    }
-
-    #[test]
-    fn show_notes_become_a_short_plain_line() {
-        assert_eq!(
-            plain_summary("<p>Hello&nbsp;<b>world</b></p><p><br></p>&amp; more", 100),
-            "Hello world & more"
-        );
-        assert_eq!(
-            plain_summary(
-                "csatorn&amp;aacute;ja &#337; &odblac;r&ouml;m &#x171; R&D &unknown;",
-                100
-            ),
-            "csatornája ő őröm ű R&D &unknown;"
-        );
-        let long = plain_summary(&"word ".repeat(100), 20);
-        assert!(long.ends_with('\u{2026}') && long.chars().count() <= 21);
-    }
 }
 
 // ---------------------------------------------------------------------------

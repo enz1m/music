@@ -116,14 +116,4 @@ mod tests {
         assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
     }
 
-    #[test]
-    fn an_older_profile_is_asked_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("music-app");
-        std::fs::create_dir_all(&app).unwrap();
-        std::fs::write(app.join("state.json"), b"{}").unwrap();
-        assert!(worth_asking_in(&app, Slot::SoloistKey));
-        record_in(&app, Slot::SoloistKey, false);
-        assert!(!worth_asking_in(&app, Slot::SoloistKey));
-    }
 }

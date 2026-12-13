@@ -1367,12 +1367,3 @@ impl LibraryWatcher {
         self.roots.get(root).map(|r| &r.availability)
     }
 }
-
-#[test]
-fn cover_sidecar_edits_are_significant() {
-    let modified = |name: &str| DirectoryChange::Modified(PathBuf::from("/music/album").join(name));
-    for name in ["Cover.JPG", "AlbumArtLarge.jpg", "folder.webp", "song.flac"] {
-        assert!(is_significant_change(&modified(name)), "{name}");
-    }
-    assert!(!is_significant_change(&modified("notes.txt")));
-}

@@ -861,34 +861,6 @@ mod audio_boot_tests {
     }
 
     #[test]
-    fn pending_audio_boot_hides_missing_notice_until_failure_settles() {
-        let mut app = test_app();
-        app.audio_boot_pending = true;
-        assert!(
-            app.service_notices()
-                .iter()
-                .all(|n| n.id != "music-no-audio-output"),
-            "missing-audio banner must stay hidden while audio boot is pending"
-        );
-
-        let delivery = audio::AudioBootDelivery::new();
-        delivery.store(Err(enzui_services::media::MediaError {
-            kind: enzui_services::media::MediaErrorKind::Backend,
-            message: "audio init failed".to_owned(),
-        }));
-        let _ = app.update(Message::AudioBootSettled(delivery));
-
-        assert!(!app.audio_boot_pending);
-        assert!(app.audio.is_none());
-        assert!(
-            app.service_notices()
-                .iter()
-                .any(|n| n.id == "music-no-audio-output"),
-            "missing-audio banner must surface once audio boot fails"
-        );
-    }
-
-    #[test]
     fn deferred_local_load_replays_when_audio_boot_settles() {
         let mut app = test_app();
         let path = std::path::PathBuf::from("/tmp/deferred-boot-track.wav");

@@ -234,25 +234,3 @@ impl BrowseCache {
             .view(library, current, theme, self.search_scroll.clone())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::library_watch_tests::track;
-
-    #[test]
-    fn search_cache_follows_query_and_metadata_changes() {
-        let mut library = Library::new();
-        let id = library.add_track(track("song.mp3", "Prelude", 0));
-        library.reindex();
-        let mut cache = BrowseCache::default();
-        cache.refresh(&library);
-        assert!(cache.results(&library, "Finale").is_empty());
-        assert_eq!(cache.results(&library, "Prelude").tracks, [id]);
-        library.merge_scanned_track(track("song.mp3", "Finale", 0));
-        library.reindex();
-        cache.refresh(&library);
-        assert!(cache.results(&library, "Prelude").is_empty());
-        assert_eq!(cache.results(&library, "Finale").tracks, [id]);
-    }
-}

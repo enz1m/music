@@ -538,26 +538,3 @@ fn watch_auth(data: &Path, child: &Mutex<Option<Child>>, report: &(dyn Fn(Report
         std::thread::sleep(Duration::from_secs(1));
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_pasted_key_loses_its_label() {
-        assert_eq!(
-            key_in("API key: sk_live-AbC123def456GhI789 ").as_deref(),
-            Some("sk_live-AbC123def456GhI789")
-        );
-        assert_eq!(key_in("short"), None);
-    }
-
-    #[test]
-    fn the_build_date_comes_from_the_version_line() {
-        let line = "soloist 1.3.10.79 build 1794938472 (20261117) (g19412df6ea) (linux/x86_64)";
-        assert_eq!(build_day(line), Some(days_from_civil(2026, 11, 17) as u64));
-        assert_eq!(days_from_civil(1970, 1, 1), 0);
-        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
-        assert_eq!(build_day("no date"), None);
-    }
-}

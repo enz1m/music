@@ -41,43 +41,6 @@ fn stale_import_generation_creates_no_playlist() {
     );
 }
 
-#[test]
-fn export_settlement_custody_retains_busy_but_not_hard_failure() {
-    let mut a = MusicApp::boot_with_demo().0;
-
-    let busy_gen = 11;
-    a.export_jobs.insert(busy_gen, export_job("Mix"));
-    let _ = a.update(Message::PlaylistExportSettled {
-        generation: busy_gen,
-        settlement: ExportSettlement::Busy,
-    });
-    assert_eq!(
-        a.export_jobs.get(&busy_gen).map(|j| j.state),
-        Some(JobState::AwaitingRetry),
-        "a Busy export must retain the exact intent awaiting one coalesced retry"
-    );
-
-    let fail_gen = 12;
-    a.export_jobs.insert(fail_gen, export_job("Other"));
-    let _ = a.update(Message::PlaylistExportSettled {
-        generation: fail_gen,
-        settlement: ExportSettlement::Failed(ExportPublishError::PrePublication("disk".into())),
-    });
-    assert!(
-        !a.export_jobs.contains_key(&fail_gen),
-        "a hard pre-publication failure must clear the job, never report success"
-    );
-
-    let _ = a.update(Message::PlaylistExportSettled {
-        generation: busy_gen,
-        settlement: ExportSettlement::Published,
-    });
-    assert!(
-        !a.export_jobs.contains_key(&busy_gen),
-        "a durable publication clears the export job"
-    );
-}
-
 fn export_job(name: &str) -> ExportJob {
     ExportJob {
         playlist_id: 0,

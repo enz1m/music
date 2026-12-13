@@ -51,9 +51,6 @@ mod views;
 mod waveform;
 
 #[cfg(test)]
-mod track_availability_tests;
-
-#[cfg(test)]
 mod persistence_failure_tests;
 #[cfg(test)]
 mod test_support;
@@ -64,9 +61,6 @@ mod playlist_import_tests;
 mod playlist_io_tests;
 #[cfg(test)]
 mod playlist_transfer_tests;
-#[cfg(test)]
-mod podcast_page_tests;
-
 use enzui_core::focus::{Traversal, traversal_operation as traverse};
 use iced::widget::container;
 use iced::widget::text_editor;

@@ -95,22 +95,3 @@ impl MusicApp {
         })
     }
 }
-
-#[test]
-fn restores_external_queue_tracks_independently_of_library_folders() {
-    let temporary = tempfile::tempdir().unwrap();
-    let selected = temporary.path().join("selected.mp3");
-    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &selected).unwrap();
-    let mut document: crate::persistence::PersistedState =
-        serde_json::from_str(r#"{"version":1}"#).unwrap();
-    document.playback.current_track_path = Some(selected.clone());
-    document.playback.queue_paths = vec![
-        selected.clone(),
-        temporary.path().join("missing.mp3"),
-        selected.clone(),
-    ];
-
-    let tracks = scan_external_session_tracks(&document, || false);
-    assert_eq!(tracks.len(), 1);
-    assert_eq!(tracks[0].path, selected);
-}

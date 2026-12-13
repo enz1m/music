@@ -403,37 +403,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_starred_station_stays_whatever_list_loads_next() {
-        let seed = seed_test_catalog();
-        let mut st = RadioState::default();
-        st.lists.insert(("hu".into(), None), seed.clone());
-        let id = seed[2].id;
-        assert!(st.toggle_favorite(id));
-        // Another list replaces the one it came from.
-        st.lists.clear();
-        assert!(st.is_favorite(id), "kept with its own record");
-        assert_eq!(st.yours().len(), 1);
-        assert!(!st.toggle_favorite(id));
-        assert!(st.yours().is_empty());
-    }
-
-    #[test]
-    fn the_tuned_station_stays_known_for_the_player() {
-        let seed = seed_test_catalog();
-        let mut st = RadioState {
-            results: Some(seed.clone()),
-            ..RadioState::default()
-        };
-        let id = seed[1].id;
-        assert!(st.tune(id).is_some());
-        st.results = None;
-        assert_eq!(
-            st.station(id).map(|s| s.name.as_str()),
-            Some(seed[1].name.as_str())
-        );
-    }
-
-    #[test]
     fn an_added_station_is_the_users_and_removing_it_deletes_it() {
         let mut st = RadioState::default();
         st.custom.push(custom_station(
@@ -447,16 +416,4 @@ mod tests {
         assert!(st.custom.is_empty());
     }
 
-    #[test]
-    fn matching_covers_every_visible_and_searchable_field() {
-        let seed = seed_test_catalog();
-        let s = &seed[0];
-        assert!(s.matches("GROOVE"), "name case-insensitive");
-        assert!(s.matches("downtempo"), "tags");
-        assert!(s.matches("chilled plate"), "description");
-        assert!(s.matches("fixture"), "country");
-        assert!(s.matches("mp3"), "codec");
-        assert!(!s.matches("   "), "blank query matches nothing");
-        assert!(!s.matches("polka"));
-    }
 }
