@@ -29,7 +29,6 @@ fn t(path: &str, title: &str, artist: &str, album: &str, added: u64) -> Track {
     }
 }
 
-
 #[test]
 fn one_host_file_reached_through_two_portal_grants_is_one_row() {
     let opened_path = "/run/user/1000/doc/AAAA/01 QA Track 1.mp3";

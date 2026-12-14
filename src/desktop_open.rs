@@ -7,14 +7,19 @@ use crate::{Message, MusicApp, domain, scanner};
 
 pub(crate) fn scan_opened_paths(paths: &[PathBuf]) -> Result<Vec<domain::Track>, String> {
     let mut covers = crate::art::CoverCache::new();
-    paths.iter().map(|path| scan_opened_path(path, &mut covers)).collect()
+    paths
+        .iter()
+        .map(|path| scan_opened_path(path, &mut covers))
+        .collect()
 }
 
-fn scan_opened_path(path: &std::path::Path, covers: &mut crate::art::CoverCache) -> Result<domain::Track, String> {
+fn scan_opened_path(
+    path: &std::path::Path,
+    covers: &mut crate::art::CoverCache,
+) -> Result<domain::Track, String> {
     if !scanner::is_audio_file(path)
-        || !std::fs::metadata(path).is_ok_and(|metadata| {
-            metadata.is_file() && metadata.len() <= 1024 * 1024 * 1024
-        })
+        || !std::fs::metadata(path)
+            .is_ok_and(|metadata| metadata.is_file() && metadata.len() <= 1024 * 1024 * 1024)
     {
         return Err("Open supported local audio files of at most 1 GiB each.".into());
     }
@@ -29,10 +34,18 @@ pub(crate) fn scan_external_session_tracks(
 ) -> Vec<domain::Track> {
     let mut covers = crate::art::CoverCache::new();
     let mut seen = std::collections::HashSet::new();
-    document.playback.current_track_path.iter()
+    document
+        .playback
+        .current_track_path
+        .iter()
         .chain(&document.playback.queue_paths)
         .take_while(|_| !cancelled())
-        .filter(|&path| !document.folders.iter().any(|folder| path.starts_with(folder)))
+        .filter(|&path| {
+            !document
+                .folders
+                .iter()
+                .any(|folder| path.starts_with(folder))
+        })
         .filter(|&path| seen.insert(path))
         .filter_map(|path| scan_opened_path(path, &mut covers).ok())
         .collect()

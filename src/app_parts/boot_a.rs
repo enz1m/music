@@ -115,7 +115,9 @@ impl MusicApp {
                     spotify::saved::note_new_profile(&path);
                     let (doc, origin, authority, retire_identity) = persistence::acquire(&path);
                     let external_tracks = doc.as_ref().map_or_else(Vec::new, |doc| {
-                        crate::desktop_open::scan_external_session_tracks(doc, || context.is_cancelled())
+                        crate::desktop_open::scan_external_session_tracks(doc, || {
+                            context.is_cancelled()
+                        })
                     });
                     BootStateReport {
                         generation,
@@ -163,7 +165,10 @@ impl MusicApp {
         let (mut app, scan) = Self::boot_with(scan_settled, start_playing, folders);
         if let Some(doc) = &doc {
             persistence::restore(&mut app, doc);
-            app.absorb_scanned_tracks(crate::desktop_open::scan_external_session_tracks(doc, || false));
+            app.absorb_scanned_tracks(crate::desktop_open::scan_external_session_tracks(
+                doc,
+                || false,
+            ));
             // Episodes are not persisted; refresh each restored subscription
             // once through the bounded managed service.
             app.start_restored_podcast_fetches();
@@ -503,7 +508,10 @@ impl MusicApp {
         let ended = snapshot.playback.is_terminal();
         let stopped_local = snapshot.playback == enzui_core::media::PlaybackState::Stopped
             && self.playback.current_track_id.is_some()
-            && self.pending_source_open.as_ref().is_some_and(|open| open.confirmed);
+            && self
+                .pending_source_open
+                .as_ref()
+                .is_some_and(|open| open.confirmed);
         let reload = ended
             || stopped_local
             || snapshot.error.as_ref().is_some_and(|error| {
@@ -584,7 +592,10 @@ impl MusicApp {
 
     pub(crate) fn request_seek(&mut self, position: std::time::Duration) {
         if let Some(track_id) = self.playback.current_track_id
-            && self.audio.as_ref().is_some_and(|audio| !audio.stage_local_successor(None))
+            && self
+                .audio
+                .as_ref()
+                .is_some_and(|audio| !audio.stage_local_successor(None))
         {
             self.playback.position_secs = position.as_secs_f64();
             self.route_local_track_to_audio(track_id, self.playback.playing);
@@ -664,7 +675,12 @@ impl MusicApp {
 
     fn mpris_track(&self, generation: u64) -> Option<&Track> {
         let identity = self.mpris_source.as_ref()?;
-        let MprisSourceIdentity::Local { track_id, occurrence, .. } = identity else {
+        let MprisSourceIdentity::Local {
+            track_id,
+            occurrence,
+            ..
+        } = identity
+        else {
             return None;
         };
         (identity.generation() == generation
@@ -680,9 +696,9 @@ impl MusicApp {
             .as_ref()
             .filter(|identity| identity.generation() == generation)?;
         match identity {
-            MprisSourceIdentity::Local { .. } => {
-                self.mpris_track(generation).map(|track| track.title.clone())
-            }
+            MprisSourceIdentity::Local { .. } => self
+                .mpris_track(generation)
+                .map(|track| track.title.clone()),
             MprisSourceIdentity::Radio { station_uuid, .. } => {
                 if self.radio.current_tuned_uuid.as_ref() != Some(station_uuid) {
                     return None;
@@ -706,7 +722,11 @@ impl MusicApp {
         use enzui_services::media::MediaErrorKind;
 
         let mut snapshot = self.media.snapshot();
-        if snapshot.error.as_ref().is_some_and(|error| error.kind == MediaErrorKind::DeviceLost) {
+        if snapshot
+            .error
+            .as_ref()
+            .is_some_and(|error| error.kind == MediaErrorKind::DeviceLost)
+        {
             snapshot.playback = PlaybackState::Paused;
             snapshot.capabilities.seekable = false;
         }
@@ -723,7 +743,9 @@ impl MusicApp {
         if let Some(track) = self.mpris_track(snapshot.generation.raw()) {
             properties.artists = split_artist_names(&track.artist);
             properties.album = (!track.album.is_empty()).then(|| track.album.clone());
-            properties.art_url = track.cover.as_ref()
+            properties.art_url = track
+                .cover
+                .as_ref()
                 .and_then(crate::art::CoverArt::cached_path)
                 .and_then(|path| url::Url::from_file_path(path).ok())
                 .map(Into::into);

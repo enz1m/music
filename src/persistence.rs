@@ -486,8 +486,13 @@ fn rebuild_track_added_at(
         .iter()
         .map(|record| (record.path.clone(), record.added_at))
         .collect();
-    for track in library.track_order.iter().filter_map(|id| library.tracks.get(id)) {
-        if by_path.len() < crate::domain::MAX_PERSISTED_TRACKS || by_path.contains_key(&track.path) {
+    for track in library
+        .track_order
+        .iter()
+        .filter_map(|id| library.tracks.get(id))
+    {
+        if by_path.len() < crate::domain::MAX_PERSISTED_TRACKS || by_path.contains_key(&track.path)
+        {
             by_path.insert(track.path.clone(), track.added_at);
         }
     }

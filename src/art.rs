@@ -161,7 +161,8 @@ pub fn decode_cover_within(
         let CoverHandle::Rgba { pixels, .. } = decoded.handle else {
             return None;
         };
-        let source = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(width, height, &pixels[..])?;
+        let source =
+            image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(width, height, &pixels[..])?;
         let scale = f64::from(COVER_THUMB_PX) / f64::from(width.max(height));
         let edge = |n| (f64::from(n) * scale).round().max(1.0) as u32;
         let rgba = image::imageops::thumbnail(&source, edge(width), edge(height));
@@ -802,22 +803,24 @@ impl CoverCache {
     /// A directory's cover sidecars in preference order: front and cover
     /// before folder and album art, then the larger image first.
     pub fn sidecars_in(&mut self, dir: &Path) -> &[PathBuf] {
-        self.sidecars_by_dir.entry(dir.to_path_buf()).or_insert_with(|| {
-            let Ok(entries) = std::fs::read_dir(dir) else {
-                return Vec::new();
-            };
-            let mut ranked: Vec<_> = entries
-                .filter_map(Result::ok)
-                .filter_map(|entry| {
-                    let name = entry.file_name().into_string().ok()?;
-                    let tier = cover_sidecar_tier(&name)?;
-                    let path = entry.path();
-                    Some((tier, std::cmp::Reverse(sidecar_area(&path)), name, path))
-                })
-                .collect();
-            ranked.sort();
-            ranked.into_iter().map(|(.., path)| path).collect()
-        })
+        self.sidecars_by_dir
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| {
+                let Ok(entries) = std::fs::read_dir(dir) else {
+                    return Vec::new();
+                };
+                let mut ranked: Vec<_> = entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| {
+                        let name = entry.file_name().into_string().ok()?;
+                        let tier = cover_sidecar_tier(&name)?;
+                        let path = entry.path();
+                        Some((tier, std::cmp::Reverse(sidecar_area(&path)), name, path))
+                    })
+                    .collect();
+                ranked.sort();
+                ranked.into_iter().map(|(.., path)| path).collect()
+            })
     }
 
     /// Decode a sidecar cover file, reusing an earlier decode of the same path.

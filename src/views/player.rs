@@ -34,17 +34,20 @@ fn current_availability_disclosure<'a>(
         .id_prefix("music-track-availability")
         .width(Length::Fill)
         .into_element();
-    let rescan = enz_button(crate::i18n::text("music-action-rescan"), Message::RescanTrack(id))
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .into_element();
+    let rescan = enz_button(
+        crate::i18n::text("music-action-rescan"),
+        Message::RescanTrack(id),
+    )
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .into_element();
     let remove = enz_button(
         crate::i18n::text("music-action-remove-from-library"),
         Message::RemoveTrack(id),
     )
-        .kind(ButtonKind::QuietDestructive)
-        .size(ButtonSize::Sm)
-        .into_element();
+    .kind(ButtonKind::QuietDestructive)
+    .size(ButtonSize::Sm)
+    .into_element();
     let actions = row![rescan, remove]
         .spacing(enz_theme.spacing.sm())
         .align_y(Alignment::Center);

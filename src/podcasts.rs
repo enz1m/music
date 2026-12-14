@@ -1057,7 +1057,6 @@ mod summary_tests {
         assert_eq!(published_epoch("2026-11-12T18:10:00.000+01:00"), Some(utc));
         assert_eq!(published_epoch("someday"), None);
     }
-
 }
 
 // ---------------------------------------------------------------------------
@@ -1080,5 +1079,4 @@ pub mod search;
 mod tests;
 
 #[cfg(test)]
-impl PodcastRequests {
-}
+impl PodcastRequests {}

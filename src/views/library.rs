@@ -2,15 +2,15 @@ use super::*;
 
 #[path = "library_parts/home.rs"]
 mod home;
-pub(super) use home::{format_track_list_caption, show_all, track_list_section};
 pub use home::ADD_FOLDER_ID;
 pub(crate) use home::{HomeProjectionCache, home_view};
+pub(super) use home::{format_track_list_caption, show_all, track_list_section};
 pub(crate) use rows::filter_chip;
 pub(super) use rows::sort_control;
 pub use rows::{
-    QUEUE_TOGGLE_ICON, QUEUE_TOGGLE_ID, SEARCH_ICON,
-    SEARCH_ICON_ID, album_card, now_playing_menu_trigger_id, queue_toggle_label, sort_albums,
-    sort_applies_to, sort_artists, sort_trigger_label, track_row,
+    QUEUE_TOGGLE_ICON, QUEUE_TOGGLE_ID, SEARCH_ICON, SEARCH_ICON_ID, album_card,
+    now_playing_menu_trigger_id, queue_toggle_label, sort_albums, sort_applies_to, sort_artists,
+    sort_trigger_label, track_row,
 };
 pub(crate) use rows::{TRACK_ROW_PAD_Y, track_artwork};
 #[path = "library_parts/rows.rs"]

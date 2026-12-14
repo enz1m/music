@@ -192,7 +192,10 @@ impl MusicApp {
                 text,
                 ToastTone::Warning,
             )
-            .action(crate::i18n::tr("music-rescan-library"), Message::RescanLibrary),
+            .action(
+                crate::i18n::tr("music-rescan-library"),
+                Message::RescanLibrary,
+            ),
         )
     }
 
@@ -332,10 +335,7 @@ impl MusicApp {
                     summary.clone(),
                     ToastTone::Error,
                 )
-                .action(
-                    crate::i18n::tr("music-retry"),
-                    Message::RetryPersistence,
-                );
+                .action(crate::i18n::tr("music-retry"), Message::RetryPersistence);
                 // A vetoed close offers an explicit discard route beside Retry.
                 if self.close_after_save {
                     card.secondary(

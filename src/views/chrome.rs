@@ -230,8 +230,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                     enzui_core::menu_model::OpenCause::Pointer,
                 )),
             )
-            .with_label(crate::i18n::text("music-menu"))
-            ,
+            .with_label(crate::i18n::text("music-menu")),
             move |_, _| {
                 enz_menu_button(
                     "",

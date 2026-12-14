@@ -126,11 +126,11 @@ pub fn radio_view<'a>(
                 crate::i18n::text("music-action-change-country"),
                 Message::PodcastCountryPicker,
             )
-                .icon("globe")
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .id(enzui_core::identity::derive_id("music-radio", "country"))
-                .into_element(),
+            .icon("globe")
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .id(enzui_core::identity::derive_id("music-radio", "country"))
+            .into_element(),
         ]
         .align_y(Alignment::Center),
     ]
@@ -222,12 +222,15 @@ pub fn radio_view<'a>(
                 )
                 .on_submit(Message::RadioAddSubmit)
                 .size(TextFieldSize::Md),
-                enz_button(crate::i18n::text("music-action-add"), Message::RadioAddSubmit)
-                    .kind(ButtonKind::Accent)
-                    .size(ButtonSize::Md)
-                    .enabled(can_add)
-                    .id(enzui_core::identity::derive_id("music-radio", "add"))
-                    .into_element(),
+                enz_button(
+                    crate::i18n::text("music-action-add"),
+                    Message::RadioAddSubmit
+                )
+                .kind(ButtonKind::Accent)
+                .size(ButtonSize::Md)
+                .enabled(can_add)
+                .id(enzui_core::identity::derive_id("music-radio", "add"))
+                .into_element(),
             ]
             .spacing(enz_theme.spacing.sm())
             .align_y(Alignment::End),
@@ -569,9 +572,15 @@ pub fn podcasts_view<'a>(
         subscribe_input,
         Message::PodcastSubscribeInputChanged,
     )
-    .submit_action(crate::i18n::text("music-podcasts-subscribe"), Message::PodcastSubscribeSubmit)
+    .submit_action(
+        crate::i18n::text("music-podcasts-subscribe"),
+        Message::PodcastSubscribeSubmit,
+    )
     .submit_action_enabled(can_subscribe)
-    .submit_action_id(enzui_core::identity::derive_id(PODCAST_SUBSCRIBE_BUTTON_ID, ""))
+    .submit_action_id(enzui_core::identity::derive_id(
+        PODCAST_SUBSCRIBE_BUTTON_ID,
+        "",
+    ))
     .into();
     // Adding by URL and importing sit at the foot: browsing comes first.
     let add_by_url: Element<'a, Message> = column![
@@ -589,11 +598,14 @@ pub fn podcasts_view<'a>(
                 crate::i18n::text("music-podcasts-import-subscriptions"),
                 Message::OpmlImportFile,
             )
-                .icon("file-up")
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .id(enzui_core::identity::derive_id("music-podcasts", "import-opml"))
-                .into_element(),
+            .icon("file-up")
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .id(enzui_core::identity::derive_id(
+                "music-podcasts",
+                "import-opml"
+            ))
+            .into_element(),
         ]
         .spacing(enz_theme.spacing.sm())
         .align_y(Alignment::Center),
@@ -648,10 +660,9 @@ fn podcast_charts_section<'a>(
     let tc = theme::text_color(enz_theme);
     let sc = theme::secondary_text_color(enz_theme);
     let title = match country_name(&charts.country) {
-        Some(name) => crate::i18n::text_pairs(
-            "music-podcasts-top-in-country",
-            &[("country", name.into())],
-        ),
+        Some(name) => {
+            crate::i18n::text_pairs("music-podcasts-top-in-country", &[("country", name.into())])
+        }
         None => crate::i18n::text("music-podcasts-top"),
     };
     let chip = |label: &'static str, genre: Option<u32>| -> Element<'a, Message> {
@@ -684,11 +695,11 @@ fn podcast_charts_section<'a>(
             crate::i18n::text("music-action-change-country"),
             Message::PodcastCountryPicker,
         )
-            .icon("globe")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .id(enzui_core::identity::derive_id("music-podcasts", "country"))
-            .into_element(),
+        .icon("globe")
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
+        .id(enzui_core::identity::derive_id("music-podcasts", "country"))
+        .into_element(),
     ]
     .align_y(Alignment::Center);
     let mut section = column![heading]

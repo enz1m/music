@@ -292,7 +292,10 @@ pub fn forget_key() {
             .delete(key_slot())
             .await
     });
-    if matches!(outcome, CredentialOutcome::Deleted | CredentialOutcome::NotFound) {
+    if matches!(
+        outcome,
+        CredentialOutcome::Deleted | CredentialOutcome::NotFound
+    ) {
         super::saved::record(super::saved::Slot::SoloistKey, false);
     }
 }

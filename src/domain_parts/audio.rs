@@ -218,7 +218,6 @@ impl ReplayGainMode {
             ReplayGainMode::Album => "music-rg-mode-album",
         })
     }
-
 }
 
 /// The ReplayGain preamp range in dB, as the settings copy states it:

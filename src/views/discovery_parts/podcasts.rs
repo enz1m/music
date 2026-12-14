@@ -81,28 +81,33 @@ pub(crate) fn podcast_discovery_section<'a>(
     .size(TextFieldSize::Md)
     .into();
     let can_search = !query.trim().is_empty();
-    let search_button: Element<'_, Message> =
-        enz_button(crate::i18n::text("music-action-search"), Message::PodcastSearchSubmit)
-            .id(enzui_core::identity::derive_id(
-                PODCAST_SEARCH_BUTTON_ID,
-                "",
-            ))
-            .icon("search")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Md)
-            .enabled(can_search)
-            .into_element();
+    let search_button: Element<'_, Message> = enz_button(
+        crate::i18n::text("music-action-search"),
+        Message::PodcastSearchSubmit,
+    )
+    .id(enzui_core::identity::derive_id(
+        PODCAST_SEARCH_BUTTON_ID,
+        "",
+    ))
+    .icon("search")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Md)
+    .enabled(can_search)
+    .into_element();
     let mut controls = row![field, search_button]
         .spacing(enz_theme.spacing.sm())
         .align_y(Alignment::End);
     // Clear is hidden while Idle.
     if !matches!(state, crate::PodcastSearchState::Idle) {
         controls = controls.push(
-            enz_button(crate::i18n::text("music-action-clear"), Message::PodcastSearchClear)
-                .id(enzui_core::identity::derive_id(PODCAST_SEARCH_CLEAR_ID, ""))
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .into_element(),
+            enz_button(
+                crate::i18n::text("music-action-clear"),
+                Message::PodcastSearchClear,
+            )
+            .id(enzui_core::identity::derive_id(PODCAST_SEARCH_CLEAR_ID, ""))
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .into_element(),
         );
     }
     section = section.push(controls);
@@ -131,10 +136,13 @@ pub(crate) fn podcast_discovery_section<'a>(
             );
             if *retryable {
                 section = section.push(
-                    enz_button(crate::i18n::text("music-retry"), Message::PodcastSearchSubmit)
-                        .kind(ButtonKind::Quiet)
-                        .size(ButtonSize::Sm)
-                        .into_element(),
+                    enz_button(
+                        crate::i18n::text("music-retry"),
+                        Message::PodcastSearchSubmit,
+                    )
+                    .kind(ButtonKind::Quiet)
+                    .size(ButtonSize::Sm)
+                    .into_element(),
                 );
             }
         }

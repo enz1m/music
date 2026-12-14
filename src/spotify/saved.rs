@@ -79,7 +79,9 @@ fn record_in(app: &Path, slot: Slot, saved: bool) {
 
 /// Initialize both slots before Music writes the first state file.
 pub fn note_new_profile(state: &Path) {
-    if !state.exists() && let Some(app) = state.parent() {
+    if !state.exists()
+        && let Some(app) = state.parent()
+    {
         for slot in [Slot::SpotifyLogin, Slot::SoloistKey] {
             let _ = worth_asking_in(app, slot);
         }
@@ -115,5 +117,4 @@ mod tests {
         record_in(&app, Slot::SpotifyLogin, false);
         assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
     }
-
 }

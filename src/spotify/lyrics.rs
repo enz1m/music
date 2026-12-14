@@ -120,5 +120,4 @@ mod tests {
         assert_eq!(lines[1].millis, Some(4500));
         assert_eq!(lines[1].text.trim(), "Second");
     }
-
 }

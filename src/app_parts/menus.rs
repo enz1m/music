@@ -91,11 +91,9 @@ impl MusicApp {
         } else {
             "music-add-favourite"
         });
-        let favourite = MenuEntryModel::command(
-            domain::ContextAction::ToggleFavorite.key(),
-            fav_label,
-        )
-        .icon(domain::ContextAction::ToggleFavorite.icon());
+        let favourite =
+            MenuEntryModel::command(domain::ContextAction::ToggleFavorite.key(), fav_label)
+                .icon(domain::ContextAction::ToggleFavorite.icon());
         MenuModel::new(vec![play, favourite])
     }
 

@@ -146,19 +146,28 @@ pub fn playlist_picker_overlay<'a>(
         &picker.new_name,
         Message::PickerNameChanged,
     )
-    .submit_action(crate::i18n::text("music-create"), Message::PickerCreateAndAdd)
+    .submit_action(
+        crate::i18n::text("music-create"),
+        Message::PickerCreateAndAdd,
+    )
     .id(iced::advanced::widget::Id::new("music-picker-new-name"))
     .into();
 
     // Done closes after an add already applied; Cancel closes without adding.
     let footer = row![
         h_space(),
-        enz_button(crate::i18n::text("music-cancel"), Message::ClosePlaylistPicker)
-            .kind(ButtonKind::Quiet)
-            .into_element(),
-        enz_button(crate::i18n::text("music-done"), Message::ClosePlaylistPicker)
-            .kind(ButtonKind::Accent)
-            .into_element(),
+        enz_button(
+            crate::i18n::text("music-cancel"),
+            Message::ClosePlaylistPicker
+        )
+        .kind(ButtonKind::Quiet)
+        .into_element(),
+        enz_button(
+            crate::i18n::text("music-done"),
+            Message::ClosePlaylistPicker
+        )
+        .kind(ButtonKind::Accent)
+        .into_element(),
     ]
     .spacing(enz.spacing.sm())
     .align_y(Alignment::Center);
@@ -231,9 +240,12 @@ pub fn playlist_rename_overlay<'a>(
 
     let footer = row![
         h_space(),
-        enz_button(crate::i18n::text("music-cancel"), Message::RenamePlaylistCancel)
-            .kind(ButtonKind::Quiet)
-            .into_element(),
+        enz_button(
+            crate::i18n::text("music-cancel"),
+            Message::RenamePlaylistCancel
+        )
+        .kind(ButtonKind::Quiet)
+        .into_element(),
         enz_button(
             crate::i18n::text("music-rename"),
             Message::RenamePlaylistCommit
@@ -667,16 +679,19 @@ fn library_preferences_page<'a>(
         }
     }
     let mut rescan = enz_preferences_row(crate::i18n::text("music-rescan-library")).control(
-        enz_button(crate::i18n::text("music-action-rescan"), Message::RescanLibrary)
-            .icon("refresh-cw")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .enabled(!pages.folders.is_empty())
-            .id(enzui_core::identity::derive_id(
-                "music-preferences",
-                "rescan",
-            ))
-            .into_element(),
+        enz_button(
+            crate::i18n::text("music-action-rescan"),
+            Message::RescanLibrary,
+        )
+        .icon("refresh-cw")
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
+        .enabled(!pages.folders.is_empty())
+        .id(enzui_core::identity::derive_id(
+            "music-preferences",
+            "rescan",
+        ))
+        .into_element(),
     );
     rescan = match pages.summary {
         Some((tracks, albums)) => rescan.subtitle(format!(
@@ -790,8 +805,11 @@ fn preferences_overlay_paged<'a>(
         .presentation_open(presentation.is_open())
         .on_exit_settled(move || Message::PlaybackPreferencesExitSettled(exit_key))
         .page(
-            SettingsPage::new(SETTINGS_LIBRARY_PAGE, crate::i18n::text("music-prefs-library"))
-                .icon("library"),
+            SettingsPage::new(
+                SETTINGS_LIBRARY_PAGE,
+                crate::i18n::text("music-prefs-library"),
+            )
+            .icon("library"),
             library_preferences_page(pages, enz),
         )
         .page(

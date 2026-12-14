@@ -22,8 +22,9 @@ use std::time::Duration;
 
 use enzui_core::url_policy::{UrlPolicy, UrlVerdict};
 use enzui_services::media::{
-    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, LocalSuccessor, MediaCommand,
-    MediaError, MediaEvent, MediaEventKind, MediaSource, MediaState, PlaybackState, SendError,
+    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, LocalSuccessor,
+    MediaCommand, MediaError, MediaEvent, MediaEventKind, MediaSource, MediaState, PlaybackState,
+    SendError,
 };
 
 /// Absolute floor in seconds for a `ThresholdCrossed` completion.
@@ -47,7 +48,11 @@ pub enum BridgeEvent {
     /// matching source open.
     SourceReady { generation: u64, duration_secs: f64 },
     /// The decoder entered a queued track without retiring the output.
-    SourceAdvanced { previous_generation: u64, next_generation: u64, occurrence: u64 },
+    SourceAdvanced {
+        previous_generation: u64,
+        next_generation: u64,
+        occurrence: u64,
+    },
     /// The pipeline entered `Playing`.
     PlayingConfirmed,
     /// The pipeline entered `Paused` or `Stopped`.
@@ -209,7 +214,9 @@ impl Playback {
         autoplay: bool,
         successor: Option<LocalSuccessor>,
     ) -> Result<Generation, LoadRefused> {
-        let generation = self.service.load_local_gapless_into(path, state, successor)?;
+        let generation = self
+            .service
+            .load_local_gapless_into(path, state, successor)?;
         self.pending_play_generation = autoplay.then_some(generation);
         self.threshold_fired_generation = None;
         Ok(generation)
@@ -360,7 +367,11 @@ impl Playback {
             return;
         }
         match &event.kind {
-            MediaEventKind::SourceAdvanced { next_generation, occurrence, .. } => {
+            MediaEventKind::SourceAdvanced {
+                next_generation,
+                occurrence,
+                ..
+            } => {
                 self.service.acknowledge_local_advance(*next_generation);
                 self.threshold_fired_generation = None;
                 out.push(BridgeEvent::SourceAdvanced {

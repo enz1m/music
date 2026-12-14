@@ -431,7 +431,12 @@ fn inspect(path: &Path, cancel: &AtomicBool) -> Result<Inspection, Failure> {
             }
         }
         if let Some(value) = tag.get_string(&ItemKey::AlbumArtist) {
-            push_row(&mut fields, &mut budget, text("music-detail-album-artist"), value)?;
+            push_row(
+                &mut fields,
+                &mut budget,
+                text("music-detail-album-artist"),
+                value,
+            )?;
         }
         if let Some(track) = tag.track() {
             let mut args = Arguments::new();
@@ -443,10 +448,20 @@ fn inspect(path: &Path, cancel: &AtomicBool) -> Result<Inspection, Failure> {
                 }
                 None => text_with("music-detail-track", &args),
             };
-            push_row(&mut fields, &mut budget, text("music-detail-position"), &position)?;
+            push_row(
+                &mut fields,
+                &mut budget,
+                text("music-detail-position"),
+                &position,
+            )?;
         }
         if let Some(year) = tag.year() {
-            push_row(&mut fields, &mut budget, text("music-detail-year"), &year.to_string())?;
+            push_row(
+                &mut fields,
+                &mut budget,
+                text("music-detail-year"),
+                &year.to_string(),
+            )?;
         }
     }
     let properties = tagged.properties();

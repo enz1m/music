@@ -415,5 +415,4 @@ mod tests {
         assert!(!st.toggle_favorite(id));
         assert!(st.custom.is_empty());
     }
-
 }

@@ -8,14 +8,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use enzui_core::blocking_task::BlockingTaskOwner;
-use enzui_core::file_tree_watch::{
-    InMemoryDirectoryBackend, WatchRefusal,
-};
+use enzui_core::file_tree_watch::{InMemoryDirectoryBackend, WatchRefusal};
 
 use crate::domain::Track;
 use crate::library_watch::{
-    LibraryWatcher, RefusalReason, RootScan, RootScanProvider, ScanCompletion,
-    ScanLimits, ScanRequest, scan_root_bounded,
+    LibraryWatcher, RefusalReason, RootScan, RootScanProvider, ScanCompletion, ScanLimits,
+    ScanRequest, scan_root_bounded,
 };
 use crate::{Message, MusicApp};
 

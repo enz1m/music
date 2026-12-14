@@ -245,8 +245,12 @@ impl MusicApp {
     }
 
     pub(crate) fn sync_local_successor(&mut self) {
-        let Some(track_id) = self.playback.current_track_id else { return };
-        let Some(audio) = self.audio.as_ref() else { return };
+        let Some(track_id) = self.playback.current_track_id else {
+            return;
+        };
+        let Some(audio) = self.audio.as_ref() else {
+            return;
+        };
         if !audio.stage_local_successor(self.local_successor()) && !self.close_after_save {
             self.route_local_track_to_audio(track_id, self.playback.playing);
         }
@@ -321,11 +325,20 @@ impl MusicApp {
         let mut followups: Vec<Task<Message>> = Vec::new();
         for event in translated {
             match event {
-                audio::BridgeEvent::SourceAdvanced { previous_generation, next_generation, occurrence } => {
-                    let expected = self.local_successor().filter(|next| next.occurrence == occurrence);
+                audio::BridgeEvent::SourceAdvanced {
+                    previous_generation,
+                    next_generation,
+                    occurrence,
+                } => {
+                    let expected = self
+                        .local_successor()
+                        .filter(|next| next.occurrence == occurrence);
                     let index = QueueEntryId::new(occurrence)
                         .and_then(|entry| self.playback.index_of_entry(entry));
-                    self.apply_playback_completion(previous_generation, PlaybackCompletionReason::EndOfStream);
+                    self.apply_playback_completion(
+                        previous_generation,
+                        PlaybackCompletionReason::EndOfStream,
+                    );
                     if let (Some(_), Some(index)) = (expected, index) {
                         let track_id = self.playback.queue[index];
                         self.playback.queue_index = index;
@@ -439,7 +452,9 @@ impl MusicApp {
                         self.record_episode_resume();
                         let now = std::time::Instant::now();
                         if self.playback.current_track_id.is_some()
-                            && self.next_playhead_checkpoint.is_some_and(|deadline| now >= deadline)
+                            && self
+                                .next_playhead_checkpoint
+                                .is_some_and(|deadline| now >= deadline)
                         {
                             self.next_playhead_checkpoint = Some(now + PLAYHEAD_CHECKPOINT);
                             self.mark_persistence_dirty();

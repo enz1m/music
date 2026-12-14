@@ -53,13 +53,23 @@ pub fn scan_track_with_covers(
         if probe.file_type() == Some(lofty::file::FileType::Aac) {
             // Lofty's ADTS property reader searches inside frame payloads for sync words.
             let props = adts::read(path).map_err(|e| format!("read ADTS: {e}"))?;
-            let tagged = probe.options(ParseOptions::new().read_properties(false)).read().ok();
+            let tagged = probe
+                .options(ParseOptions::new().read_properties(false))
+                .read()
+                .ok();
             let tag = tagged
                 .as_ref()
                 .and_then(|file| file.primary_tag().or_else(|| file.first_tag()))
                 .cloned();
-            ("Aac".into(), props.duration_secs, props.bitrate_kbps, props.sample_rate,
-                props.channels, 0, tag)
+            (
+                "Aac".into(),
+                props.duration_secs,
+                props.bitrate_kbps,
+                props.sample_rate,
+                props.channels,
+                0,
+                tag,
+            )
         } else {
             let tagged = probe.read().map_err(|e| format!("read: {e}"))?;
             let props = tagged.properties();
@@ -108,7 +118,9 @@ pub fn scan_track_with_covers(
     if let Some(tag) = &tag {
         use lofty::picture::PictureType;
 
-        let (front, other): (Vec<_>, Vec<_>) = tag.pictures().iter()
+        let (front, other): (Vec<_>, Vec<_>) = tag
+            .pictures()
+            .iter()
             .partition(|picture| picture.pic_type() == PictureType::CoverFront);
         for picture in front.into_iter().chain(other) {
             let bytes = picture.data();
@@ -146,10 +158,18 @@ pub fn scan_track_with_covers(
 
     let replay_gain = if let Some(ref tag) = tag {
         crate::domain::ReplayGain {
-            track_gain_db: tag.get_string(&ItemKey::ReplayGainTrackGain).and_then(parse_gain_db),
-            track_peak: tag.get_string(&ItemKey::ReplayGainTrackPeak).and_then(parse_peak),
-            album_gain_db: tag.get_string(&ItemKey::ReplayGainAlbumGain).and_then(parse_gain_db),
-            album_peak: tag.get_string(&ItemKey::ReplayGainAlbumPeak).and_then(parse_peak),
+            track_gain_db: tag
+                .get_string(&ItemKey::ReplayGainTrackGain)
+                .and_then(parse_gain_db),
+            track_peak: tag
+                .get_string(&ItemKey::ReplayGainTrackPeak)
+                .and_then(parse_peak),
+            album_gain_db: tag
+                .get_string(&ItemKey::ReplayGainAlbumGain)
+                .and_then(parse_gain_db),
+            album_peak: tag
+                .get_string(&ItemKey::ReplayGainAlbumPeak)
+                .and_then(parse_peak),
         }
     } else {
         crate::domain::ReplayGain::default()
@@ -395,7 +415,12 @@ fn selects_embedded_front_cover_and_accepts_front_sidecar() {
     };
     let mut tag = Id3v2Tag::new();
     for (kind, width) in [(PictureType::CoverBack, 15), (PictureType::CoverFront, 20)] {
-        tag.insert_picture(Picture::new_unchecked(kind, Some(MimeType::Png), None, png(width)));
+        tag.insert_picture(Picture::new_unchecked(
+            kind,
+            Some(MimeType::Png),
+            None,
+            png(width),
+        ));
     }
     tag.save_to_path(&path, WriteOptions::default()).unwrap();
     let mut covers = CoverCache::new();

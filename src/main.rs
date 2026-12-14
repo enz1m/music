@@ -15,8 +15,8 @@ mod i18n;
 mod layout;
 mod library_root;
 mod library_watch;
-mod mount_watch;
 mod message;
+mod mount_watch;
 pub use message::Message;
 mod desktop_open;
 mod modal_focus;
@@ -423,8 +423,7 @@ pub(crate) use jobs::{ExportJob, ImportJob, JobState, MprisSourceIdentity};
 #[allow(unused_imports)]
 pub(crate) use state_types::{
     AuthorityRefresh, BootStateReport, DISCARD_AND_CLOSE_ACTION, FOLDER_FAILURE_BANNER_ID,
-    LIBRARY_STATUS_COALESCE_KEY,
-    PERSISTENCE_RETRY_ACTION, PLAYLIST_ID_EXHAUSTED_STATUS,
+    LIBRARY_STATUS_COALESCE_KEY, PERSISTENCE_RETRY_ACTION, PLAYLIST_ID_EXHAUSTED_STATUS,
     PendingAudioLoad, PendingSourceOpen, PersistenceNotice, ReacquireKind, ReacquireOutcome,
     RestoreIntent, TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
 };

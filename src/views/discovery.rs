@@ -65,45 +65,53 @@ pub fn manage_feeds_overlay<'a>(
         .id("music-manage-feeds-import")
         .into_element();
 
-    let import_file_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-feeds-import-file"), Message::OpmlImportFile)
-            .icon("file-up")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-import-file",
-            ))
-            .into_element();
-    let import_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-feeds-import-pasted"), Message::OpmlImportSubmit)
-            .icon("download")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-import-button",
-            ))
-            .into_element();
+    let import_file_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-import-file"),
+        Message::OpmlImportFile,
+    )
+    .icon("file-up")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-import-file",
+    ))
+    .into_element();
+    let import_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-import-pasted"),
+        Message::OpmlImportSubmit,
+    )
+    .icon("download")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-import-button",
+    ))
+    .into_element();
 
     // ---- Export section ---------------------------------------------------
-    let export_file_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-feeds-export-file"), Message::OpmlExportFile)
-            .icon("file-down")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .enabled(!subscriptions.is_empty())
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-export-file",
-            ))
-            .into_element();
-    let export_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-feeds-show-text"), Message::OpmlExport)
-            .icon("upload")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-export-button",
-            ))
-            .into_element();
+    let export_file_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-export-file"),
+        Message::OpmlExportFile,
+    )
+    .icon("file-down")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .enabled(!subscriptions.is_empty())
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-export-file",
+    ))
+    .into_element();
+    let export_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-show-text"),
+        Message::OpmlExport,
+    )
+    .icon("upload")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-export-button",
+    ))
+    .into_element();
 
     let mut body_col = column![
         title_el,
@@ -162,10 +170,13 @@ pub fn manage_feeds_overlay<'a>(
                 row![
                     enz_text(title).size(TextSize::Body).color(tc),
                     h_space(),
-                    enz_button(crate::i18n::text("music-podcasts-unsubscribe"), Message::PodcastUnsubscribe(idx))
-                        .kind(ButtonKind::QuietDestructive)
-                        .size(ButtonSize::Sm)
-                        .into_element(),
+                    enz_button(
+                        crate::i18n::text("music-podcasts-unsubscribe"),
+                        Message::PodcastUnsubscribe(idx)
+                    )
+                    .kind(ButtonKind::QuietDestructive)
+                    .size(ButtonSize::Sm)
+                    .into_element(),
                 ]
                 .align_y(Alignment::Center),
             );
@@ -173,11 +184,12 @@ pub fn manage_feeds_overlay<'a>(
     }
 
     // ---- Footer -----------------------------------------------------------
-    let close_btn: Element<'a, Message> = enz_button(crate::i18n::text("music-close"), Message::CloseManageFeeds)
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new("music-manage-feeds-close"))
-        .into_element();
+    let close_btn: Element<'a, Message> =
+        enz_button(crate::i18n::text("music-close"), Message::CloseManageFeeds)
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .id(iced::advanced::widget::Id::new("music-manage-feeds-close"))
+            .into_element();
     body_col = body_col.push(enz_divider().into_element());
     body_col = body_col.push(row![h_space(), close_btn].align_y(Alignment::Center));
 
@@ -293,14 +305,16 @@ pub fn episode_details_overlay<'a>(
         "music-episode-details-play",
     ))
     .into_element();
-    let close: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-close"), Message::CloseEpisodeDetails)
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new(
-            "music-episode-details-close",
-        ))
-        .into_element();
+    let close: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-close"),
+        Message::CloseEpisodeDetails,
+    )
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-episode-details-close",
+    ))
+    .into_element();
 
     let body = column![
         header,
@@ -464,9 +478,10 @@ pub fn search_view<'a>(
     );
 
     let expanded = expansion.is_expanded(TrackListScope::Search);
-    let visible = results.artists.len() + results.albums.len() + track_list_visible(results.tracks.len(), expanded);
-    if visible > track_list_visible(visible, false)
-    {
+    let visible = results.artists.len()
+        + results.albums.len()
+        + track_list_visible(results.tracks.len(), expanded);
+    if visible > track_list_visible(visible, false) {
         let rows = browse.search(library, playback.current_track_id, enz_theme, expanded);
         return content.push(rows).height(Length::Fill).into();
     }

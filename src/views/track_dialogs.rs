@@ -85,7 +85,8 @@ pub fn track_info_overlay<'a>(
                     }
                 };
                 if fields.is_some_and(|fields| fields.is_empty()) {
-                    metadata = metadata.push(enz_text(crate::i18n::text("music-no-tags-found-dot")));
+                    metadata =
+                        metadata.push(enz_text(crate::i18n::text("music-no-tags-found-dot")));
                 }
                 for (key, value) in fields.into_iter().flatten() {
                     metadata = metadata.push(
@@ -154,12 +155,14 @@ pub fn track_info_overlay<'a>(
         .id(iced::advanced::widget::Id::new("music-track-info-scroll"))
         .into();
 
-    let close_btn: Element<'a, Message> =
-        enz_button(crate::i18n::text("music-close"), Message::ShowTrackInfo(None))
-        .kind(ButtonKind::Accent)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new("music-track-info-close"))
-        .into_element();
+    let close_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-close"),
+        Message::ShowTrackInfo(None),
+    )
+    .kind(ButtonKind::Accent)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new("music-track-info-close"))
+    .into_element();
     let close_row: Element<'a, Message> =
         row![h_space(), close_btn].align_y(Alignment::Center).into();
 
@@ -261,10 +264,13 @@ pub fn sleep_timer_overlay<'a>(
     }
     if timer.is_armed() {
         status_col = status_col.push(
-            enz_button(crate::i18n::text("music-sleep-cancel"), Message::SleepCancel)
-                .kind(ButtonKind::Quiet)
-                .id(iced::advanced::widget::Id::new("music-sleep-cancel"))
-                .into_element(),
+            enz_button(
+                crate::i18n::text("music-sleep-cancel"),
+                Message::SleepCancel,
+            )
+            .kind(ButtonKind::Quiet)
+            .id(iced::advanced::widget::Id::new("music-sleep-cancel"))
+            .into_element(),
         );
     }
 
