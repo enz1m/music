@@ -116,11 +116,13 @@ impl Listing {
     }
 }
 
+type SearchCache = (String, SearchResults, Option<(bool, Listing)>);
+
 #[derive(Default)]
 pub(crate) struct BrowseCache {
     songs: Option<Listing>,
     order: Option<(SortMode, LibraryFilter, u64)>,
-    search: Option<(String, SearchResults, Option<(bool, Listing)>)>,
+    search: Option<SearchCache>,
     revision: (u64, u64, u64),
     song_scroll: ScrollTranslation,
     search_scroll: ScrollTranslation,

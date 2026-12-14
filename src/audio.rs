@@ -97,10 +97,12 @@ pub enum LoadRemoteError {
     Load(LoadRefused),
 }
 
+type AudioBootResult = Result<(Playback, AudioEventReceiver), MediaError>;
+
 /// One-shot delivery slot for the off-thread audio backend boot.
 #[derive(Clone)]
 pub struct AudioBootDelivery {
-    slot: Arc<Mutex<Option<Result<(Playback, AudioEventReceiver), MediaError>>>>,
+    slot: Arc<Mutex<Option<AudioBootResult>>>,
 }
 
 impl std::fmt::Debug for AudioBootDelivery {

@@ -422,11 +422,12 @@ pub(crate) use app_state::MusicApp;
 pub(crate) use jobs::{ExportJob, ImportJob, JobState, MprisSourceIdentity};
 #[allow(unused_imports)]
 pub(crate) use state_types::{
-    AuthorityRefresh, BootStateReport, DISCARD_AND_CLOSE_ACTION, FOLDER_FAILURE_BANNER_ID,
-    LIBRARY_STATUS_COALESCE_KEY, PERSISTENCE_RETRY_ACTION, PLAYLIST_ID_EXHAUSTED_STATUS,
-    PendingAudioLoad, PendingSourceOpen, PersistenceNotice, ReacquireKind, ReacquireOutcome,
-    RestoreIntent, TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
+    AuthorityRefresh, BootStateReport, FOLDER_FAILURE_BANNER_ID, LIBRARY_STATUS_COALESCE_KEY,
+    PLAYLIST_ID_EXHAUSTED_STATUS, PendingAudioLoad, PendingSourceOpen, PersistenceNotice,
+    ReacquireKind, ReacquireOutcome, RestoreIntent, TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
 };
+#[cfg(test)]
+pub(crate) use state_types::{DISCARD_AND_CLOSE_ACTION, PERSISTENCE_RETRY_ACTION};
 
 fn main() -> iced::Result {
     enzui_core::crash_report::CrashReporter::for_app("music-app", env!("CARGO_PKG_VERSION"));

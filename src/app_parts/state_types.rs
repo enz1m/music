@@ -160,7 +160,9 @@ impl AuthorityRefresh {
     }
 }
 
+#[cfg(test)]
 pub(crate) const PERSISTENCE_RETRY_ACTION: &str = "Retry";
+#[cfg(test)]
 pub(crate) const DISCARD_AND_CLOSE_ACTION: &str = "Discard unsaved changes and close";
 
 pub(crate) const PLAYLIST_ID_EXHAUSTED_STATUS: &str = "Cannot create another playlist.";
