@@ -487,9 +487,9 @@ mod library_watch_tests;
 //
 
 /// The Wayland application identity, the basename of the shipped
-/// `io.github.enzui.Music.desktop`, so the compositor and the desktop entry
+/// `dev.enzim.Music.desktop`, so the compositor and the desktop entry
 /// agree on window grouping, icon and `StartupWMClass`.
-pub(crate) const DESKTOP_APP_ID: &str = "io.github.enzui.Music";
+pub(crate) const DESKTOP_APP_ID: &str = "dev.enzim.Music";
 
 fn with_desktop_identity(settings: iced::window::Settings) -> iced::window::Settings {
     enzui_widgets::app_shell::DesktopApplicationIdentity::new(DESKTOP_APP_ID)

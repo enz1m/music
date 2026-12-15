@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <component type="desktop-application">
-  <id>io.github.enzui.Music</id>
+  <id>dev.enzim.Music</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Music</name>
@@ -18,11 +18,11 @@
       <li>Search Spotify and control playback on a Spotify Connect device.</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.enzui.Music.desktop</launchable>
+  <launchable type="desktop-id">dev.enzim.Music.desktop</launchable>
   <provides>
     <binary>music-app</binary>
   </provides>
-  <icon type="stock">io.github.enzui.Music</icon>
+  <icon type="stock">dev.enzim.Music</icon>
   <categories>
     <category>AudioVideo</category>
     <category>Audio</category>
@@ -48,6 +48,7 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.14" date="2026-12-15"><description><p>The app ID is now dev.enzim.Music.</p></description></release>
     <release version="0.2.13" date="2026-12-13">
       <description><p>The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.</p></description>
     </release>

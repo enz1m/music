@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14
+
+- The app ID is now dev.enzim.Music.
+
 ## 0.2.13
 
 - The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.

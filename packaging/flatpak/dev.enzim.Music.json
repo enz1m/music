@@ -1,5 +1,5 @@
 {
-  "app-id": "io.github.enzui.Music",
+  "app-id": "dev.enzim.Music",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "26.08",
@@ -27,12 +27,12 @@
       "build-commands": [
         "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin music-app",
         "install -Dm755 target/release/music-app /app/bin/music-app",
-        "install -Dm644 assets/io.github.enzui.Music.desktop /app/share/applications/io.github.enzui.Music.desktop",
-        "install -Dm644 packaging/flatpak/io.github.enzui.Music.metainfo.xml /app/share/metainfo/io.github.enzui.Music.metainfo.xml",
-        "install -Dm644 assets/io.github.enzui.Music.svg /app/share/icons/hicolor/scalable/apps/io.github.enzui.Music.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.github.enzui.Music/LICENSE",
-        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/io.github.enzui.Music/gst-curl/LICENSE-MIT",
-        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/io.github.enzui.Music/gst-curl/UPSTREAM.json"
+        "install -Dm644 assets/dev.enzim.Music.desktop /app/share/applications/dev.enzim.Music.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.Music.metainfo.xml /app/share/metainfo/dev.enzim.Music.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.Music.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Music.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.Music/LICENSE",
+        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/dev.enzim.Music/gst-curl/LICENSE-MIT",
+        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/dev.enzim.Music/gst-curl/UPSTREAM.json"
       ],
       "sources": [
         {
@@ -43,7 +43,7 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/music/releases/download/v0.2.13/music-cargo-vendor-0.2.13.tar.xz",
+          "url": "https://github.com/enz1m/music/releases/download/v0.2.14/music-cargo-vendor-0.2.14.tar.xz",
           "sha256": "166b4e593d3aaf8858143d8c4e2a3bf9f813e42a1bca21cd99d1b5bf6db79808",
           "strip-components": 1
         },
