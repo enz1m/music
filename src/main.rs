@@ -430,7 +430,7 @@ pub(crate) use state_types::{
 pub(crate) use state_types::{DISCARD_AND_CLOSE_ACTION, PERSISTENCE_RETRY_ACTION};
 
 fn main() -> iced::Result {
-    enzui_core::crash_report::CrashReporter::for_app("music-app", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app("enzim-music", env!("CARGO_PKG_VERSION"));
     use enzui_widgets::single_instance::{InstanceStart, SingleInstance};
     let (instance, intent) = match SingleInstance::start(DESKTOP_APP_ID) {
         InstanceStart::Forwarded => return Ok(()),

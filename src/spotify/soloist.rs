@@ -54,11 +54,11 @@ impl Paths {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| home.as_ref().map(|h| h.join(".cache")))?;
-        let root = data_home.join("music-app").join("soloist");
+        let root = data_home.join("enzim-music").join("soloist");
         Some(Self {
             bin: root.join("bin"),
             data: root.join("data"),
-            cache: cache_home.join("music-app").join("soloist"),
+            cache: cache_home.join("enzim-music").join("soloist"),
         })
     }
 

@@ -1,6 +1,6 @@
 [package]
 repository = "https://github.com/enz1m/music"
-name = "music-app"
+name = "enzim-music"
 version = "0.2.14"
 authors = ["enzUI contributors"]
 edition = "2024"

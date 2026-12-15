@@ -184,7 +184,7 @@ impl MusicApp {
         };
         match CenterHost::spawn(provision, metadata(), registry()) {
             Ok(host) => self.center = Some(host),
-            Err(error) => eprintln!("music-app: center connector disabled: {error}"),
+            Err(error) => eprintln!("enzim-music: center connector disabled: {error}"),
         }
     }
 

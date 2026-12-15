@@ -2943,7 +2943,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "music-app"
+name = "enzim-music"
 version = "0.2.14"
 dependencies = [
  "curl",

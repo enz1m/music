@@ -1342,7 +1342,7 @@ fn cache_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))?;
-    Some(cache_home.join("music-app"))
+    Some(cache_home.join("enzim-music"))
 }
 
 /// Build the bounded owner the scan walk runs on, degrading to an unavailable

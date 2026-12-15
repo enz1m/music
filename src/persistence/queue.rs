@@ -312,7 +312,7 @@ impl Persist {
     #[must_use]
     pub fn inert() -> Self {
         Self {
-            path: PathBuf::from("/nonexistent/music-app/state.json"),
+            path: PathBuf::from("/nonexistent/enzim-music/state.json"),
             last_saved: None,
             last_prepared: None,
             track_added_at: None,

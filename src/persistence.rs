@@ -1,7 +1,7 @@
 //! Versioned, atomic persistence for the state a listener creates.
 //!
-//! The file lives at `$XDG_DATA_HOME/music-app/state.json`, falling back to
-//! `$HOME/.local/share/music-app/state.json`. Domain types deliberately do not
+//! The file lives at `$XDG_DATA_HOME/enzim-music/state.json`, falling back to
+//! `$HOME/.local/share/enzim-music/state.json`. Domain types deliberately do not
 //! define the file format: the records below are versioned DTOs whose fields
 //! default independently, so an older version-1 file loads cleanly.
 //!

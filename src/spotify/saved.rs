@@ -23,7 +23,7 @@ impl Slot {
     }
 }
 
-// `<data-home>/music-app`, where Music keeps its state.
+// `<data-home>/enzim-music`, where Music keeps its state.
 fn app_dir() -> Option<PathBuf> {
     let data = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
@@ -34,7 +34,7 @@ fn app_dir() -> Option<PathBuf> {
                 .filter(|p| p.is_absolute())
                 .map(|home| home.join(".local/share"))
         })?;
-    Some(data.join("music-app"))
+    Some(data.join("enzim-music"))
 }
 
 fn marker(app: &Path, slot: Slot) -> PathBuf {
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn a_new_profile_never_asks_the_keyring() {
         let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("music-app");
+        let app = dir.path().join("enzim-music");
         note_new_profile(&app.join("state.json"));
         std::fs::write(app.join("state.json"), b"{}").unwrap();
         assert!(!worth_asking_in(&app, Slot::SpotifyLogin));

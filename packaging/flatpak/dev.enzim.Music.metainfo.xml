@@ -20,7 +20,7 @@
   </description>
   <launchable type="desktop-id">dev.enzim.Music.desktop</launchable>
   <provides>
-    <binary>music-app</binary>
+    <binary>enzim-music</binary>
   </provides>
   <icon type="stock">dev.enzim.Music</icon>
   <categories>
