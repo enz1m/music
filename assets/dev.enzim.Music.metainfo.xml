@@ -43,6 +43,7 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.16" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
     <release version="0.2.15" date="2026-12-16"><description><p>The app command is now enzim-music, and integration with the desktop uses the dev.enzim service names.</p></description></release>
     <release version="0.2.14" date="2026-12-15"><description><p>The app ID is now dev.enzim.Music.</p></description></release>
     <release version="0.2.12" date="2026-12-12">

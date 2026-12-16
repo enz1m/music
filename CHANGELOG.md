@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.16
+
+- Screen readers can now see and read the app.
+
 ## 0.2.15
 
 - The app command is now enzim-music, and integration with the desktop uses the dev.enzim service names.
