@@ -775,7 +775,4 @@ impl PlaybackState {
 
 #[cfg(test)]
 impl PlaybackState {
-    pub fn resync_queue_entry_ids(&mut self) {
-        self.remint_all_entry_ids();
-    }
 }

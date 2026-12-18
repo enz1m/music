@@ -44,13 +44,13 @@ impl EqPreset {
     ];
 
     pub fn label(self) -> &'static str {
-        match self {
-            EqPreset::Flat => "Flat",
-            EqPreset::BassBoost => "Bass Boost",
-            EqPreset::TrebleBoost => "Treble Boost",
-            EqPreset::Classical => "Classical",
-            EqPreset::Custom => "Custom",
-        }
+        crate::i18n::tr(match self {
+            EqPreset::Flat => "music-eq-preset-flat",
+            EqPreset::BassBoost => "music-eq-preset-bass-boost",
+            EqPreset::TrebleBoost => "music-eq-preset-treble-boost",
+            EqPreset::Classical => "music-eq-preset-classical",
+            EqPreset::Custom => "music-eq-preset-custom",
+        })
     }
 
     /// The band curve this preset applies, or `None` for `Custom`.
@@ -156,25 +156,6 @@ impl EqState {
     }
 }
 
-/// The linear sample multiplier for a track, folding volume, mute and the
-/// equalizer (preamp and clip protection) into one number.
-///
-/// Equivalent to [`effective_sample_scale_with_rg`] with ReplayGain `Off` and
-/// an untagged track.
-#[cfg(test)]
-pub fn effective_sample_scale(playback: &PlaybackState, eq: &EqState) -> f32 {
-    effective_sample_scale_with_rg(
-        playback,
-        eq,
-        &ReplayGainState {
-            mode: ReplayGainMode::Off,
-            preamp_db: 0.0,
-            prevent_clip: true,
-        },
-        &ReplayGain::default(),
-    )
-}
-
 /// The full sample multiplier: volume × mute × equalizer × ReplayGain.
 ///
 /// Combines user volume, EQ preamp and attenuation, and the independently
@@ -231,16 +212,11 @@ impl ReplayGainMode {
     ];
 
     pub fn label(self) -> &'static str {
-        match self {
-            ReplayGainMode::Off => "Off",
-            ReplayGainMode::Track => "Track",
-            ReplayGainMode::Album => "Album",
-        }
-    }
-
-    /// This mode's index within [`Self::SELECTABLE`].
-    pub fn selectable_index(self) -> Option<usize> {
-        Self::SELECTABLE.iter().position(|m| *m == self)
+        crate::i18n::tr(match self {
+            ReplayGainMode::Off => "music-rg-mode-off",
+            ReplayGainMode::Track => "music-rg-mode-track",
+            ReplayGainMode::Album => "music-rg-mode-album",
+        })
     }
 }
 

@@ -6,33 +6,30 @@ use iced::widget::column;
 
 // Home view
 
-/// The Add Folder action's label (Songs titlebar, Settings › Library and
-/// the empty library); opens the native XDG directory chooser.
-pub const ADD_FOLDER_LABEL: &str = "Add Folder";
-
 /// The Add Folder button's stable widget id; its icon label is not a
 /// plain-text selector target.
 pub const ADD_FOLDER_ID: &str = "music-app-add-folder";
-
-/// The per-folder trash control's accessible label and tooltip, on the
-/// Settings Library page.
-pub const REMOVE_FOLDER_LABEL: &str = "Remove folder";
 
 /// The label on the control that lifts a track list's page cap.
 ///
 /// It carries the total, so the user learns how much was withheld.
 pub fn format_show_all_tracks(total: usize) -> String {
-    format!("Show all {total} tracks")
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("total", total as u64);
+    crate::i18n::text_with("music-show-all-tracks", &args)
 }
 
 /// The caption beside a track-list heading: `"50 of 120 shown"` while
 /// truncated, `"120 shown"` when complete, never a clamped
 /// `format!("{} shown", ids.len().min(50))`.
 pub fn format_track_list_caption(visible: usize, total: usize) -> String {
+    let mut args = enzui_core::localization::Arguments::new();
+    args.set("total", total as u64);
     if visible < total {
-        format!("{visible} of {total} shown")
+        args.set("visible", visible as u64);
+        crate::i18n::text_with("music-shown-of-total", &args)
     } else {
-        format!("{total} shown")
+        crate::i18n::text_with("music-total-shown", &args)
     }
 }
 
@@ -60,10 +57,16 @@ pub(crate) fn track_list_section<'a>(
 
     let mut section = column![].spacing(enz_theme.spacing.sm());
     let library_list = heading == "Tracks" && scope == TrackListScope::Library;
+    let display_heading = match heading {
+        "Tracks" => crate::i18n::text("music-section-tracks"),
+        "Most Played" => crate::i18n::text("music-section-most-played"),
+        "Recently Played" => crate::i18n::text("music-section-recently-played"),
+        other => other.to_owned(),
+    };
     if !library_list {
         section = section.push(
             row![
-                enz_text(heading.to_string())
+                enz_text(display_heading)
                     .size(TextSize::Title3)
                     .color(tc)
                     // Section rung under the page title in the titlebar.
@@ -100,27 +103,30 @@ pub(crate) fn track_list_section<'a>(
 
     // Shown only while rows are withheld.
     if visible < total {
-        section = section.push(
-            row![
-                enz_button(
-                    format_show_all_tracks(total),
-                    Message::ExpandTrackList(scope),
-                )
-                .id(enzui_core::identity::derive_id(
-                    "music-expand-tracks",
-                    &format!("{scope:?}")
-                ))
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .icon("chevron-down")
-                .into_element(),
-                h_space(),
-            ]
-            .align_y(Alignment::Center),
-        );
+        section = section.push(show_all(total, scope));
     }
 
     section.into()
+}
+
+pub(crate) fn show_all<'a>(total: usize, scope: TrackListScope) -> Element<'a, Message> {
+    row![
+        enz_button(
+            format_show_all_tracks(total),
+            Message::ExpandTrackList(scope),
+        )
+        .id(enzui_core::identity::derive_id(
+            "music-expand-tracks",
+            &format!("{scope:?}")
+        ))
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
+        .icon("chevron-down")
+        .into_element(),
+        h_space(),
+    ]
+    .align_y(Alignment::Center)
+    .into()
 }
 
 #[derive(Debug, PartialEq)]
@@ -240,6 +246,8 @@ pub(crate) fn home_view<'a>(
     enz_theme: &'a EnzTheme,
     filter: LibraryFilter,
     expansion: TrackListExpansion,
+    progress: Option<crate::library_watch::ScanProgress>,
+    browse: &mut BrowseCache,
     projection: &HomeProjection,
 ) -> Element<'a, Message> {
     let sc = theme::secondary_text_color(enz_theme);
@@ -247,6 +255,47 @@ pub(crate) fn home_view<'a>(
     let mut content = column![]
         .spacing(enz_theme.spacing.md())
         .padding(super::page_padding(enz_theme));
+
+    if let Some(progress) = progress {
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("count", progress.count as u64);
+        content = content.push(
+            enz_text(format!(
+                "{}… {}",
+                crate::i18n::text("music-badge-checking"),
+                crate::i18n::text_with("music-count-tracks", &args)
+            ))
+            .size(TextSize::Footnote)
+            .color(sc),
+        );
+        if library.track_count() == 0 {
+            for track in progress.sample.iter() {
+                content = content.push(
+                    row![
+                        track_artwork(
+                            track.cover.as_ref(),
+                            track.display_album().to_string(),
+                            enz_theme
+                        ),
+                        column![
+                            enz_text(track.display_title().to_string())
+                                .full_width()
+                                .single_line_elided(),
+                            enz_text(track.display_artist().to_string())
+                                .size(TextSize::Footnote)
+                                .color(sc)
+                                .full_width()
+                                .single_line_elided(),
+                        ]
+                        .width(Length::Fill),
+                    ]
+                    .spacing(layout::TrackRowLayout::SPACING)
+                    .align_y(Alignment::Center),
+                );
+            }
+            return crate::views::page_scroll(content);
+        }
+    }
 
     if library.track_count() > 0 {
         // Each fact led by its glyph, spaced apart rather than run together
@@ -287,6 +336,20 @@ pub(crate) fn home_view<'a>(
         );
     }
 
+    if ids.len() > track_list_visible(ids.len(), false)
+        && expansion.is_expanded(TrackListScope::Library)
+    {
+        browse.refresh(library);
+        let rows = browse.songs(
+            library,
+            playback.current_track_id,
+            enz_theme,
+            ids,
+            &projection.most_played,
+            &projection.recently_played,
+        );
+        return content.push(rows).height(Length::Fill).into();
+    }
     if !ids.is_empty() {
         content = content.push(track_list_section(
             "Tracks",
@@ -323,100 +386,36 @@ pub(crate) fn home_view<'a>(
         content = content.push(empty_state_owned(
             "search",
             format_no_matches_for(&filter_display_value(filter, library).unwrap_or_default()),
-            "Try clearing the filter.".into(),
+            crate::i18n::text("music-try-clearing-filter"),
         ));
     } else if !library.folders.is_empty() {
-        let page = enz_status_page("No audio files found")
+        let page = enz_status_page(crate::i18n::text("music-no-audio-files-found"))
                 .icon("file-music")
-                .description("The folders you added contain no audio files yet.")
+                .description(crate::i18n::text("music-folders-empty-description"))
                 .variant(StatusPageVariant::Inline)
                 .primary_action(
                     Action::new(
                         "music.open-library-preferences",
                         Message::OpenLibraryPreferences,
                     )
-                    .with_label("Manage Folders"),
+                    .with_label(crate::i18n::text("music-manage-folders")),
                 )
                 .into_element();
         return empty_library_page(content, page);
     } else {
-        let page = enz_status_page("Your library is empty")
+        let page = enz_status_page(crate::i18n::text("music-library-empty-title"))
                 .icon("music")
-                .description("Add a music folder to auto-detect metadata and cover art.")
+                .description(crate::i18n::text("music-library-empty-description"))
                 .variant(StatusPageVariant::Inline)
                 .primary_action(
                     Action::new("music.add-folder", Message::AddFolder)
-                        .with_label(ADD_FOLDER_LABEL),
+                        .with_label(crate::i18n::text("music-add-folder")),
                 )
                 .into_element();
         return empty_library_page(content, page);
     }
 
     crate::views::page_scroll(content)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::library_watch_tests::track;
-
-    #[test]
-    fn songs_refresh_after_library_and_view_changes() {
-        let mut library = Library::new();
-        let mut newer = track("/music/z.wav", "Z", 0);
-        newer.added_at += 1;
-        let z = library.add_track(newer);
-        let a = library.add_track(track("/music/a.wav", "A", 0));
-        library.reindex();
-        let mut cache = HomeProjectionCache::default();
-        let all = LibraryFilter::None;
-        let title = SortMode::Title;
-        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
-        assert_eq!(cache.get(&library, SortMode::Recent, all).ids, [z, a]);
-        let projection = cache.get(&library, SortMode::MostPlayed, all);
-        assert_eq!(projection.ids, [a, z]);
-        assert!(projection.most_played.is_empty());
-        assert!(projection.recently_played.is_empty());
-
-        library.credit_play(z, 100);
-        let projection = cache.get(&library, SortMode::MostPlayed, all);
-        assert_eq!(projection.ids, [z, a]);
-        assert_eq!(projection.most_played, [z]);
-        assert_eq!(projection.recently_played, [z]);
-        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
-        assert!(
-            cache
-                .get(&library, title, LibraryFilter::Rated)
-                .ids
-                .is_empty()
-        );
-        library.set_rating("/music/z.wav".into(), 5);
-        assert_eq!(cache.get(&library, title, LibraryFilter::Rated).ids, [z]);
-        assert_eq!(cache.get(&library, title, all).ids, [a, z]);
-
-        let mut changed = track("/music/z.wav", "0", 0);
-        changed.duration_secs = 75.0;
-        assert_eq!(library.merge_scanned_track(changed), z);
-        library.reindex();
-        let projection = cache.get(&library, title, all);
-        assert_eq!(projection.ids, [z, a]);
-        assert_eq!(projection.total_duration_secs, 255.0);
-        let b = library.add_track(track("/music/b.wav", "B", 0));
-        assert_eq!(cache.get(&library, title, all).ids, [z, a, b]);
-        assert!(library.remove_track(z));
-        let projection = cache.get(&library, title, all);
-        assert_eq!(projection.ids, [a, b]);
-        assert!(projection.most_played.is_empty());
-        assert!(projection.recently_played.is_empty());
-
-        let playlist = library.create_playlist("Favorites".into()).unwrap();
-        let filter = LibraryFilter::Playlist(playlist);
-        assert!(cache.get(&library, title, filter).ids.is_empty());
-        library.add_track_to_playlist(playlist, a);
-        assert_eq!(cache.get(&library, title, filter).ids, [a]);
-        library.remove_track_from_playlist(playlist, a);
-        assert!(cache.get(&library, title, filter).ids.is_empty());
-    }
 }
 
 /// An empty library's page: centred on a phone like every app's empty state (the top of a

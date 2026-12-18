@@ -188,6 +188,7 @@ impl MusicApp {
             | Message::EqSelectPreset(..)
             | Message::EqSetBand { .. } => self.reduce_batch3(message),
             Message::RescanComplete(..)
+            | Message::MountsChanged(..)
             | Message::WatchDeliveries(..)
             | Message::LibraryWatchTick
             | Message::RootScanComplete(..)
@@ -233,6 +234,7 @@ impl MusicApp {
             | Message::DesktopFilesOpened(..)
             | Message::A11yWake(..)
             | Message::AudioServiceWake(..)
+            | Message::AudioBootSettled(_)
             | Message::MprisCallWake(..)
             | Message::MprisConnectSettled(_)
             | Message::MprisLifecycleWake

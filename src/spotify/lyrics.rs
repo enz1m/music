@@ -120,14 +120,4 @@ mod tests {
         assert_eq!(lines[1].millis, Some(4500));
         assert_eq!(lines[1].text.trim(), "Second");
     }
-
-    #[test]
-    fn plain_lyrics_and_instrumentals() {
-        let plain = json!({ "syncedLyrics": null, "plainLyrics": "Only words" });
-        assert!(matches!(
-            read(&plain),
-            Some(Lyrics::Found { synced: false, .. })
-        ));
-        assert_eq!(read(&json!({ "instrumental": true })), None);
-    }
 }

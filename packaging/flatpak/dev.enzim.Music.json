@@ -1,5 +1,5 @@
 {
-  "app-id": "io.github.enzui.Music",
+  "app-id": "dev.enzim.Music",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "26.08",
@@ -7,9 +7,10 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "music-app",
+  "command": "enzim-music",
   "finish-args": [
     "--socket=wayland",
+    "--talk-name=org.a11y.Bus",
     "--device=dri",
     "--share=network",
     "--socket=pulseaudio",
@@ -25,14 +26,14 @@
       "name": "music",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin music-app",
-        "install -Dm755 target/release/music-app /app/bin/music-app",
-        "install -Dm644 assets/io.github.enzui.Music.desktop /app/share/applications/io.github.enzui.Music.desktop",
-        "install -Dm644 packaging/flatpak/io.github.enzui.Music.metainfo.xml /app/share/metainfo/io.github.enzui.Music.metainfo.xml",
-        "install -Dm644 assets/io.github.enzui.Music.svg /app/share/icons/hicolor/scalable/apps/io.github.enzui.Music.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.github.enzui.Music/LICENSE",
-        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/io.github.enzui.Music/gst-curl/LICENSE-MIT",
-        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/io.github.enzui.Music/gst-curl/UPSTREAM.json"
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-music",
+        "install -Dm755 target/release/enzim-music /app/bin/enzim-music",
+        "install -Dm644 assets/dev.enzim.Music.desktop /app/share/applications/dev.enzim.Music.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.Music.metainfo.xml /app/share/metainfo/dev.enzim.Music.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.Music.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Music.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.Music/LICENSE",
+        "install -Dm644 vendor/gst-curl/LICENSE-MIT /app/share/licenses/dev.enzim.Music/gst-curl/LICENSE-MIT",
+        "install -Dm644 vendor/gst-curl/UPSTREAM.json /app/share/licenses/dev.enzim.Music/gst-curl/UPSTREAM.json"
       ],
       "sources": [
         {
@@ -43,8 +44,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/music/releases/download/v0.2.6/music-cargo-vendor-0.2.6.tar.xz",
-          "sha256": "3c310e19c7ecf22273462bd3a1e71ca81414ccfba2b217ad66460688b2fae0f8",
+          "url": "https://github.com/enz1m/music/releases/download/v0.2.15/music-cargo-vendor-0.2.15.tar.xz",
+          "sha256": "080274e424f1f6485877486465f4743fb6e9d8bbfeef6347b19d8bba3dd45e21",
           "strip-components": 1
         },
         {

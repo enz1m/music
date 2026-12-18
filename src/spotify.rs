@@ -2177,7 +2177,10 @@ fn forget_login() {
         store.delete(old_playback_key()).await;
         store.delete(login_key()).await
     });
-    if matches!(outcome, CredentialOutcome::Deleted | CredentialOutcome::NotFound) {
+    if matches!(
+        outcome,
+        CredentialOutcome::Deleted | CredentialOutcome::NotFound
+    ) {
         saved::record(saved::Slot::SpotifyLogin, false);
     }
 }

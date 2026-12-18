@@ -16,6 +16,14 @@ pub(crate) enum PersistenceNotice {
     SaveFailed(String),
 }
 
+/// A playback source request deferred while the audio backend is still booting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PendingAudioLoad {
+    Local { track_id: u64, autoplay: bool },
+    Station(u64),
+    Episode { feed_url: String, guid: String },
+}
+
 /// The source-open admitted to the audio backend at load time.
 ///
 /// Binds a media generation to the exact durable track it named so a later
@@ -73,6 +81,7 @@ pub struct BootStateReport {
     pub(crate) generation: u64,
     pub(crate) path: std::path::PathBuf,
     pub(crate) doc: Option<persistence::PersistedState>,
+    pub(crate) external_tracks: Vec<Track>,
     pub(crate) origin: persistence::Origin,
     /// The identity-bound publication authority acquired off-thread,
     /// installed only when this report's generation is still current.
@@ -94,6 +103,7 @@ impl BootStateReport {
             generation,
             path: std::path::PathBuf::new(),
             doc: None,
+            external_tracks: Vec::new(),
             origin: persistence::Origin::PersistenceRootUnavailable(refusal),
             authority: None,
             retire_identity: None,
@@ -150,8 +160,9 @@ impl AuthorityRefresh {
     }
 }
 
+#[cfg(test)]
 pub(crate) const PERSISTENCE_RETRY_ACTION: &str = "Retry";
-pub(crate) const PERSISTENCE_RETIRE_ACTION: &str = "Reset saved data";
+#[cfg(test)]
 pub(crate) const DISCARD_AND_CLOSE_ACTION: &str = "Discard unsaved changes and close";
 
 pub(crate) const PLAYLIST_ID_EXHAUSTED_STATUS: &str = "Cannot create another playlist.";
@@ -178,13 +189,3 @@ pub(crate) const FOLDER_FAILURE_BANNER_ID: &str = "music-folder-failure";
 /// Id of the standing notice shown while automatic library updates are
 /// unavailable or partial.
 pub(crate) const WATCH_STATUS_BANNER_ID: &str = "music-watch-status";
-
-/// The authored title of the standing folder-chooser failure notice.
-///
-/// One constant so the notice and the gate that looks its live region up read
-/// the same string; the region's aggregate announcement is
-/// `"{severity}: {title}. {body}"`.
-pub(crate) const FOLDER_FAILURE_TITLE: &str = "A music folder could not be chosen";
-
-/// The notice action that retries the folder chooser.
-pub(crate) const FOLDER_FAILURE_RETRY_ACTION: &str = "Try again";

@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use super::*;
 
 /// The app id the center credential is enrolled under.
-pub(crate) const CENTER_APP_ID: &str = "io.github.enzui.Music";
+pub(crate) const CENTER_APP_ID: &str = "dev.enzim.Music";
 /// The most tracks one listing returns.
 pub(crate) const LIST_LIMIT_MAX: usize = 200;
 
@@ -184,7 +184,7 @@ impl MusicApp {
         };
         match CenterHost::spawn(provision, metadata(), registry()) {
             Ok(host) => self.center = Some(host),
-            Err(error) => eprintln!("music-app: center connector disabled: {error}"),
+            Err(error) => eprintln!("enzim-music: center connector disabled: {error}"),
         }
     }
 

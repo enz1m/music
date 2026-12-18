@@ -60,13 +60,6 @@ pub const ALBUM_CARD_ID_PREFIX: &str = "music-album-card";
 /// under, keyed by occurrence (see [`menu_invoker_id`]).
 pub const QUEUE_ENTRY_ID_PREFIX: &str = "music-queue-entry";
 
-/// Width of the menu surface, in px.
-///
-/// Documented exception: no `SizingTokens` rung fits a menu sized by its own
-/// text. 220 is a 200 px floor for `Add album to playlist…` plus the leading
-/// icon gutter.
-pub const MENU_WIDTH: f32 = 220.0;
-
 /// A context menu that is currently up.
 ///
 /// `at` is the raw click point; the framework host clamps against the live
@@ -229,20 +222,26 @@ pub fn label_for(
                 .unwrap_or_else(|| format!("Album {id}")),
             _ => target_track(target, library, playback)
                 .map(|t| t.display_title().to_string())
-                .unwrap_or_else(|| "Unknown".to_string()),
+                .unwrap_or_else(|| crate::i18n::text("music-unknown")),
         }
     };
 
     match (action, target) {
         (ContextAction::Play, ContextTarget::QueueEntry(_)) => {
-            format!("Play \u{201C}{}\u{201D} now", truncate_label(&title(), 28))
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", truncate_label(&title(), 28));
+            crate::i18n::text_with("music-play-quoted-now", &args)
         }
         (ContextAction::Play, ContextTarget::Track(_) | ContextTarget::Album(_)) => {
-            format!("Play \u{201C}{}\u{201D}", truncate_label(&title(), 32))
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("title", truncate_label(&title(), 32));
+            crate::i18n::text_with("music-play-quoted", &args)
         }
-        (ContextAction::AddToQueue, ContextTarget::Album(_)) => "Add album to queue".to_string(),
+        (ContextAction::AddToQueue, ContextTarget::Album(_)) => {
+            crate::i18n::text("music-add-album-to-queue")
+        }
         (ContextAction::AddToPlaylist, ContextTarget::Album(_)) => {
-            "Add album to playlist\u{2026}".to_string()
+            crate::i18n::text("music-add-album-to-playlist-ellipsis")
         }
         _ => action.label().to_string(),
     }

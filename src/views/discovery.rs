@@ -15,16 +15,8 @@ mod radio;
 // Manage Feeds dialog (OPML import/export)
 // ---------------------------------------------------------------------------
 
-/// The per-row Retry button's label, shown only on a feed whose fetch failed.
-pub const PODCAST_RETRY_LABEL: &str = "Retry";
-
 /// The routable id of the Podcasts header Manage Feeds button.
 pub const MANAGE_FEEDS_BUTTON_ID: &str = "music-app-manage-feeds";
-
-/// The playlist detail header's Rename action label. The trailing ellipsis
-/// marks a dialog opener and keeps this distinct from the dialog's own
-/// `Rename` commit label while both are in the tree.
-pub const RENAME_PLAYLIST_ACTION_LABEL: &str = "Rename\u{2026}";
 
 /// Id prefix for a playlist detail header's Rename button.
 pub const RENAME_PLAYLIST_BUTTON_ID: &str = "music-app-playlist-rename";
@@ -38,17 +30,8 @@ pub fn rename_playlist_button_id(pid: u64) -> iced::advanced::widget::Id {
 /// The Feed URL form's visible Subscribe button. Enter in the field and this
 /// button both dispatch [`Message::PodcastSubscribeSubmit`].
 pub const PODCAST_SUBSCRIBE_BUTTON_ID: &str = "music-app-podcast-subscribe";
-/// The Manage Feeds dialog title.
-pub const MANAGE_FEEDS_TITLE: &str = "Manage Feeds";
-/// The import section heading / textarea label.
-pub const MANAGE_FEEDS_IMPORT_LABEL: &str = "Import OPML";
 /// The import textarea placeholder.
 pub const MANAGE_FEEDS_IMPORT_PLACEHOLDER: &str = "<opml version=\"2.0\">…";
-/// What an OPML file is, for someone moving from another app.
-pub const MANAGE_FEEDS_FILE_HINT: &str = "Podcast apps such as AntennaPod, Pocket Casts, Overcast and Apple Podcasts export subscriptions as an OPML file.";
-/// The export section heading.
-pub const MANAGE_FEEDS_EXPORT_LABEL: &str = "Export OPML";
-
 /// Compose the Manage Feeds dialog: OPML import by paste, export as copyable
 /// text, and the subscription list with per-row Unsubscribe.
 ///
@@ -68,72 +51,82 @@ pub fn manage_feeds_overlay<'a>(
     let tc = theme::text_color(enz);
     let sc = theme::secondary_text_color(enz);
 
-    let title_el: Element<'a, Message> = enz_text(MANAGE_FEEDS_TITLE)
+    let title_el: Element<'a, Message> = enz_text(crate::i18n::text("music-feeds-manage-title"))
         .size(TextSize::Title3)
         .color(tc)
         .into_element();
 
     // ---- Import section ---------------------------------------------------
     let import_area: Element<'a, Message> = enz_text_area(import_buffer, Message::OpmlImportAction)
-        .label("Or paste OPML")
+        .label(crate::i18n::tr("music-feeds-or-paste-opml"))
         .placeholder(MANAGE_FEEDS_IMPORT_PLACEHOLDER)
         .size(FieldSize::Md)
         .area_height(96.0)
         .id("music-manage-feeds-import")
         .into_element();
 
-    let import_file_btn: Element<'a, Message> =
-        enz_button("Import from file…", Message::OpmlImportFile)
-            .icon("file-up")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-import-file",
-            ))
-            .into_element();
-    let import_btn: Element<'a, Message> = enz_button("Import pasted", Message::OpmlImportSubmit)
-        .icon("download")
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new(
-            "music-manage-feeds-import-button",
-        ))
-        .into_element();
+    let import_file_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-import-file"),
+        Message::OpmlImportFile,
+    )
+    .icon("file-up")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-import-file",
+    ))
+    .into_element();
+    let import_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-import-pasted"),
+        Message::OpmlImportSubmit,
+    )
+    .icon("download")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-import-button",
+    ))
+    .into_element();
 
     // ---- Export section ---------------------------------------------------
-    let export_file_btn: Element<'a, Message> =
-        enz_button("Export to file…", Message::OpmlExportFile)
-            .icon("file-down")
-            .kind(ButtonKind::Quiet)
-            .size(ButtonSize::Sm)
-            .enabled(!subscriptions.is_empty())
-            .id(iced::advanced::widget::Id::new(
-                "music-manage-feeds-export-file",
-            ))
-            .into_element();
-    let export_btn: Element<'a, Message> = enz_button("Show as text", Message::OpmlExport)
-        .icon("upload")
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new(
-            "music-manage-feeds-export-button",
-        ))
-        .into_element();
+    let export_file_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-export-file"),
+        Message::OpmlExportFile,
+    )
+    .icon("file-down")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .enabled(!subscriptions.is_empty())
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-export-file",
+    ))
+    .into_element();
+    let export_btn: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-feeds-show-text"),
+        Message::OpmlExport,
+    )
+    .icon("upload")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-manage-feeds-export-button",
+    ))
+    .into_element();
 
     let mut body_col = column![
         title_el,
         enz_divider().into_element(),
-        enz_text(MANAGE_FEEDS_IMPORT_LABEL)
+        enz_text(crate::i18n::text("music-feeds-import-opml"))
             .size(TextSize::Body)
             .color(tc),
-        enz_text(MANAGE_FEEDS_FILE_HINT)
+        enz_text(crate::i18n::text("music-feeds-file-hint"))
             .size(TextSize::Footnote)
             .color(sc),
         row![import_file_btn].align_y(Alignment::Center),
         import_area,
         row![h_space(), import_btn].align_y(Alignment::Center),
         enz_divider().into_element(),
-        enz_text(MANAGE_FEEDS_EXPORT_LABEL)
+        enz_text(crate::i18n::text("music-feeds-export-opml"))
             .size(TextSize::Body)
             .color(tc),
         row![export_file_btn, h_space(), export_btn].align_y(Alignment::Center),
@@ -154,7 +147,7 @@ pub fn manage_feeds_overlay<'a>(
     // ---- Subscription list with reused Unsubscribe ------------------------
     body_col = body_col.push(enz_divider().into_element());
     body_col = body_col.push(
-        enz_text("Your subscriptions")
+        enz_text(crate::i18n::text("music-feeds-your-subscriptions"))
             .size(TextSize::Body)
             .color(tc),
     );
@@ -177,10 +170,13 @@ pub fn manage_feeds_overlay<'a>(
                 row![
                     enz_text(title).size(TextSize::Body).color(tc),
                     h_space(),
-                    enz_button("Unsubscribe", Message::PodcastUnsubscribe(idx))
-                        .kind(ButtonKind::QuietDestructive)
-                        .size(ButtonSize::Sm)
-                        .into_element(),
+                    enz_button(
+                        crate::i18n::text("music-podcasts-unsubscribe"),
+                        Message::PodcastUnsubscribe(idx)
+                    )
+                    .kind(ButtonKind::QuietDestructive)
+                    .size(ButtonSize::Sm)
+                    .into_element(),
                 ]
                 .align_y(Alignment::Center),
             );
@@ -188,11 +184,12 @@ pub fn manage_feeds_overlay<'a>(
     }
 
     // ---- Footer -----------------------------------------------------------
-    let close_btn: Element<'a, Message> = enz_button("Close", Message::CloseManageFeeds)
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new("music-manage-feeds-close"))
-        .into_element();
+    let close_btn: Element<'a, Message> =
+        enz_button(crate::i18n::text("music-close"), Message::CloseManageFeeds)
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .id(iced::advanced::widget::Id::new("music-manage-feeds-close"))
+            .into_element();
     body_col = body_col.push(enz_divider().into_element());
     body_col = body_col.push(row![h_space(), close_btn].align_y(Alignment::Center));
 
@@ -269,7 +266,7 @@ pub fn episode_details_overlay<'a>(
     let mut paragraphs = column![].spacing(enz.spacing.sm()).width(Length::Fill);
     if notes.is_empty() {
         paragraphs = paragraphs.push(
-            enz_text("This episode has no show notes.")
+            enz_text(crate::i18n::text("music-episode-no-notes"))
                 .size(TextSize::Body)
                 .color(sc),
         );
@@ -294,9 +291,9 @@ pub fn episode_details_overlay<'a>(
 
     let play: Element<'a, Message> = enz_button(
         if is_current {
-            "Playing"
+            crate::i18n::text("music-status-playing")
         } else {
-            "Play episode"
+            crate::i18n::text("music-episode-play")
         },
         Message::PodcastEpisodeSelect(feed.feed_url.clone(), episode.guid.clone()),
     )
@@ -308,13 +305,16 @@ pub fn episode_details_overlay<'a>(
         "music-episode-details-play",
     ))
     .into_element();
-    let close: Element<'a, Message> = enz_button("Close", Message::CloseEpisodeDetails)
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .id(iced::advanced::widget::Id::new(
-            "music-episode-details-close",
-        ))
-        .into_element();
+    let close: Element<'a, Message> = enz_button(
+        crate::i18n::text("music-close"),
+        Message::CloseEpisodeDetails,
+    )
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Sm)
+    .id(iced::advanced::widget::Id::new(
+        "music-episode-details-close",
+    ))
+    .into_element();
 
     let body = column![
         header,
@@ -330,9 +330,104 @@ pub fn episode_details_overlay<'a>(
     enzui_widgets::modal_host::enz_modal_host(background, Some(surface), |event| {
         Message::ModalHost(crate::ModalPresentationId::EpisodeDetails, event)
     })
-    .label(format!("{} details", episode.title))
+    .label(crate::i18n::text_pairs(
+        "music-episode-details-aria",
+        &[("title", episode.title.as_str().into())],
+    ))
     .scoped_to(lifecycle)
     .into_element()
+}
+
+pub(super) fn artist_result<'a>(a: &'a Artist, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
+    let tc = theme::text_color(enz_theme);
+    let sc = theme::secondary_text_color(enz_theme);
+    let n_tracks = a.track_ids.len();
+    let id = a.id;
+    enz_list_row_surface(
+        container(
+            row![
+                enz_avatar(a.name.as_str()).avatar_size(32.0).into_element(),
+                column![
+                    enz_text(a.name.as_str())
+                        .size(TextSize::Body)
+                        .color(tc)
+                        .full_width()
+                        .single_line_elided(),
+                    enz_text(format_count(n_tracks, "track", "tracks"))
+                        .size(TextSize::Footnote)
+                        .color(sc),
+                ]
+                .spacing(enz_theme.spacing.space1)
+                .width(Length::Fill),
+                drill_in_chevron(enz_theme),
+            ]
+            .spacing(layout::TrackRowLayout::SPACING)
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding(
+            Padding::new(0.0)
+                .top(TRACK_ROW_PAD_Y)
+                .bottom(TRACK_ROW_PAD_Y),
+        ),
+        Message::SelectArtist(id),
+    )
+    .content_padding(layout::TrackRowLayout::PAD_L)
+    .outer_gutter(0.0)
+    .content_height(true)
+    .id_prefix(format!("music-search-artist-{id}"))
+    .into()
+}
+
+pub(super) fn album_result<'a>(a: &'a Album, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
+    let tc = theme::text_color(enz_theme);
+    let sc = theme::secondary_text_color(enz_theme);
+    let n_tracks = a.track_ids.len();
+    let id = a.id;
+    enz_list_row_surface(
+        container(
+            row![
+                track_artwork(
+                    a.cover.as_ref(),
+                    format!("{} album art", a.title),
+                    enz_theme
+                ),
+                column![
+                    enz_text(a.title.as_str())
+                        .size(TextSize::Body)
+                        .color(tc)
+                        .full_width()
+                        .single_line_elided(),
+                    enz_text(format!(
+                        "{} · {}",
+                        a.display_artist(),
+                        format_count(n_tracks, "track", "tracks")
+                    ))
+                    .size(TextSize::Footnote)
+                    .color(sc)
+                    .full_width()
+                    .single_line_elided(),
+                ]
+                .spacing(enz_theme.spacing.space1)
+                .width(Length::Fill),
+                drill_in_chevron(enz_theme),
+            ]
+            .spacing(layout::TrackRowLayout::SPACING)
+            .align_y(Alignment::Center),
+        )
+        .padding(
+            Padding::new(0.0)
+                .top(TRACK_ROW_PAD_Y)
+                .bottom(TRACK_ROW_PAD_Y),
+        )
+        .width(Length::Fill),
+        Message::SelectAlbum(id),
+    )
+    .content_padding(layout::TrackRowLayout::PAD_L)
+    .outer_gutter(0.0)
+    .content_height(true)
+    .id_prefix(format!("music-search-album-{id}"))
+    .into()
 }
 
 pub fn search_view<'a>(
@@ -340,6 +435,7 @@ pub fn search_view<'a>(
     playback: &PlaybackState,
     enz_theme: &'a EnzTheme,
     query: &'a str,
+    browse: &mut BrowseCache,
     expansion: TrackListExpansion,
 ) -> Element<'a, Message> {
     let tc = theme::text_color(enz_theme);
@@ -354,13 +450,14 @@ pub fn search_view<'a>(
         // Exact string; see `search_empty_prompt_matches_dossier`.
         content = content.push(empty_state(
             "search",
-            "Search your library",
-            "Start typing to search your library.",
+            crate::i18n::tr("music-search-empty-title"),
+            crate::i18n::tr("music-search-empty-body"),
         ));
         return crate::views::page_scroll(content);
     }
 
-    let results = library.search(query);
+    browse.refresh(library);
+    let results = browse.results(library, query);
 
     if results.is_empty() {
         // Single-quoted `No results for '<query>'` keeps search-empty distinct
@@ -368,7 +465,7 @@ pub fn search_view<'a>(
         content = content.push(empty_state_owned(
             "search-x",
             format_no_results_for(query.trim()),
-            "No tracks match your search.".to_string(),
+            crate::i18n::text("music-search-no-tracks"),
         ));
         return crate::views::page_scroll(content);
     }
@@ -380,10 +477,18 @@ pub fn search_view<'a>(
             .color(sc),
     );
 
+    let expanded = expansion.is_expanded(TrackListScope::Search);
+    let visible = results.artists.len()
+        + results.albums.len()
+        + track_list_visible(results.tracks.len(), expanded);
+    if visible > track_list_visible(visible, false) {
+        let rows = browse.search(library, playback.current_track_id, enz_theme, expanded);
+        return content.push(rows).height(Length::Fill).into();
+    }
     // Artists section
     if !results.artists.is_empty() {
         content = content.push(
-            enz_text("Artists")
+            enz_text(crate::i18n::text("music-view-artists"))
                 .size(TextSize::Title3)
                 .color(tc)
                 .heading(HeadingLevel::Section),
@@ -391,43 +496,7 @@ pub fn search_view<'a>(
         let mut rows = column![].spacing(enz_theme.spacing.space0);
         for aid in &results.artists {
             if let Some(a) = library.artist(*aid) {
-                let n_tracks = a.track_ids.len();
-                let aid_ = a.id;
-                let el: Element<'_, Message> = enz_list_row_surface(
-                    container(
-                        row![
-                            enz_avatar(a.name.as_str()).avatar_size(32.0).into_element(),
-                            column![
-                                enz_text(a.name.as_str())
-                                    .size(TextSize::Body)
-                                    .color(tc)
-                                    .full_width()
-                                    .single_line_elided(),
-                                enz_text(format_count(n_tracks, "track", "tracks"))
-                                    .size(TextSize::Footnote)
-                                    .color(sc),
-                            ]
-                            .spacing(enz_theme.spacing.space1)
-                            .width(Length::Fill),
-                            drill_in_chevron(enz_theme),
-                        ]
-                        .spacing(layout::TrackRowLayout::SPACING)
-                        .align_y(Alignment::Center),
-                    )
-                    .width(Length::Fill)
-                    .padding(
-                        Padding::new(0.0)
-                            .top(TRACK_ROW_PAD_Y)
-                            .bottom(TRACK_ROW_PAD_Y),
-                    ),
-                    Message::SelectArtist(aid_),
-                )
-                .content_padding(layout::TrackRowLayout::PAD_L)
-                .outer_gutter(0.0)
-                .content_height(true)
-                .id_prefix(format!("music-search-artist-{aid_}"))
-                .into();
-                rows = rows.push(el);
+                rows = rows.push(artist_result(a, enz_theme));
             }
         }
         content = content.push(rows);
@@ -436,7 +505,7 @@ pub fn search_view<'a>(
     // Albums section
     if !results.albums.is_empty() {
         content = content.push(
-            enz_text("Albums")
+            enz_text(crate::i18n::text("music-view-albums"))
                 .size(TextSize::Title3)
                 .color(tc)
                 .heading(HeadingLevel::Section),
@@ -444,53 +513,7 @@ pub fn search_view<'a>(
         let mut rows = column![].spacing(enz_theme.spacing.space0);
         for aid in &results.albums {
             if let Some(a) = library.album(*aid) {
-                let n_tracks = a.track_ids.len();
-                let aid_ = a.id;
-                let el: Element<'_, Message> = enz_list_row_surface(
-                    container(
-                        row![
-                            track_artwork(
-                                a.cover.as_ref(),
-                                format!("{} album art", a.title),
-                                enz_theme
-                            ),
-                            column![
-                                enz_text(a.title.as_str())
-                                    .size(TextSize::Body)
-                                    .color(tc)
-                                    .full_width()
-                                    .single_line_elided(),
-                                enz_text(format!(
-                                    "{} · {}",
-                                    a.display_artist(),
-                                    format_count(n_tracks, "track", "tracks")
-                                ))
-                                .size(TextSize::Footnote)
-                                .color(sc)
-                                .full_width()
-                                .single_line_elided(),
-                            ]
-                            .spacing(enz_theme.spacing.space1)
-                            .width(Length::Fill),
-                            drill_in_chevron(enz_theme),
-                        ]
-                        .spacing(layout::TrackRowLayout::SPACING)
-                        .align_y(Alignment::Center),
-                    )
-                    .padding(
-                        Padding::new(0.0)
-                            .top(TRACK_ROW_PAD_Y)
-                            .bottom(TRACK_ROW_PAD_Y),
-                    )
-                    .width(Length::Fill),
-                    Message::SelectAlbum(aid_),
-                )
-                .content_padding(layout::TrackRowLayout::PAD_L)
-                .outer_gutter(0.0)
-                .content_height(true)
-                .id_prefix(format!("music-search-album-{aid_}"))
-                .into();
-                rows = rows.push(el);
+                rows = rows.push(album_result(a, enz_theme));
             }
         }
         content = content.push(rows);
@@ -611,8 +634,8 @@ pub fn playlists_view<'a>(
         if pl.track_ids.is_empty() {
             content = content.push(empty_state(
                 "list-music",
-                "No tracks",
-                "Add tracks from your library to fill this playlist.",
+                crate::i18n::tr("music-playlist-empty-title"),
+                crate::i18n::tr("music-playlist-empty-body"),
             ));
         } else {
             let mut list = column![].spacing(enz_theme.spacing.space0);
@@ -636,13 +659,13 @@ pub fn playlists_view<'a>(
 
     if library.playlists.is_empty() {
         content = content.push(
-            enz_status_page("No playlists yet")
+            enz_status_page(crate::i18n::text("music-playlists-empty-title"))
                 .icon("list-music")
-                .description("Create your first playlist.")
+                .description(crate::i18n::text("music-playlists-empty-body"))
                 .variant(StatusPageVariant::Inline)
                 .primary_action(
                     Action::new("music.create-playlist", Message::CreatePlaylist)
-                        .with_label("New Playlist"),
+                        .with_label(crate::i18n::text("music-new-playlist")),
                 )
                 .into_element(),
         );
@@ -702,7 +725,10 @@ pub fn playlists_view<'a>(
         .id(playlist_row_id.clone())
         .context_id(crate::context_menu::context_target_id(&playlist_row_id))
         .on_context(move |at| Message::OpenContextMenu(ContextTarget::PlaylistRow(pid), at))
-        .context_label(format!("{pl_name} actions"))
+        .context_label(crate::i18n::text_pairs(
+            "music-item-actions",
+            &[("name", pl_name.as_str().into())],
+        ))
         .into();
         let pl_el =
             enzui_widgets::file_drop::enz_file_drop_target_with_receipt(pl_el, move |drop| {
@@ -740,14 +766,14 @@ pub fn queue_view<'a>(
     if playback.queue.is_empty() {
         // Play All / Shuffle Library sit in the titlebar too; the status page
         // offers the shuffle where the eye lands.
-        let mut page = enz_status_page("Nothing queued")
+        let mut page = enz_status_page(crate::i18n::text("music-queue-empty-title"))
             .icon("list-music")
-            .description("Play a track to build your up-next queue.")
+            .description(crate::i18n::text("music-queue-empty-body"))
             .variant(StatusPageVariant::Inline);
         if library.track_count() > 0 {
             page = page.primary_action(
                 Action::new("music.queue-shuffle-library", Message::ShuffleLibrary)
-                    .with_label("Shuffle Library"),
+                    .with_label(crate::i18n::text("music-shuffle-library")),
             );
         }
         content = content.push(page.into_element());
@@ -858,7 +884,7 @@ pub fn queue_view<'a>(
             duration_col_q,
             transport_icon_sized(
                 "x",
-                "Remove from queue",
+                crate::i18n::tr("music-action-remove-from-queue"),
                 Message::RemoveFromQueue(pos),
                 28.0,
                 enzui_core::identity::derive_id(
@@ -884,7 +910,10 @@ pub fn queue_view<'a>(
         .content_padding(layout::TrackRowLayout::PAD_L)
         .outer_gutter(0.0)
         .content_height(true)
-        .label(format!("Play {entry_title}"))
+        .label(crate::i18n::text_pairs(
+            "music-play-item",
+            &[("title", entry_title.as_str().into())],
+        ))
         // Keyed by occurrence id, distinct even for a repeated track.
         .id(crate::context_menu::queue_entry_id(entry_id))
         .context_id(crate::context_menu::context_target_id(
@@ -893,7 +922,10 @@ pub fn queue_view<'a>(
         // The target carries the occurrence id, so "Move to top" moves the
         // clicked entry even after the queue shifts under the open menu.
         .on_context(move |at| Message::OpenContextMenu(ContextTarget::QueueEntry(entry_id), at))
-        .context_label(format!("{entry_title} actions"))
+        .context_label(crate::i18n::text_pairs(
+            "music-item-actions",
+            &[("name", entry_title.as_str().into())],
+        ))
         .into();
         items.push((entry_id.get().to_string(), entry_el));
     }

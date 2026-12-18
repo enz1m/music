@@ -10,8 +10,8 @@ pub(super) struct Properties {
 
 pub(super) fn read(path: &Path) -> io::Result<Properties> {
     const SAMPLE_RATES: [u32; 13] = [
-        96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000,
-        12_000, 11_025, 8_000, 7_350,
+        96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025,
+        8_000, 7_350,
     ];
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid ADTS frame");
     let file = std::fs::File::open(path)?;
@@ -26,7 +26,12 @@ pub(super) fn read(path: &Path) -> io::Result<Properties> {
         let size = prefix[6..10]
             .iter()
             .fold(0u64, |size, byte| (size << 7) | u64::from(*byte));
-        10 + size + if prefix[3] == 4 && prefix[5] & 0x10 != 0 { 10 } else { 0 }
+        10 + size
+            + if prefix[3] == 4 && prefix[5] & 0x10 != 0 {
+                10
+            } else {
+                0
+            }
     } else {
         0
     };

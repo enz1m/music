@@ -4,6 +4,15 @@ use enzui_services::media::{AudioEffects, MAX_PROCESSING_GAIN, MIN_PROCESSING_GA
 
 impl MusicApp {
     pub(crate) fn desired_audio_effects(&self) -> AudioEffects {
+        let tags = self
+            .playback
+            .current_track(&self.library)
+            .map(|track| track.replay_gain)
+            .unwrap_or_default();
+        self.audio_effects_for(&tags)
+    }
+
+    pub(crate) fn audio_effects_for(&self, tags: &crate::domain::ReplayGain) -> AudioEffects {
         let equalizer_gains = self.eq.bands.map(|gain| {
             if gain.is_finite() {
                 f64::from(gain.clamp(-12.0, 12.0))
@@ -21,11 +30,6 @@ impl MusicApp {
         } else {
             1.0
         };
-        let tags = self
-            .playback
-            .current_track(&self.library)
-            .map(|track| track.replay_gain)
-            .unwrap_or_default();
         let fade = if self.sleep_pause_pending {
             0.0
         } else {
@@ -50,7 +54,7 @@ impl MusicApp {
                 _ => 1.0,
             }
         };
-        let gain = (f64::from(equalizer_gain * self.rg.scalar_for(&tags)) * fade)
+        let gain = (f64::from(equalizer_gain * self.rg.scalar_for(tags)) * fade)
             .clamp(MIN_PROCESSING_GAIN, MAX_PROCESSING_GAIN);
         AudioEffects::new(self.eq.enabled, equalizer_gains, gain)
             .expect("processing policy emits finite bounded effects")

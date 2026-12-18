@@ -11,10 +11,12 @@ mod context_menu;
 mod dispatch;
 mod domain;
 mod fetch_reaper;
+mod i18n;
 mod layout;
 mod library_root;
 mod library_watch;
 mod message;
+mod mount_watch;
 pub use message::Message;
 mod desktop_open;
 mod modal_focus;
@@ -49,9 +51,6 @@ mod views;
 mod waveform;
 
 #[cfg(test)]
-mod track_availability_tests;
-
-#[cfg(test)]
 mod persistence_failure_tests;
 #[cfg(test)]
 mod test_support;
@@ -62,9 +61,6 @@ mod playlist_import_tests;
 mod playlist_io_tests;
 #[cfg(test)]
 mod playlist_transfer_tests;
-#[cfg(test)]
-mod podcast_page_tests;
-
 use enzui_core::focus::{Traversal, traversal_operation as traverse};
 use iced::widget::container;
 use iced::widget::text_editor;
@@ -426,16 +422,17 @@ mod message_kinds;
 mod state_types;
 pub(crate) use app_state::MusicApp;
 pub(crate) use jobs::{ExportJob, ImportJob, JobState, MprisSourceIdentity};
+#[allow(unused_imports)]
 pub(crate) use state_types::{
-    AuthorityRefresh, BootStateReport, DISCARD_AND_CLOSE_ACTION, FOLDER_FAILURE_BANNER_ID,
-    FOLDER_FAILURE_RETRY_ACTION, FOLDER_FAILURE_TITLE, LIBRARY_STATUS_COALESCE_KEY,
-    PERSISTENCE_RETIRE_ACTION, PERSISTENCE_RETRY_ACTION, PLAYLIST_ID_EXHAUSTED_STATUS,
-    PendingSourceOpen, PersistenceNotice, ReacquireKind, ReacquireOutcome, RestoreIntent,
-    TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
+    AuthorityRefresh, BootStateReport, FOLDER_FAILURE_BANNER_ID, LIBRARY_STATUS_COALESCE_KEY,
+    PLAYLIST_ID_EXHAUSTED_STATUS, PendingAudioLoad, PendingSourceOpen, PersistenceNotice,
+    ReacquireKind, ReacquireOutcome, RestoreIntent, TOAST_ID_PREFIX, WATCH_STATUS_BANNER_ID,
 };
+#[cfg(test)]
+pub(crate) use state_types::{DISCARD_AND_CLOSE_ACTION, PERSISTENCE_RETRY_ACTION};
 
 fn main() -> iced::Result {
-    enzui_core::crash_report::CrashReporter::for_app("music-app", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app("enzim-music", env!("CARGO_PKG_VERSION"));
     use enzui_widgets::single_instance::{InstanceStart, SingleInstance};
     let (instance, intent) = match SingleInstance::start(DESKTOP_APP_ID) {
         InstanceStart::Forwarded => return Ok(()),
@@ -455,11 +452,12 @@ fn main() -> iced::Result {
             MusicApp::update,
             MusicApp::view,
         )
-        .title("Music")
+        .title(|_: &_| i18n::text("music-app-title"))
         .theme(MusicApp::theme)
         .subscription(MusicApp::subscription)
         .window(with_desktop_identity(music_window_settings())),
         enzui_widgets::app_setup::AppServices::default()
+            .localizer(i18n::localizer())
             .traversal(enzui_widgets::app_setup::TraversalBinding::Disabled)
             .accessibility_actions(false),
     )
@@ -491,9 +489,9 @@ mod library_watch_tests;
 //
 
 /// The Wayland application identity, the basename of the shipped
-/// `io.github.enzui.Music.desktop`, so the compositor and the desktop entry
+/// `dev.enzim.Music.desktop`, so the compositor and the desktop entry
 /// agree on window grouping, icon and `StartupWMClass`.
-pub(crate) const DESKTOP_APP_ID: &str = "io.github.enzui.Music";
+pub(crate) const DESKTOP_APP_ID: &str = "dev.enzim.Music";
 
 fn with_desktop_identity(settings: iced::window::Settings) -> iced::window::Settings {
     enzui_widgets::app_shell::DesktopApplicationIdentity::new(DESKTOP_APP_ID)

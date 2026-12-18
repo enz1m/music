@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.16
+
+- Screen readers can now see and read the app.
+
+## 0.2.15
+
+- The app command is now enzim-music, and integration with the desktop uses the dev.enzim service names.
+
+## 0.2.14
+
+- The app ID is now dev.enzim.Music.
+
+## 0.2.13
+
+- The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.
+
 ## 0.2.5 — 2026-12-02
 
 - Large song libraries scroll and search faster.

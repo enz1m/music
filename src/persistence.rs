@@ -1,7 +1,7 @@
 //! Versioned, atomic persistence for the state a listener creates.
 //!
-//! The file lives at `$XDG_DATA_HOME/music-app/state.json`, falling back to
-//! `$HOME/.local/share/music-app/state.json`. Domain types deliberately do not
+//! The file lives at `$XDG_DATA_HOME/enzim-music/state.json`, falling back to
+//! `$HOME/.local/share/enzim-music/state.json`. Domain types deliberately do not
 //! define the file format: the records below are versioned DTOs whose fields
 //! default independently, so an older version-1 file loads cleanly.
 //!
@@ -395,6 +395,9 @@ fn episode_resume_recs_from_app(app: &MusicApp) -> Vec<EpisodeResumeRec> {
 /// what the app itself could resolve.
 #[must_use]
 fn playback_rec_from_app(app: &MusicApp) -> PlaybackRec {
+    if let Some(pending) = &app.pending_playback_session {
+        return pending.clone();
+    }
     let playback = &app.playback;
     let path_of = |id: u64| app.library.tracks.get(&id).map(|track| track.path.clone());
     let current_track_path = playback.current_track_id.and_then(path_of);
@@ -476,15 +479,22 @@ fn rebuild_track_added_at(
     library: &crate::domain::Library,
     previous: Option<&[TrackAddedRec]>,
 ) -> Vec<TrackAddedRec> {
-    let mut by_path: std::collections::BTreeMap<PathBuf, u64> = library
-        .tracks
-        .values()
-        .map(|track| (track.path.clone(), track.added_at))
+    // Keep saved timestamps first. Opening extra files at capacity must
+    // neither evict old dates nor make every later preferences save fail.
+    let mut by_path: std::collections::BTreeMap<PathBuf, u64> = previous
+        .unwrap_or_default()
+        .iter()
+        .map(|record| (record.path.clone(), record.added_at))
         .collect();
-    for record in previous.unwrap_or_default() {
-        by_path
-            .entry(record.path.clone())
-            .or_insert(record.added_at);
+    for track in library
+        .track_order
+        .iter()
+        .filter_map(|id| library.tracks.get(id))
+    {
+        if by_path.len() < crate::domain::MAX_PERSISTED_TRACKS || by_path.contains_key(&track.path)
+        {
+            by_path.insert(track.path.clone(), track.added_at);
+        }
     }
     by_path
         .into_iter()

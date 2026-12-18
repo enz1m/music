@@ -13,6 +13,7 @@ pub(crate) struct MusicApp {
     pub(crate) album_projection: views::IdProvider,
     pub(crate) artist_projection: views::IdProvider,
     pub(crate) projection_key: std::cell::Cell<Option<(u64, LibraryFilter, SortMode)>>,
+    pub(crate) browse: std::cell::RefCell<views::BrowseCache>,
     pub(crate) home_projection: std::cell::RefCell<views::HomeProjectionCache>,
     pub(crate) album_scroll: enzui_widgets::scroll_view::ScrollTranslation,
     /// Must outlive a `view` call: the album grid detects a column-count change
@@ -35,6 +36,9 @@ pub(crate) struct MusicApp {
     /// The event receiver paired with [`Self::audio`]; `None` installs no wake
     /// source.
     pub(crate) audio_receiver: Option<enzui_services::media::AudioEventReceiver>,
+    pub(crate) audio_boot_pending: bool,
+    pub(crate) audio_boot_owner: Option<enzui_core::blocking_task::BlockingTaskOwner>,
+    pub(crate) pending_audio_load: Option<PendingAudioLoad>,
     pub(crate) mpris: mpris_runtime::Runtime,
     pub(crate) mpris_source: Option<MprisSourceIdentity>,
     /// Autosave handle. Every test constructor leaves this inert; only the
@@ -44,6 +48,7 @@ pub(crate) struct MusicApp {
     /// `persistence::snapshot`. The outer update wrapper consumes it once,
     /// after nested reducer dispatch has finished.
     pub(crate) persistence_dirty: bool,
+    pub(crate) next_playhead_checkpoint: Option<std::time::Instant>,
     /// Orders the off-reducer state writes. Cloned into every
     /// persistence task; the reducer only registers tickets.
     pub(crate) persistence_queue: persistence::PersistenceQueue,

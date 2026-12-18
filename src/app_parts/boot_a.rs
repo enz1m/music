@@ -57,13 +57,14 @@ impl MusicApp {
         // The folder scan and radio fetch wait for persistence to settle.
         let (mut app, boot_tasks) = Self::boot_with(scan_settled, start_playing, Vec::new());
         app.fallback_folders = root.folders();
-        // The backend must exist before settlement can load a paused source.
-        app.try_spawn_audio();
+        // GStreamer plugin scanning runs off the UI thread so the first frame
+        // does not stall on a cold registry cache.
+        let audio_boot = app.dispatch_audio_boot();
         // Resolve/ensure and the bounded read/parse run on a dedicated worker,
         // never on the async executor; the settlement stays generation-guarded.
         let load = app.dispatch_boot_load(resolver);
         let mpris = app.start_mpris();
-        (app, Task::batch([boot_tasks, load, mpris]))
+        (app, Task::batch([boot_tasks, audio_boot, load, mpris]))
     }
 
     fn start_mpris_after_boot((mut app, task): (Self, Task<Message>)) -> (Self, Task<Message>) {
@@ -113,8 +114,14 @@ impl MusicApp {
                 Ok(path) => {
                     spotify::saved::note_new_profile(&path);
                     let (doc, origin, authority, retire_identity) = persistence::acquire(&path);
+                    let external_tracks = doc.as_ref().map_or_else(Vec::new, |doc| {
+                        crate::desktop_open::scan_external_session_tracks(doc, || {
+                            context.is_cancelled()
+                        })
+                    });
                     BootStateReport {
                         generation,
+                        external_tracks,
                         path,
                         doc,
                         origin,
@@ -158,6 +165,10 @@ impl MusicApp {
         let (mut app, scan) = Self::boot_with(scan_settled, start_playing, folders);
         if let Some(doc) = &doc {
             persistence::restore(&mut app, doc);
+            app.absorb_scanned_tracks(crate::desktop_open::scan_external_session_tracks(
+                doc,
+                || false,
+            ));
             // Episodes are not persisted; refresh each restored subscription
             // once through the bounded managed service.
             app.start_restored_podcast_fetches();
@@ -231,6 +242,7 @@ impl MusicApp {
             origin,
             authority,
             retire_identity,
+            external_tracks,
             ..
         } = report;
 
@@ -253,6 +265,7 @@ impl MusicApp {
         }
         self.persist = persist;
         self.persistence_notice = Self::notice_for_origin(origin);
+        self.absorb_scanned_tracks(external_tracks);
 
         let now = std::time::Instant::now();
         for root in self.library.folders.clone() {
@@ -277,24 +290,29 @@ impl MusicApp {
         ])
     }
 
-    /// Try to spawn the framework audio service.
-    ///
-    /// `Ok` populates [`Self::audio`] and [`Self::audio_receiver`]; `Err`
-    /// leaves both `None` and prints one diagnostic, and the app keeps running
-    /// with the disclosure banner.
-    pub(crate) fn try_spawn_audio(&mut self) {
+    fn audio_url_policy() -> enzui_core::url_policy::UrlPolicy {
         // Block private ranges, credentials and non-global destinations before
         // DNS; the worker's gate revalidates every resolved address and
         // redirect. Cleartext is allowed: most internet radio (Icecast,
         // Shoutcast) and many podcast hosts still serve plain HTTP.
-        let policy = enzui_core::url_policy::UrlPolicy {
+        enzui_core::url_policy::UrlPolicy {
             allow_http: true,
             ..enzui_core::url_policy::UrlPolicy::DEFAULT
-        };
-        match audio::Playback::spawn(policy) {
+        }
+    }
+
+    fn install_audio_spawn_result(
+        &mut self,
+        result: Result<
+            (audio::Playback, enzui_services::media::AudioEventReceiver),
+            enzui_services::media::MediaError,
+        >,
+    ) -> bool {
+        match result {
             Ok((playback, receiver)) => {
                 self.audio = Some(playback);
                 self.audio_receiver = Some(receiver);
+                true
             }
             Err(err) => {
                 // Escape terminal controls before logging; the message is
@@ -307,15 +325,115 @@ impl MusicApp {
                 );
                 self.audio = None;
                 self.audio_receiver = None;
+                false
             }
         }
+    }
+
+    /// Try to spawn the framework audio service synchronously.
+    ///
+    /// `Ok` populates [`Self::audio`] and [`Self::audio_receiver`]; `Err`
+    /// leaves both `None` and prints one diagnostic, and the app keeps running
+    /// with the disclosure banner.
+    pub(crate) fn try_spawn_audio(&mut self) {
+        self.audio_boot_pending = false;
+        let _ = self.install_audio_spawn_result(audio::Playback::spawn(Self::audio_url_policy()));
+    }
+
+    /// Spawn the framework audio service off the UI thread so cold GStreamer
+    /// plugin scanning does not delay the first presented frame.
+    pub(crate) fn dispatch_audio_boot(&mut self) -> Task<Message> {
+        if self.audio.is_some() || self.audio_boot_pending {
+            return Task::none();
+        }
+        let worker_count = std::num::NonZeroUsize::new(1).expect("nonzero audio boot worker");
+        let queue_capacity = std::num::NonZeroUsize::new(1).expect("nonzero audio boot queue");
+        let owner = match enzui_core::blocking_task::BlockingTaskOwner::new(
+            "music-audio-boot",
+            worker_count,
+            queue_capacity,
+        ) {
+            Ok(owner) => owner,
+            Err(error) => {
+                eprintln!("music audio backend unavailable: boot owner: {error}");
+                self.audio = None;
+                self.audio_receiver = None;
+                self.audio_boot_pending = false;
+                return Task::none();
+            }
+        };
+        let policy = Self::audio_url_policy();
+        let delivery = audio::AudioBootDelivery::new();
+        let worker_delivery = delivery.clone();
+        let task = owner.submit(1, move |context| {
+            if context.is_cancelled() {
+                return;
+            }
+            worker_delivery.store(audio::Playback::spawn(policy));
+        });
+        self.audio_boot_pending = true;
+        self.audio_boot_owner = Some(owner);
+        Task::perform(
+            async move {
+                let _settlement = task.await;
+                delivery
+            },
+            Message::AudioBootSettled,
+        )
+    }
+
+    /// Apply the settled off-thread audio boot and replay any deferred load.
+    pub(crate) fn finish_audio_boot(
+        &mut self,
+        delivery: &audio::AudioBootDelivery,
+    ) -> Task<Message> {
+        self.audio_boot_pending = false;
+        if let Some(mut owner) = self.audio_boot_owner.take() {
+            owner.shutdown();
+        }
+        let installed = match delivery.take() {
+            Some(result) => self.install_audio_spawn_result(result),
+            None => false,
+        };
+        let pending = self.pending_audio_load.take();
+        if !installed {
+            return Task::none();
+        }
+        match pending {
+            Some(PendingAudioLoad::Local { track_id, autoplay }) => {
+                if self.playback.current_track_id == Some(track_id) {
+                    self.route_local_track_to_audio(track_id, autoplay);
+                }
+            }
+            Some(PendingAudioLoad::Station(id)) => {
+                if self.playback.stream_selection() == Some(&StreamSelection::Station(id)) {
+                    self.tune_radio_station(id);
+                }
+            }
+            Some(PendingAudioLoad::Episode { feed_url, guid }) => {
+                if self.playback.is_current_episode(&feed_url, &guid) {
+                    return self.update_inner(Message::PodcastEpisodeSelect(feed_url, guid));
+                }
+            }
+            None => {
+                if self.restore_intent.is_some() {
+                    self.resolve_restore_intent();
+                } else if self.playback.current_track_id.is_some()
+                    && self.audio_live_generation.is_none()
+                    && self.pending_source_open.is_none()
+                {
+                    self.arm_restored_paused_source();
+                }
+            }
+        }
+        Task::none()
     }
 
     pub(crate) fn drain_mpris_calls(&mut self) -> Task<Message> {
         let calls = self.mpris.drain_calls();
         let mut tasks = Vec::new();
         for call in calls {
-            match self.mpris.translate(&call, &self.media.snapshot()) {
+            match self.mpris.translate(&call, &self.mpris_snapshot()) {
                 Ok(command) => tasks.push(self.route_mpris_command(command)),
                 Err(refusal) => self.mpris.refuse(&call, refusal),
             }
@@ -388,7 +506,14 @@ impl MusicApp {
         }
         let snapshot = self.media.snapshot();
         let ended = snapshot.playback.is_terminal();
+        let stopped_local = snapshot.playback == enzui_core::media::PlaybackState::Stopped
+            && self.playback.current_track_id.is_some()
+            && self
+                .pending_source_open
+                .as_ref()
+                .is_some_and(|open| open.confirmed);
         let reload = ended
+            || stopped_local
             || snapshot.error.as_ref().is_some_and(|error| {
                 error.kind != enzui_services::media::MediaErrorKind::SeekFailed
             });
@@ -412,6 +537,22 @@ impl MusicApp {
             }
             return;
         }
+        if self.audio.is_none() && self.audio_boot_pending {
+            if let Some(id) = self.playback.current_track_id {
+                self.pending_audio_load = Some(PendingAudioLoad::Local {
+                    track_id: id,
+                    autoplay: true,
+                });
+            } else if let Some(stream) = self.playback.stream_selection().cloned() {
+                self.pending_audio_load = Some(match stream {
+                    StreamSelection::Station(id) => PendingAudioLoad::Station(id),
+                    StreamSelection::Episode { feed_url, guid } => {
+                        PendingAudioLoad::Episode { feed_url, guid }
+                    }
+                });
+            }
+            return;
+        }
         if let Some(audio) = self.audio.as_ref()
             && audio.play(&mut self.media).is_err()
         {
@@ -420,6 +561,16 @@ impl MusicApp {
     }
 
     pub(crate) fn request_pause(&mut self) {
+        if self.audio.is_none() && self.audio_boot_pending {
+            match self.pending_audio_load.as_mut() {
+                Some(PendingAudioLoad::Local { autoplay, .. }) => *autoplay = false,
+                Some(PendingAudioLoad::Station(_) | PendingAudioLoad::Episode { .. }) => {
+                    self.pending_audio_load = None;
+                }
+                None => {}
+            }
+            return;
+        }
         if let Some(audio) = self.audio.as_ref()
             && audio.pause(&mut self.media).is_err()
         {
@@ -428,6 +579,10 @@ impl MusicApp {
     }
 
     fn request_stop(&mut self) {
+        if self.audio.is_none() && self.audio_boot_pending {
+            self.pending_audio_load = None;
+            return;
+        }
         if let Some(audio) = self.audio.as_ref()
             && audio.stop(&mut self.media).is_err()
         {
@@ -436,6 +591,16 @@ impl MusicApp {
     }
 
     pub(crate) fn request_seek(&mut self, position: std::time::Duration) {
+        if let Some(track_id) = self.playback.current_track_id
+            && self
+                .audio
+                .as_ref()
+                .is_some_and(|audio| !audio.stage_local_successor(None))
+        {
+            self.playback.position_secs = position.as_secs_f64();
+            self.route_local_track_to_audio(track_id, self.playback.playing);
+            return;
+        }
         if let Some(audio) = self.audio.as_ref() {
             if audio.seek(position, &mut self.media).is_err() {
                 eprintln!("music audio: seek command refused");
@@ -508,27 +673,32 @@ impl MusicApp {
         enzui_services::media::MprisNavigation::new(can_go_next, can_go_previous)
     }
 
+    fn mpris_track(&self, generation: u64) -> Option<&Track> {
+        let identity = self.mpris_source.as_ref()?;
+        let MprisSourceIdentity::Local {
+            track_id,
+            occurrence,
+            ..
+        } = identity
+        else {
+            return None;
+        };
+        (identity.generation() == generation
+            && self.playback.current_track_id == Some(*track_id)
+            && self.playback.current_entry_id() == *occurrence)
+            .then(|| self.library.tracks.get(track_id))
+            .flatten()
+    }
+
     fn mpris_title(&self, generation: u64) -> Option<String> {
         let identity = self
             .mpris_source
             .as_ref()
             .filter(|identity| identity.generation() == generation)?;
         match identity {
-            MprisSourceIdentity::Local {
-                track_id,
-                occurrence,
-                ..
-            } => {
-                if self.playback.current_track_id != Some(*track_id)
-                    || self.playback.current_entry_id() != *occurrence
-                {
-                    return None;
-                }
-                self.library
-                    .tracks
-                    .get(track_id)
-                    .map(|track| track.title.clone())
-            }
+            MprisSourceIdentity::Local { .. } => self
+                .mpris_track(generation)
+                .map(|track| track.title.clone()),
             MprisSourceIdentity::Radio { station_uuid, .. } => {
                 if self.radio.current_tuned_uuid.as_ref() != Some(station_uuid) {
                     return None;
@@ -547,13 +717,42 @@ impl MusicApp {
         }
     }
 
+    fn mpris_snapshot(&self) -> enzui_services::media::Snapshot {
+        use enzui_core::media::PlaybackState;
+        use enzui_services::media::MediaErrorKind;
+
+        let mut snapshot = self.media.snapshot();
+        if snapshot
+            .error
+            .as_ref()
+            .is_some_and(|error| error.kind == MediaErrorKind::DeviceLost)
+        {
+            snapshot.playback = PlaybackState::Paused;
+            snapshot.capabilities.seekable = false;
+        }
+        snapshot
+    }
+
     pub(crate) fn mpris_properties(&self) -> enzui_services::media::MprisProperties {
-        let snapshot = self.media.snapshot();
+        let snapshot = self.mpris_snapshot();
         let mut properties = enzui_services::media::MprisProperties::from_snapshot_with_navigation(
             &snapshot,
             self.mpris_navigation(),
         );
         properties.title = self.mpris_title(snapshot.generation.raw());
+        if let Some(track) = self.mpris_track(snapshot.generation.raw()) {
+            properties.artists = split_artist_names(&track.artist);
+            properties.album = (!track.album.is_empty()).then(|| track.album.clone());
+            properties.art_url = track
+                .cover
+                .as_ref()
+                .and_then(crate::art::CoverArt::cached_path)
+                .and_then(|path| url::Url::from_file_path(path).ok())
+                .map(Into::into);
+            if properties.length_micros.is_none() && track.duration_secs > 0.0 {
+                properties.length_micros = Some((track.duration_secs * 1_000_000.0) as i64);
+            }
+        }
         // Spotify, while it is the player's source.
         if let Some(remote) = self.spotify.remote() {
             use enzui_services::media::PlaybackStatus;
@@ -568,6 +767,9 @@ impl MusicApp {
                 properties.volume = volume;
             }
             properties.muted = false;
+            properties.artists.clear();
+            properties.album = None;
+            properties.art_url = None;
             properties.can_seek = true;
             properties.can_control = true;
             properties.can_go_next = true;
@@ -582,17 +784,6 @@ impl MusicApp {
     }
 
     pub(crate) fn publish_mpris_properties(&mut self) {
-        if self
-            .media
-            .snapshot()
-            .error
-            .as_ref()
-            .is_some_and(|error| error.kind == enzui_services::media::MediaErrorKind::DeviceLost)
-        {
-            self.mpris.begin_close();
-            self.mpris_source = None;
-            return;
-        }
         let properties = self.mpris_properties();
         self.mpris.publish(properties);
     }
@@ -679,5 +870,84 @@ impl MusicApp {
                 // Still Checking: the owning-root scan decides.
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod audio_boot_tests {
+    use super::*;
+
+    fn test_app() -> MusicApp {
+        let (app, _task) = MusicApp::boot_with(false, false, Vec::new());
+        app
+    }
+
+    #[test]
+    fn deferred_local_load_replays_when_audio_boot_settles() {
+        let mut app = test_app();
+        let path = std::path::PathBuf::from("/tmp/deferred-boot-track.wav");
+        let id = app.library.add_track(domain::Track {
+            id: 0,
+            path: path.clone(),
+            title: "Track".into(),
+            artist: "Artist".into(),
+            album: "Album".into(),
+            album_artist: "Artist".into(),
+            track_no: 1,
+            disc_no: 1,
+            year: 2024,
+            genre: "Rock".into(),
+            format: "WAV".into(),
+            duration_secs: 120.0,
+            bitrate_kbps: 1411,
+            sample_rate: 44_100,
+            channels: 2,
+            bit_depth: 16,
+            cover_path: None,
+            cover: None,
+            added_at: 1_700_000_000,
+            play_count: 0,
+            last_played_seq: 0,
+            last_played_unix: 0,
+            host_path: None,
+            replay_gain: domain::ReplayGain::default(),
+        });
+        app.library
+            .decide_availability(path.clone(), domain::TrackAvailability::Present, 1);
+        app.playback.load_current_track(id, &app.library);
+        app.audio_boot_pending = true;
+
+        app.route_local_track_to_audio(id, true);
+        assert_eq!(
+            app.pending_audio_load,
+            Some(PendingAudioLoad::Local {
+                track_id: id,
+                autoplay: true,
+            })
+        );
+
+        app.request_pause();
+        assert_eq!(
+            app.pending_audio_load,
+            Some(PendingAudioLoad::Local {
+                track_id: id,
+                autoplay: false,
+            })
+        );
+
+        let spawned = audio::Playback::spawn(enzui_core::url_policy::UrlPolicy::default())
+            .expect("idle audio service");
+        let delivery = audio::AudioBootDelivery::new();
+        delivery.store(Ok(spawned));
+        let _ = app.update(Message::AudioBootSettled(delivery));
+
+        assert!(!app.audio_boot_pending);
+        assert!(app.audio.is_some());
+        assert!(app.audio_receiver.is_some());
+        assert!(app.pending_audio_load.is_none());
+        assert_eq!(
+            app.pending_source_open.as_ref().map(|open| open.track_id),
+            Some(id)
+        );
     }
 }

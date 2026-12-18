@@ -411,14 +411,14 @@ pub enum Origin {
 }
 
 /// Music's application-id segment under the XDG data home.
-pub const APP_ID: &str = "music-app";
+pub const APP_ID: &str = "enzim-music";
 /// The state file name inside the resolved application data directory.
 pub const STATE_FILE_NAME: &str = "state.json";
 
 /// Resolve and ensure the private state-file location through an injected
 /// [`enzui_core::app_data::AppDataResolver`].
 ///
-/// `Ok` is `<data-home>/music-app/state.json` in a non-symlink, owner-matched,
+/// `Ok` is `<data-home>/enzim-music/state.json` in a non-symlink, owner-matched,
 /// group/other-inaccessible directory. Every failure is a path-free
 /// [`RootRefusal`] that disables saving; there is no shared `/tmp` fallback.
 pub fn resolve_state_location(

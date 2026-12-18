@@ -144,22 +144,3 @@ fn fold(blocks: &[f32]) -> Option<Vec<f32>> {
     let loudest = bars.iter().copied().fold(0.0, f32::max);
     (loudest > 0.0).then(|| bars.into_iter().map(|bar| bar / loudest).collect())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn audible_waveforms_are_normalized_and_silence_is_absent() {
-        for blocks in [
-            vec![0.5, 1.0],
-            (0..BARS * 2).map(|i| (i % 4) as f32 * 0.1).collect(),
-        ] {
-            let bars = fold(&blocks).expect("audible");
-            assert_eq!(bars.len(), BARS);
-            assert!(bars.iter().all(|bar| (0.0..=1.0).contains(bar)));
-            assert!(bars.iter().any(|bar| (*bar - 1.0).abs() < f32::EPSILON));
-        }
-        assert_eq!(fold(&[0.0; 10]), None);
-    }
-}

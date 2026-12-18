@@ -18,6 +18,7 @@ impl MusicApp {
                 self.desktop_open_pending = false;
                 match result {
                     Ok(tracks) => {
+                        self.pending_playback_session = None;
                         let ids = self.absorb_scanned_tracks(tracks);
                         let play = self.update(Message::PlayTrackSet(ids));
                         let next = self.pump_desktop_paths();
@@ -40,7 +41,9 @@ impl MusicApp {
                 }
                 return self.drain_mpris_calls();
             }
-            Message::MprisConnectSettled(_) | Message::MprisLifecycleWake => {}
+            Message::AudioBootSettled(_)
+            | Message::MprisConnectSettled(_)
+            | Message::MprisLifecycleWake => {}
             Message::Theme(event) => {
                 let before = self.themes.theme_generation();
                 let task = self.themes.update(*event);

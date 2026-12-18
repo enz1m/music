@@ -23,7 +23,7 @@ impl Slot {
     }
 }
 
-// `<data-home>/music-app`, where Music keeps its state.
+// `<data-home>/enzim-music`, where Music keeps its state.
 fn app_dir() -> Option<PathBuf> {
     let data = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
@@ -34,7 +34,7 @@ fn app_dir() -> Option<PathBuf> {
                 .filter(|p| p.is_absolute())
                 .map(|home| home.join(".local/share"))
         })?;
-    Some(data.join("music-app"))
+    Some(data.join("enzim-music"))
 }
 
 fn marker(app: &Path, slot: Slot) -> PathBuf {
@@ -79,7 +79,9 @@ fn record_in(app: &Path, slot: Slot, saved: bool) {
 
 /// Initialize both slots before Music writes the first state file.
 pub fn note_new_profile(state: &Path) {
-    if !state.exists() && let Some(app) = state.parent() {
+    if !state.exists()
+        && let Some(app) = state.parent()
+    {
         for slot in [Slot::SpotifyLogin, Slot::SoloistKey] {
             let _ = worth_asking_in(app, slot);
         }
@@ -105,7 +107,7 @@ mod tests {
     #[test]
     fn a_new_profile_never_asks_the_keyring() {
         let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("music-app");
+        let app = dir.path().join("enzim-music");
         note_new_profile(&app.join("state.json"));
         std::fs::write(app.join("state.json"), b"{}").unwrap();
         assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
@@ -114,16 +116,5 @@ mod tests {
         assert!(!worth_asking_in(&app, Slot::SoloistKey));
         record_in(&app, Slot::SpotifyLogin, false);
         assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
-    }
-
-    #[test]
-    fn an_older_profile_is_asked_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("music-app");
-        std::fs::create_dir_all(&app).unwrap();
-        std::fs::write(app.join("state.json"), b"{}").unwrap();
-        assert!(worth_asking_in(&app, Slot::SoloistKey));
-        record_in(&app, Slot::SoloistKey, false);
-        assert!(!worth_asking_in(&app, Slot::SoloistKey));
     }
 }

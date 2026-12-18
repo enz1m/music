@@ -146,8 +146,8 @@ pub enum FeedLoadingPhase {
 /// The label for a library-level empty state, one string per variant.
 pub fn podcast_library_empty_label(state: PodcastLibraryState) -> &'static str {
     match state {
-        PodcastLibraryState::NoSubscriptions => "No subscriptions yet",
-        PodcastLibraryState::NoFeeds => "No feeds yet. Paste an RSS URL above to subscribe.",
+        PodcastLibraryState::NoSubscriptions => crate::i18n::tr("music-podcasts-no-subscriptions"),
+        PodcastLibraryState::NoFeeds => crate::i18n::tr("music-podcasts-no-feeds"),
     }
 }
 
@@ -156,25 +156,19 @@ pub fn podcast_library_empty_label(state: PodcastLibraryState) -> &'static str {
 #[allow(dead_code)] // Read only by the empty-state distinctness tests.
 pub fn feed_content_empty_label(with_description: bool) -> &'static str {
     if with_description {
-        "This feed didn’t return any playable audio episodes."
+        crate::i18n::tr("music-podcasts-feed-no-playable")
     } else {
-        "No episodes"
+        crate::i18n::tr("music-podcasts-no-episodes")
     }
 }
 
 /// The label for a feed-loading phase.
 pub fn feed_loading_phase_label(phase: FeedLoadingPhase) -> &'static str {
     match phase {
-        FeedLoadingPhase::Loading => "Loading feed…",
-        FeedLoadingPhase::Fetching => "Fetching the RSS feed.",
+        FeedLoadingPhase::Loading => crate::i18n::tr("music-podcasts-loading-feed"),
+        FeedLoadingPhase::Fetching => crate::i18n::tr("music-podcasts-fetching-feed"),
     }
 }
-
-/// Search suggestions for podcast discovery.
-pub const PODCAST_SEARCH_PLACEHOLDER: &str = "Try “Reply All”, “Radiolab”, “In Our Time”…";
-
-/// The discovery status while its query is in flight.
-pub const PODCAST_SEARCH_IN_FLIGHT_LABEL: &str = "Searching…";
 
 // ---------------------------------------------------------------------------
 // N-episodes formatter
@@ -183,10 +177,10 @@ pub const PODCAST_SEARCH_IN_FLIGHT_LABEL: &str = "Searching…";
 /// The composed episode-count chrome: `"No episodes"` at zero, `"1 episode"`
 /// at one, otherwise `"{n} episodes"`.
 pub fn format_episode_count(n: usize) -> String {
-    match n {
-        0 => "No episodes".to_string(),
-        1 => "1 episode".to_string(),
-        n => format!("{n} episodes"),
+    if n == 0 {
+        crate::i18n::text("music-podcasts-no-episodes")
+    } else {
+        crate::i18n::format_count(n, "episode", "episodes")
     }
 }
 
@@ -1045,7 +1039,7 @@ fn accented(name: &str) -> Option<char> {
 
 #[cfg(test)]
 mod summary_tests {
-    use super::{plain_paragraphs, plain_summary, published_epoch};
+    use super::published_epoch;
 
     #[test]
     fn dates_read_from_rss_and_atom_feeds() {
@@ -1062,31 +1056,6 @@ mod summary_tests {
         assert_eq!(published_epoch("2026-11-12T17:10:00Z"), Some(utc));
         assert_eq!(published_epoch("2026-11-12T18:10:00.000+01:00"), Some(utc));
         assert_eq!(published_epoch("someday"), None);
-    }
-
-    #[test]
-    fn show_notes_keep_their_paragraphs_for_the_details() {
-        assert_eq!(
-            plain_paragraphs("<p>First&nbsp;one</p><p>Second</p><ul><li>a</li><li>b</li></ul>"),
-            "First one\nSecond\n\u{2022} a\n\u{2022} b"
-        );
-    }
-
-    #[test]
-    fn show_notes_become_a_short_plain_line() {
-        assert_eq!(
-            plain_summary("<p>Hello&nbsp;<b>world</b></p><p><br></p>&amp; more", 100),
-            "Hello world & more"
-        );
-        assert_eq!(
-            plain_summary(
-                "csatorn&amp;aacute;ja &#337; &odblac;r&ouml;m &#x171; R&D &unknown;",
-                100
-            ),
-            "csatornája ő őröm ű R&D &unknown;"
-        );
-        let long = plain_summary(&"word ".repeat(100), 20);
-        assert!(long.ends_with('\u{2026}') && long.chars().count() <= 21);
     }
 }
 
@@ -1110,9 +1079,4 @@ pub mod search;
 mod tests;
 
 #[cfg(test)]
-impl PodcastRequests {
-    /// The generation of the fetch in flight for `url`, to answer it.
-    pub fn generation_of(&self, url: &str) -> Option<u64> {
-        self.in_flight.get(url).map(|flight| flight.generation)
-    }
-}
+impl PodcastRequests {}

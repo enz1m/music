@@ -33,7 +33,7 @@ impl TempDir {
     }
 
     fn state_file(&self) -> PathBuf {
-        self.0.join("music-app/state.json")
+        self.0.join("enzim-music/state.json")
     }
 }
 

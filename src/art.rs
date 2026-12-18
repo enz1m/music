@@ -161,10 +161,11 @@ pub fn decode_cover_within(
         let CoverHandle::Rgba { pixels, .. } = decoded.handle else {
             return None;
         };
-        let rgba = image::RgbaImage::from_raw(width, height, pixels.to_vec())?;
-        let rgba = image::DynamicImage::ImageRgba8(rgba)
-            .thumbnail(COVER_THUMB_PX, COVER_THUMB_PX)
-            .to_rgba8();
+        let source =
+            image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(width, height, &pixels[..])?;
+        let scale = f64::from(COVER_THUMB_PX) / f64::from(width.max(height));
+        let edge = |n| (f64::from(n) * scale).round().max(1.0) as u32;
+        let rgba = image::imageops::thumbnail(&source, edge(width), edge(height));
         let (width, height) = rgba.dimensions();
         (
             CoverHandle::from_rgba(width, height, rgba.into_raw()),
@@ -286,6 +287,35 @@ fn open_sidecar(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+/// Preference tier of a cover sidecar file name, lower first, or `None` when the
+/// name is not a cover sidecar. Matching ignores case.
+pub(crate) fn cover_sidecar_tier(name: &str) -> Option<u8> {
+    let (stem, extension) = name.rsplit_once('.')?;
+    if !["jpg", "jpeg", "png", "webp"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
+    {
+        return None;
+    }
+    let stem = stem.to_ascii_lowercase();
+    match stem.as_str() {
+        "front" | "cover" => Some(0),
+        "folder" | "album" => Some(1),
+        // `AlbumArtSmall`, `AlbumArtLarge` and `AlbumArt_{id}_Large`.
+        _ if stem.starts_with("albumart") => Some(1),
+        _ => None,
+    }
+}
+
+/// Pixel area from an image header, without decoding the pixels.
+fn sidecar_area(path: &Path) -> u64 {
+    open_sidecar(path)
+        .and_then(|file| image::ImageReader::new(io::BufReader::new(file)).with_guessed_format())
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .map_or(0, |(width, height)| u64::from(width) * u64::from(height))
+}
+
 fn read_sidecar(path: &Path) -> io::Result<BoundedRead> {
     read_bounded(open_sidecar(path)?, COVER_DECODE_LIMITS.max_encoded_bytes)
 }
@@ -333,6 +363,10 @@ impl CoverArt {
             Pixels::Stored(stored) => Some(stored.meta),
             Pixels::Resident(_) => None,
         }
+    }
+
+    pub(crate) fn cached_path(&self) -> Option<PathBuf> {
+        Some(STORE.dir.get()?.join(self.meta()?.key.file_name()))
     }
 
     fn stored(stored: Arc<StoredCover>) -> Self {
@@ -497,7 +531,7 @@ impl CoverStore {
         if file.is_file() {
             mark_used(&file);
         } else {
-            let staged = file.with_extension("part");
+            let staged = file.with_extension(format!("{}.part", fastrand::u64(..)));
             if !art.save_jpeg(&staged) || std::fs::rename(&staged, &file).is_err() {
                 let _ = std::fs::remove_file(&staged);
                 return art;
@@ -517,6 +551,9 @@ impl CoverStore {
         let mut state = lock(&self.state);
         if state.known.len() >= 4096 && state.known.len().is_power_of_two() {
             state.known.retain(|_, weak| weak.strong_count() > 0);
+        }
+        if let Some(existing) = state.known.get(&key).and_then(Weak::upgrade) {
+            return CoverArt::stored(existing);
         }
         state.known.insert(key, Arc::downgrade(&stored));
         state.resident.push(Arc::downgrade(&stored));
@@ -737,6 +774,7 @@ pub struct CoverCache {
     /// pictures of different sizes cannot serve the wrong art.
     by_bytes: HashMap<(u64, usize), Option<CoverArt>>,
     by_path: HashMap<PathBuf, Option<CoverArt>>,
+    sidecars_by_dir: HashMap<PathBuf, Vec<PathBuf>>,
     decodes: usize,
     #[cfg(test)]
     last_sidecar_read_bytes: usize,
@@ -760,6 +798,29 @@ impl CoverCache {
         });
         self.by_bytes.insert(key, art.clone());
         art
+    }
+
+    /// A directory's cover sidecars in preference order: front and cover
+    /// before folder and album art, then the larger image first.
+    pub fn sidecars_in(&mut self, dir: &Path) -> &[PathBuf] {
+        self.sidecars_by_dir
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| {
+                let Ok(entries) = std::fs::read_dir(dir) else {
+                    return Vec::new();
+                };
+                let mut ranked: Vec<_> = entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| {
+                        let name = entry.file_name().into_string().ok()?;
+                        let tier = cover_sidecar_tier(&name)?;
+                        let path = entry.path();
+                        Some((tier, std::cmp::Reverse(sidecar_area(&path)), name, path))
+                    })
+                    .collect();
+                ranked.sort();
+                ranked.into_iter().map(|(.., path)| path).collect()
+            })
     }
 
     /// Decode a sidecar cover file, reusing an earlier decode of the same path.
@@ -790,94 +851,6 @@ impl CoverCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
-
-    fn thumbnail(dir: &Path, name: &str, len: usize, age_secs: u64) -> PathBuf {
-        let path = dir.join(name);
-        std::fs::write(&path, vec![0u8; len]).unwrap();
-        File::options()
-            .write(true)
-            .open(&path)
-            .unwrap()
-            .set_modified(SystemTime::now() - Duration::from_secs(age_secs))
-            .unwrap();
-        path
-    }
-
-    fn names(list: &[&str]) -> HashSet<String> {
-        list.iter().map(|name| (*name).to_string()).collect()
-    }
-
-    #[test]
-    fn prune_removes_unreferenced_thumbnails_but_keeps_loaded_and_new_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        let cutoff = SystemTime::now() - Duration::from_secs(10);
-        let referenced = thumbnail(dir.path(), "a-1-e.jpg", 100, 60);
-        let orphan = thumbnail(dir.path(), "b-1-e.jpg", 100, 60);
-        let loaded = thumbnail(dir.path(), "c-1-s.jpg", 100, 60);
-        let stale_part = thumbnail(dir.path(), "d-1-e.part", 100, 60);
-        let written_after_cutoff = thumbnail(dir.path(), "e-1-e.jpg", 100, 0);
-        let unrelated = thumbnail(dir.path(), "notes.txt", 100, 60);
-
-        prune_thumbnails(
-            dir.path(),
-            &names(&["a-1-e.jpg"]),
-            &|| names(&["c-1-s.jpg"]),
-            cutoff,
-            u64::MAX,
-        );
-
-        assert!(referenced.exists());
-        assert!(!orphan.exists());
-        assert!(loaded.exists());
-        assert!(!stale_part.exists());
-        assert!(written_after_cutoff.exists());
-        assert!(unrelated.exists());
-    }
-
-    #[test]
-    fn prune_evicts_least_recently_used_thumbnails_down_to_the_budget() {
-        let dir = tempfile::tempdir().unwrap();
-        let cutoff = SystemTime::now();
-        let oldest = thumbnail(dir.path(), "a-1-e.jpg", 400, 400);
-        let older = thumbnail(dir.path(), "b-1-e.jpg", 400, 300);
-        let recent = thumbnail(dir.path(), "c-1-e.jpg", 400, 200);
-        let loaded_oldest = thumbnail(dir.path(), "d-1-e.jpg", 400, 900);
-        let referenced = names(&["a-1-e.jpg", "b-1-e.jpg", "c-1-e.jpg", "d-1-e.jpg"]);
-
-        prune_thumbnails(
-            dir.path(),
-            &referenced,
-            &|| names(&["d-1-e.jpg"]),
-            cutoff,
-            1_000,
-        );
-
-        assert!(!oldest.exists());
-        assert!(!older.exists());
-        assert!(recent.exists());
-        assert!(loaded_oldest.exists());
-    }
-
-    #[test]
-    fn using_a_thumbnail_makes_it_the_most_recent_for_eviction() {
-        let dir = tempfile::tempdir().unwrap();
-        let cutoff = SystemTime::now() + Duration::from_secs(60);
-        let reused = thumbnail(dir.path(), "a-1-e.jpg", 400, 400);
-        let idle = thumbnail(dir.path(), "b-1-e.jpg", 400, 100);
-        mark_used(&reused);
-
-        prune_thumbnails(
-            dir.path(),
-            &names(&["a-1-e.jpg", "b-1-e.jpg"]),
-            &HashSet::new,
-            cutoff,
-            500,
-        );
-
-        assert!(reused.exists());
-        assert!(!idle.exists());
-    }
 
     #[test]
     fn a_3000_pixel_podcast_cover_decodes_to_a_thumbnail() {

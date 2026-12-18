@@ -3,12 +3,12 @@ Type=Application
 Name=Music
 GenericName=Music
 Comment=Play local music, podcasts, and radio
-Exec=music-app %U
-TryExec=music-app
-Icon=io.github.enzui.Music
+Exec=enzim-music %U
+TryExec=enzim-music
+Icon=dev.enzim.Music
 Terminal=false
 StartupNotify=true
-StartupWMClass=io.github.enzui.Music
+StartupWMClass=dev.enzim.Music
 Categories=AudioVideo;Audio;Player;
 Keywords=music;audio;player;podcast;radio;playlist;
 

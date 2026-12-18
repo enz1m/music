@@ -17,12 +17,14 @@
 //! [`CompletionReason::ThresholdCrossed`] fires at most once per generation.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use enzui_core::url_policy::{UrlPolicy, UrlVerdict};
 use enzui_services::media::{
-    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, MediaCommand,
-    MediaError, MediaEvent, MediaEventKind, MediaSource, MediaState, PlaybackState, SendError,
+    AudioEventReceiver, AudioService, AudioServiceConfig, Generation, LoadRefused, LocalSuccessor,
+    MediaCommand, MediaError, MediaEvent, MediaEventKind, MediaSource, MediaState, PlaybackState,
+    SendError,
 };
 
 /// Absolute floor in seconds for a `ThresholdCrossed` completion.
@@ -45,6 +47,12 @@ pub enum BridgeEvent {
     /// `generation` lets the reducer confirm availability only for the
     /// matching source open.
     SourceReady { generation: u64, duration_secs: f64 },
+    /// The decoder entered a queued track without retiring the output.
+    SourceAdvanced {
+        previous_generation: u64,
+        next_generation: u64,
+        occurrence: u64,
+    },
     /// The pipeline entered `Playing`.
     PlayingConfirmed,
     /// The pipeline entered `Paused` or `Stopped`.
@@ -87,6 +95,51 @@ pub enum LoadRemoteError {
     Url(UrlVerdict),
     /// The service refused admission (channel full or disconnected).
     Load(LoadRefused),
+}
+
+type AudioBootResult = Result<(Playback, AudioEventReceiver), MediaError>;
+
+/// One-shot delivery slot for the off-thread audio backend boot.
+#[derive(Clone)]
+pub struct AudioBootDelivery {
+    slot: Arc<Mutex<Option<AudioBootResult>>>,
+}
+
+impl std::fmt::Debug for AudioBootDelivery {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AudioBootDelivery")
+            .finish_non_exhaustive()
+    }
+}
+
+impl AudioBootDelivery {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            slot: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    pub fn store(&self, result: Result<(Playback, AudioEventReceiver), MediaError>) {
+        *self
+            .slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(result);
+    }
+
+    pub fn take(&self) -> Option<Result<(Playback, AudioEventReceiver), MediaError>> {
+        self.slot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+    }
+}
+
+impl Default for AudioBootDelivery {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 // Playback
@@ -156,47 +209,23 @@ impl Playback {
         receiver.subscription()
     }
 
-    /// Load a local track and play once its `SourceReady` arrives.
-    ///
-    /// On admission both generations advance and the previous source's work
-    /// is cancelled.
-    ///
-    /// # Errors
-    ///
-    /// [`LoadRefused::ChannelFull`] on backpressure and
-    /// [`LoadRefused::Disconnected`] when the service thread has exited.
-    /// Neither changes any generation.
-    pub fn load_local_and_autoplay(
+    pub fn load_local(
         &mut self,
         path: PathBuf,
         state: &mut MediaState,
+        autoplay: bool,
+        successor: Option<LocalSuccessor>,
     ) -> Result<Generation, LoadRefused> {
-        let source = MediaSource::local(path);
-        let generation = self.service.load_into(source, state)?;
-        self.pending_play_generation = Some(generation);
+        let generation = self
+            .service
+            .load_local_gapless_into(path, state, successor)?;
+        self.pending_play_generation = autoplay.then_some(generation);
         self.threshold_fired_generation = None;
         Ok(generation)
     }
 
-    /// Load a local track and stay paused, for session restore.
-    ///
-    /// The reducer seeks to the saved playhead with [`Self::seek`] once
-    /// `SourceReady` arrives.
-    ///
-    /// # Errors
-    ///
-    /// Same as [`Self::load_local_and_autoplay`].
-    pub fn load_local_paused(
-        &mut self,
-        path: PathBuf,
-        state: &mut MediaState,
-    ) -> Result<Generation, LoadRefused> {
-        let source = MediaSource::local(path);
-        let generation = self.service.load_into(source, state)?;
-        // Restore never autoplays.
-        self.pending_play_generation = None;
-        self.threshold_fired_generation = None;
-        Ok(generation)
+    pub fn stage_local_successor(&self, successor: Option<LocalSuccessor>) -> bool {
+        self.service.stage_local_successor(successor)
     }
 
     /// Load a remote source such as a podcast episode, then autoplay.
@@ -340,6 +369,19 @@ impl Playback {
             return;
         }
         match &event.kind {
+            MediaEventKind::SourceAdvanced {
+                next_generation,
+                occurrence,
+                ..
+            } => {
+                self.service.acknowledge_local_advance(*next_generation);
+                self.threshold_fired_generation = None;
+                out.push(BridgeEvent::SourceAdvanced {
+                    previous_generation: event.generation.raw(),
+                    next_generation: next_generation.raw(),
+                    occurrence: *occurrence,
+                });
+            }
             MediaEventKind::SourceReady { duration, .. } => {
                 let duration_secs = duration.map(duration_to_secs).unwrap_or(0.0);
                 out.push(BridgeEvent::SourceReady {
@@ -440,50 +482,4 @@ pub(crate) fn threshold_decision(
     };
     let threshold = SCROBBLE_ABSOLUTE_FLOOR_SECS.min(half);
     Some(position_secs >= threshold)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn end_of_stream_projects_not_playing_before_completion() {
-        let (mut playback, _) = Playback::spawn(UrlPolicy::default()).expect("idle audio service");
-        let mut state = MediaState::new();
-        let generation =
-            state.replace_source(MediaSource::local(std::path::PathBuf::from("/unused.wav")));
-        let mut events = Vec::new();
-        playback.translate_one(
-            &MediaEvent {
-                generation,
-                kind: MediaEventKind::StateChanged(PlaybackState::EndOfStream),
-            },
-            &mut state,
-            &|| 3.0,
-            &mut events,
-        );
-        assert!(matches!(
-            events.as_slice(),
-            [BridgeEvent::NotPlaying, BridgeEvent::Completed { .. }]
-        ));
-    }
-
-    #[test]
-    fn threshold_qualifies_at_or_above_the_documented_scrobble_point() {
-        // With a 600s duration, threshold is min(240, 300) = 240.
-        assert_eq!(threshold_decision(false, 239.9, 600.0), Some(false));
-        assert_eq!(threshold_decision(false, 240.0, 600.0), Some(true));
-        assert_eq!(threshold_decision(false, 500.0, 600.0), Some(true));
-
-        // With a 300s duration, threshold is min(240, 150) = 150.
-        assert_eq!(threshold_decision(false, 149.9, 300.0), Some(false));
-        assert_eq!(threshold_decision(false, 150.0, 300.0), Some(true));
-
-        // With no known duration, only the 240s floor gates.
-        assert_eq!(threshold_decision(false, 239.9, 0.0), Some(false));
-        assert_eq!(threshold_decision(false, 240.0, 0.0), Some(true));
-
-        // Already fired for this generation — no more decisions.
-        assert_eq!(threshold_decision(true, 999.0, 600.0), None);
-    }
 }

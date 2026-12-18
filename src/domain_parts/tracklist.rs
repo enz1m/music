@@ -113,22 +113,6 @@ pub enum TrackAvailability {
     Unverified,
 }
 
-/// The bounded, stable disclosure text for a missing source.
-///
-/// Never interpolates a path, so no music path leaks into screenshots.
-pub const TRACK_MISSING_DISCLOSURE: &str =
-    "This track's file is missing. Rescan to restore it, or remove it from the library.";
-/// The bounded, stable disclosure text for an undecodable source.
-pub const TRACK_UNDECODABLE_DISCLOSURE: &str =
-    "This track can't be played — its file couldn't be read. Rescan after fixing it, or remove it.";
-/// The bounded, stable disclosure text for an unverified source.
-pub const TRACK_UNVERIFIED_DISCLOSURE: &str =
-    "This track hasn't been verified yet. Rescan the library to check it.";
-/// The bounded, stable disclosure text for a not-yet-verified (freshly
-/// restored) source. It is not healthy until a completed scan proves it
-/// present, so it reads `Checking` rather than playing.
-pub const TRACK_CHECKING_DISCLOSURE: &str =
-    "Checking this track — it will be playable once the library scan confirms it.";
 /// The bounded, terminal disclosure shown once when the session's availability
 /// generation counter is exhausted. No further scan/backend decision is
 /// admitted and local playback is refused until the app is restarted; a rescan
@@ -188,10 +172,14 @@ impl TrackAvailability {
     pub fn disclosure(self) -> Option<&'static str> {
         match self {
             TrackAvailability::Present => None,
-            TrackAvailability::Unknown => Some(TRACK_CHECKING_DISCLOSURE),
-            TrackAvailability::Missing => Some(TRACK_MISSING_DISCLOSURE),
-            TrackAvailability::Undecodable => Some(TRACK_UNDECODABLE_DISCLOSURE),
-            TrackAvailability::Unverified => Some(TRACK_UNVERIFIED_DISCLOSURE),
+            TrackAvailability::Unknown => Some(crate::i18n::tr("music-track-checking-disclosure")),
+            TrackAvailability::Missing => Some(crate::i18n::tr("music-track-missing-disclosure")),
+            TrackAvailability::Undecodable => {
+                Some(crate::i18n::tr("music-track-undecodable-disclosure"))
+            }
+            TrackAvailability::Unverified => {
+                Some(crate::i18n::tr("music-track-unverified-disclosure"))
+            }
         }
     }
 
@@ -201,10 +189,10 @@ impl TrackAvailability {
     pub fn badge_label(self) -> Option<&'static str> {
         match self {
             TrackAvailability::Present => None,
-            TrackAvailability::Unknown => Some("Checking"),
-            TrackAvailability::Missing => Some("Missing"),
-            TrackAvailability::Undecodable => Some("Unplayable"),
-            TrackAvailability::Unverified => Some("Unverified"),
+            TrackAvailability::Unknown => Some(crate::i18n::tr("music-badge-checking")),
+            TrackAvailability::Missing => Some(crate::i18n::tr("music-badge-missing")),
+            TrackAvailability::Undecodable => Some(crate::i18n::tr("music-badge-unplayable")),
+            TrackAvailability::Unverified => Some(crate::i18n::tr("music-badge-unverified")),
         }
     }
 }
@@ -223,6 +211,7 @@ pub struct AvailabilityRecord {
 /// row.
 #[derive(Clone, Debug, Default)]
 pub struct AvailabilityAuthority {
+    pub(crate) revision: u64,
     entries: HashMap<PathBuf, AvailabilityRecord>,
 }
 
@@ -245,6 +234,9 @@ impl AvailabilityAuthority {
                 return false;
             }
         }
+        if self.state(&path).is_present() != state.is_present() {
+            self.revision = self.revision.wrapping_add(1);
+        }
         self.entries
             .insert(path, AvailabilityRecord { state, generation });
         true
@@ -253,7 +245,9 @@ impl AvailabilityAuthority {
     /// Forget the decision for `path` when its row is removed, so a re-add
     /// starts from [`TrackAvailability::Unknown`].
     pub fn forget(&mut self, path: &std::path::Path) {
-        self.entries.remove(path);
+        if self.entries.remove(path).is_some() {
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 }
 

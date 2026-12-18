@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <component type="desktop-application">
-  <id>io.github.enzui.Music</id>
+  <id>dev.enzim.Music</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Music</name>
@@ -18,11 +18,11 @@
       <li>Search Spotify and control playback on a Spotify Connect device.</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.enzui.Music.desktop</launchable>
+  <launchable type="desktop-id">dev.enzim.Music.desktop</launchable>
   <provides>
-    <binary>music-app</binary>
+    <binary>enzim-music</binary>
   </provides>
-  <icon type="stock">io.github.enzui.Music</icon>
+  <icon type="stock">dev.enzim.Music</icon>
   <categories>
     <category>AudioVideo</category>
     <category>Audio</category>
@@ -37,7 +37,7 @@
     <keyword>playlist</keyword>
   </keywords>
   <content_rating type="oars-1.1" />
-  <developer id="io.github.enzui">
+  <developer id="dev.enzim">
     <name>enzUI contributors</name>
   </developer>
   <url type="homepage">https://github.com/enz1m/music</url>
@@ -48,6 +48,30 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.16" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
+    <release version="0.2.15" date="2026-12-16"><description><p>The app command is now enzim-music, and integration with the desktop uses the dev.enzim service names.</p></description></release>
+    <release version="0.2.14" date="2026-12-15"><description><p>The app ID is now dev.enzim.Music.</p></description></release>
+    <release version="0.2.13" date="2026-12-13">
+      <description><p>The titlebar fade is shorter. Create a playlist and subscribe to a feed directly in the text field.</p></description>
+    </release>
+    <release version="0.2.12" date="2026-12-12">
+      <description><p>Rescan music folders when drives connect or disconnect.</p></description>
+    </release>
+    <release version="0.2.11" date="2026-12-12">
+      <description><p>Library scans take about half as long and show progress, and search and long song lists stay responsive. Scrolling long lists reuses the rows already on screen, software rendering skips hidden work, and keyboard focus stays visible on selected rows and highlighted cards.</p></description>
+    </release>
+    <release version="0.2.10" date="2026-12-12">
+      <description><p>Opens faster and uses less memory.</p></description>
+    </release>
+    <release version="0.2.9" date="2026-12-10">
+      <description><p>Interface and accessibility improvements.</p></description>
+    </release>
+    <release version="0.2.8" date="2026-12-09">
+      <description><p>Large libraries stay up to date, more cover filenames and ReplayGain tags are recognized, and playback resumes from the saved position. Desktop controls show the current track and stay available after an audio device disconnects. Continuous playback advances the queue. Cover art refreshes when cover files change.</p></description>
+    </release>
+    <release version="0.2.7" date="2026-12-06">
+      <description><p>Music is now available in 10 languages and opens faster. Menus, labels and keyboard shortcuts read more clearly.</p></description>
+    </release>
     <release version="0.2.6" date="2026-12-02">
       <description><p>The Flatpak follows your system theme.</p></description>
     </release>
