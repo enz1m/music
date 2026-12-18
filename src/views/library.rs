@@ -142,13 +142,8 @@ pub(super) fn visible_albums(library: &Library, filter: LibraryFilter) -> Vec<u6
     if let LibraryFilter::Artist(aid) = filter
         && let Some(artist) = library.artist(aid)
     {
-        ids.retain(|id| {
-            library
-                .albums
-                .iter()
-                .find(|a| a.id == *id)
-                .is_some_and(|a| a.track_ids.iter().any(|t| artist.track_ids.contains(t)))
-        });
+        let album_ids: std::collections::HashSet<_> = artist.album_ids.iter().copied().collect();
+        ids.retain(|id| album_ids.contains(id));
     }
     // The genre domain already carries `album_ids`, so narrowing is a retain.
     if let LibraryFilter::Genre(gid) = filter
