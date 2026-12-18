@@ -2,6 +2,8 @@
 
 Play local music, podcasts, internet radio, and Spotify. Built with [enzUI](https://github.com/enz1m/enzui).
 
+[Music on enzim.dev](https://enzim.dev/apps/music)
+
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Music playing an album in light mode"></a><br><sub>Album playback · light</sub></td>
