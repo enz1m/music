@@ -442,3 +442,15 @@ music-detail-channels =
         [one] { $count } channel
        *[other] { $count } channels
     }
+
+music-import-podcast-subscriptions = Import podcast subscriptions
+music-export-podcast-subscriptions = Export podcast subscriptions
+music-spotify-search-placeholder = Search Spotify
+music-spotify-settings = Spotify settings
+music-spotify-account = Account
+music-spotify-this-computer-desc = Spotify plays on computers only through its own player, Soloist. Spotify Premium is required.
+music-spotify-lyrics = Lyrics
+music-spotify-add-to-queue = Add to queue
+music-spotify-go-to-album = Go to album
+music-spotify-open-in-spotify = Open in Spotify
+music-import-a-playlist = Import a playlist

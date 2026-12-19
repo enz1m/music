@@ -72,7 +72,7 @@ impl OpmlTransfer {
             return Err(unavailable());
         }
         let options = ChooserOptions::new()
-            .title("Import podcast subscriptions")
+            .title(crate::i18n::text("music-import-podcast-subscriptions"))
             .current_filter(FileFilter::extensions(
                 "OPML subscription lists",
                 ["opml", "xml"],
@@ -100,7 +100,7 @@ impl OpmlTransfer {
             return Err(unavailable());
         }
         let options = ChooserOptions::new()
-            .title("Export podcast subscriptions")
+            .title(crate::i18n::text("music-export-podcast-subscriptions"))
             .current_name("Podcasts.opml".to_owned())
             .filter(FileFilter::extensions("OPML subscription lists", ["opml"]));
         let backend = self.backend.as_deref_mut().ok_or_else(unavailable)?;

@@ -243,7 +243,7 @@ impl PlaylistTransfer {
             .next_generation()
             .ok_or(StartRefusal::GenerationsExhausted)?;
         let options = ChooserOptions::new()
-            .title("Import a playlist")
+            .title(crate::i18n::text("music-import-a-playlist"))
             .current_filter(FileFilter::extensions("Playlists", ["m3u", "m3u8", "pls"]));
         if !self.ensure_backend() {
             return Err(StartRefusal::Import(PortalOutcome::Unavailable));
@@ -273,7 +273,7 @@ impl PlaylistTransfer {
             .next_generation()
             .ok_or(StartRefusal::GenerationsExhausted)?;
         let options = ChooserOptions::new()
-            .title("Export playlist")
+            .title(crate::i18n::text("music-export-playlist"))
             .current_name(suggested_name)
             .filter(FileFilter::extensions("Playlists", ["m3u8", "m3u", "pls"]));
         if !self.ensure_backend() {
