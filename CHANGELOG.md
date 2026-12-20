@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.18
+
+- Open About in Settings to see the app version, licence, website and source code.
+
 ## 0.2.17
 
 - This update includes enzUI support for clearing search fields and more even borders around full-width content.

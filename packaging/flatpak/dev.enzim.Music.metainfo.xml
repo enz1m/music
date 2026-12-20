@@ -48,6 +48,7 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.18" date="2026-12-20"><description><p>Open About in Settings to see the app version, licence, website and source code.</p></description></release>
     <release version="0.2.17" date="2026-12-20"><description><p>This update includes enzUI support for clearing search fields and more even borders around full-width content.</p></description></release>
     <release version="0.2.16" date="2026-12-16"><description><p>Screen readers can now see and read the app.</p></description></release>
     <release version="0.2.15" date="2026-12-16"><description><p>The app command is now enzim-music, and integration with the desktop uses the dev.enzim service names.</p></description></release>
