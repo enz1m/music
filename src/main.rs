@@ -2,6 +2,7 @@
 
 #![deny(unconditional_recursion)]
 
+mod about;
 mod art;
 mod audio;
 mod audio_processing;

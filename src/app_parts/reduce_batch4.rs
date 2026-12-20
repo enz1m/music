@@ -39,6 +39,9 @@ impl MusicApp {
             Message::PlaybackPreferencesExitSettled(key) => {
                 self.rg_presentation.finish_exit(key);
             }
+            Message::AboutLink(link) => {
+                link.open();
+            }
             Message::SelectSettingsPage(page) => {
                 self.settings_page = page;
                 self.settings_page_open = true;

@@ -4,6 +4,7 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    AboutLink(enzui_widgets::about_dialog::AboutLink),
     DesktopWake,
     DesktopFilesOpened(Result<Vec<domain::Track>, String>),
     Theme(Box<ThemeEvent>),

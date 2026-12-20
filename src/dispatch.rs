@@ -114,6 +114,7 @@ impl MusicApp {
             | Message::RgSetPreamp(..)
             | Message::RgSetPreventClip(..)
             | Message::OpenLibraryPreferences
+            | Message::AboutLink(_)
             | Message::SelectSettingsPage(..)
             | Message::SettingsStackedBack
             | Message::RgModeMenu(..)

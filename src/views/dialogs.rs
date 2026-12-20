@@ -827,6 +827,10 @@ fn preferences_overlay_paged<'a>(
                 None => Space::new().into(),
             },
         )
+        .page_lazy(
+            enzui_widgets::about_dialog::about_page().icon("info"),
+            || crate::about::INFO.page(Message::AboutLink),
+        )
         .selected(pages.selected)
         .on_select(Message::SelectSettingsPage)
         .stacked_navigation(pages.drilled_in, Message::SettingsStackedBack)

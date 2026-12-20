@@ -167,6 +167,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::RgSetPreamp(..) => "RgSetPreamp",
             Self::RgSetPreventClip(..) => "RgSetPreventClip",
             Self::OpenLibraryPreferences => "OpenLibraryPreferences",
+            Self::AboutLink(_) => "AboutLink",
             Self::SelectSettingsPage(..) => "SelectSettingsPage",
             Self::SettingsStackedBack => "SettingsStackedBack",
             Self::RgModeMenu(..) => "RgModeMenu",
