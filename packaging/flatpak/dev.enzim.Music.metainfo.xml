@@ -48,6 +48,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.20" date="2026-12-20">
+      <description><p>Add headless Assistant controls to search, play, pause, skip, and queue tracks.</p></description>
+    </release>
     <release version="0.2.19" date="2026-12-20">
       <description><p>Correct Indonesian and Japanese plural forms in Music.</p></description>
     </release>

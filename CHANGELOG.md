@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.20 — 2026-12-20
+
+- Add headless Assistant controls to search, play, pause, skip, and queue tracks.
+
 ## 0.2.19 — 2026-12-20
 
 - Correct Indonesian and Japanese plural forms in Music.
