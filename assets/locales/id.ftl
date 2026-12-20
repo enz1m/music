@@ -169,20 +169,20 @@ music-count-playlists = { $count ->
 music-count-stations = { $count ->
         [0]Tidak ada stasiun
         [one]1 stasiun
-       *[other]
+       *[other]{ $count } stasiun
     }
 music-count-episodes = { $count ->
         [0]Tidak ada episode
         [one]1 episode
-       *[other]
+       *[other]{ $count } episode
     }
 music-count-podcasts = { $count ->
-        [0]
+        [0]Tidak ada podcast
         [one]1 podcast
        *[other]{ $count } podcast
     }
 music-count-songs = { $count ->
-        [0]
+        [0]Tidak ada lagu
         [one]1 lagu
        *[other]{ $count } lagu
     }

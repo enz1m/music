@@ -439,7 +439,7 @@ music-detail-format = フォーマット
 music-detail-file = ファイル
 music-detail-channels =
     { $count ->
-        [one]
+        [one]{ $count } チャンネル
        *[other]{ $count } チャンネル
     }
 
