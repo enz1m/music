@@ -415,7 +415,10 @@ impl BackgroundApp for Background {
             BgMsg::TaskRefused => Task::none(),
             #[cfg(test)]
             BgMsg::TestNowPlaying => {
-                let (task, reply) = self.app.apply_center_call(CenterCall::NowPlaying);
+                let (task, reply) = self.app.apply_center_call(CenterCall::SearchTracks {
+                    query: Some("Horizon".to_owned()),
+                    limit: 10,
+                });
                 self.test_reply = Some(reply);
                 task.map(|m| BgMsg::App(Box::new(m)))
             }
@@ -537,7 +540,8 @@ mod tests {
     #[test]
     fn background_worker_delivers_tasks_serves_call_and_exits_on_idle() {
         let tasks = Arc::new(TaskHost::spawn().expect("task host"));
-        let (app, boot) = MusicApp::boot_persisting();
+        let (mut app, boot) = MusicApp::boot_persisting();
+        app.seed_demo_library();
         let check = Task::perform(async {}, |()| BgMsg::TestNowPlaying);
         let exit = run_background_loop(
             Background {
@@ -558,8 +562,12 @@ mod tests {
         let reply = bg
             .test_reply
             .expect("call delivered via task subscription")
-            .expect("now_playing succeeded");
-        assert_eq!(reply["playing"], false);
+            .expect("search_tracks succeeded");
+        let tracks = reply["tracks"].as_array().expect("tracks array");
+        assert!(!tracks.is_empty(), "seeded tracks must be returned");
+        assert!(tracks
+            .iter()
+            .any(|t| t["artist"] == "Horizon Collective"));
         assert!(!tasks.has_work());
     }
 }
