@@ -10,6 +10,8 @@
   "command": "enzim-music",
   "finish-args": [
     "--socket=wayland",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Music.credential.json:ro",
     "--talk-name=org.a11y.Bus",
     "--device=dri",
     "--share=network",
@@ -26,8 +28,10 @@
       "name": "music",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-music",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-music",
         "install -Dm755 target/release/enzim-music /app/bin/enzim-music",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-music --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Music.json",
         "install -Dm644 assets/dev.enzim.Music.desktop /app/share/applications/dev.enzim.Music.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Music.metainfo.xml /app/share/metainfo/dev.enzim.Music.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Music.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Music.svg",

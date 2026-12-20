@@ -981,6 +981,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "enzim-music"
+version = "0.2.19"
+dependencies = [
+ "curl",
+ "directories",
+ "enzui-agent",
+ "enzui-core",
+ "enzui-resources",
+ "enzui-services",
+ "enzui-theme",
+ "enzui-widgets",
+ "fastrand",
+ "gstreamer",
+ "gstreamer-app",
+ "iced",
+ "iced_renderer",
+ "iced_test",
+ "image",
+ "libc",
+ "lofty",
+ "quick-xml",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tungstenite",
+ "url",
+ "walkdir",
+]
+
+[[package]]
 name = "enzui-agent"
 version = "0.3.0-alpha.1"
 source = "git+https://github.com/enz1m/enzui.git?rev=104ac90372cb9613db43e5eed362095d21d7cf70#104ac90372cb9613db43e5eed362095d21d7cf70"
@@ -989,9 +1021,11 @@ dependencies = [
  "enzui-security",
  "hex",
  "iced_futures",
+ "iced_runtime",
  "log",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -2940,38 +2974,6 @@ dependencies = [
  "web-sys",
  "windows",
  "zbus",
-]
-
-[[package]]
-name = "enzim-music"
-version = "0.2.19"
-dependencies = [
- "curl",
- "directories",
- "enzui-agent",
- "enzui-core",
- "enzui-resources",
- "enzui-services",
- "enzui-theme",
- "enzui-widgets",
- "fastrand",
- "gstreamer",
- "gstreamer-app",
- "iced",
- "iced_renderer",
- "iced_test",
- "image",
- "libc",
- "lofty",
- "quick-xml",
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tungstenite",
- "url",
- "walkdir",
 ]
 
 [[package]]
