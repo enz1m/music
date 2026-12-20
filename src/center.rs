@@ -412,7 +412,7 @@ impl BackgroundApp for Background {
                         .app
                         .desktop_instance
                         .as_mut()
-                        .is_some_and(|inst| !inst.drain(None).0.is_empty())
+                        .is_some_and(|inst| !inst.drain::<()>(None).0.is_empty())
                     {
                         self.present = true;
                     }
