@@ -408,7 +408,15 @@ impl BackgroundApp for Background {
         match message {
             BgMsg::App(msg) => {
                 if matches!(*msg, Message::DesktopWake) {
-                    self.present = true;
+                    if self
+                        .app
+                        .desktop_instance
+                        .as_mut()
+                        .is_some_and(|inst| !inst.drain(None).0.is_empty())
+                    {
+                        self.present = true;
+                    }
+                    return Task::none();
                 }
                 self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)))
             }
