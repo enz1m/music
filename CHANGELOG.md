@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.19 — 2026-12-20
+
+- Correct Indonesian and Japanese plural forms in Music.
+
 ## 0.2.18
 
 - Open About in Settings to see the app version, licence, website and source code.
