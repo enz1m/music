@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.21 — 2026-12-20
+
+- Keep headless Assistant background worker headless on empty startup single-instance wake.
+
 ## 0.2.20 — 2026-12-20
 
 - Add headless Assistant controls to search, play, pause, skip, and queue tracks.
