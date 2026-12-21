@@ -186,6 +186,7 @@ impl MusicApp {
             seek_dragging: false,
             seek_preview: None,
             seek_settle_until: None,
+            sought_while_ended: false,
             folder_failure: None,
             hidden_notices: Vec::new(),
             context_menu: None,

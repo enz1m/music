@@ -263,6 +263,7 @@ impl MusicApp {
     /// Without an audio backend it does nothing. Streams are not gated here.
     pub(crate) fn route_local_track_to_audio(&mut self, track_id: u64, autoplay: bool) {
         self.sleep_pause_pending = false;
+        self.sought_while_ended = false;
         if self.availability_exhausted || !self.library.is_present(track_id) {
             return;
         }

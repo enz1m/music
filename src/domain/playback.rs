@@ -497,6 +497,32 @@ impl PlaybackState {
         self.playing = true;
     }
 
+    /// Seed the queue with `ids` and start playback at `start_id`.
+    ///
+    /// Returns `false` if `start_id` is absent or the queue entry id counter
+    /// is exhausted before any entry can be enqueued.
+    pub fn seed_queue_at(&mut self, ids: &[u64], start_id: u64, lib: &Library) -> bool {
+        let Some(pos) = ids.iter().position(|&id| id == start_id) else {
+            return false;
+        };
+        let slice = if pos >= MAX_QUEUE_ENTRIES {
+            &ids[pos..]
+        } else {
+            ids
+        };
+        self.reset_queue_from_ids(slice);
+        let Some(actual_pos) = self.queue.iter().position(|&id| id == start_id) else {
+            return false;
+        };
+        self.queue_index = actual_pos;
+        if self.shuffle {
+            self.shuffle_queue_from(actual_pos.saturating_add(1));
+        }
+        self.load_current_track(start_id, lib);
+        self.playing = true;
+        true
+    }
+
     /// Remove the entry at `queue_pos`; when it was current, the next entry
     /// becomes current.
     pub fn remove_from_queue(&mut self, queue_pos: usize, lib: &Library) {

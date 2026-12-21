@@ -519,11 +519,12 @@ impl MusicApp {
             });
         if self.audio.is_some() && reload {
             if let Some(id) = self.playback.current_track_id {
-                let resume = if ended {
+                let resume = if ended && !self.sought_while_ended {
                     0.0
                 } else {
                     self.playback.position_secs
                 };
+                self.sought_while_ended = false;
                 self.playback.load_current_track(id, &self.library);
                 self.playback.position_secs = resume;
                 self.route_local_track_to_audio(id, true);
@@ -591,6 +592,18 @@ impl MusicApp {
     }
 
     pub(crate) fn request_seek(&mut self, position: std::time::Duration) {
+        if self.media.snapshot().playback.is_terminal() {
+            let mut secs = position.as_secs_f64().max(0.0);
+            if self.playback.duration_secs > 0.0 {
+                secs = secs.min(self.playback.duration_secs);
+            }
+            self.playback.position_secs = secs;
+            self.seek_preview = None;
+            self.seek_settle_until = None;
+            self.sought_while_ended = true;
+            self.mark_persistence_dirty();
+            return;
+        }
         if let Some(track_id) = self.playback.current_track_id
             && self
                 .audio

@@ -116,7 +116,45 @@ impl MusicApp {
                 if self.refuse_unplayable_activation(id) {
                     return Task::none();
                 }
-                if !self.playback.play_track(id, &self.library) {
+                let context_ids: Option<Vec<u64>> = match (self.current_view, self.filter) {
+                    (View::Home, _) => {
+                        let mut proj = self.home_projection.borrow_mut();
+                        let ids = &proj
+                            .get(&self.library, self.sort_mode, self.filter)
+                            .ids;
+                        ids.contains(&id).then(|| ids.clone())
+                    }
+                    (View::Albums, LibraryFilter::Album(aid)) => self
+                        .library
+                        .album(aid)
+                        .filter(|album| album.track_ids.contains(&id))
+                        .map(|album| album.track_ids.clone()),
+                    (View::Playlist, LibraryFilter::Playlist(pid)) => self
+                        .library
+                        .playlists
+                        .iter()
+                        .find(|pl| pl.id == pid && pl.track_ids.contains(&id))
+                        .map(|pl| pl.track_ids.clone()),
+                    (View::Search, _) => {
+                        let results = self.library.search(&self.search_query);
+                        results.tracks.contains(&id).then_some(results.tracks)
+                    }
+                    _ => None,
+                };
+                let started = if let Some(ids) = context_ids {
+                    let playable: Vec<u64> = ids
+                        .into_iter()
+                        .filter(|&tid| self.library.is_playable_now(tid))
+                        .collect();
+                    if playable.len() > 1 && playable.contains(&id) {
+                        self.playback.seed_queue_at(&playable, id, &self.library)
+                    } else {
+                        self.playback.play_track(id, &self.library)
+                    }
+                } else {
+                    self.playback.play_track(id, &self.library)
+                };
+                if !started {
                     // A full queue / exhausted id counter refuses before
                     // mutating; disclose it and route nothing.
                     self.post_folder_status(domain::QUEUE_FULL_DISCLOSURE, ToastTone::Warning);

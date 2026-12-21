@@ -198,3 +198,58 @@ fn distinct_playlist_ids_load_and_publish_as_a_positive_control() {
         "the positive control leaves its input fixture untouched"
     );
 }
+
+
+#[test]
+fn clicking_song_in_songs_list_queues_remaining_tracks() {
+    let dir = TempDir::new("play-context-queue");
+    let path = dir.state_file();
+    let mut app = app_at(&path);
+    let _ = app.update_inner(Message::ScanComplete(vec![
+        track("/fixture/01-alpha.flac", 24),
+        track("/fixture/02-beta.flac", 30),
+        track("/fixture/03-gamma.flac", 45),
+    ]));
+    assert_eq!(app.library.track_order.len(), 3);
+    let ids = app.home_projection.borrow_mut().get(&app.library, app.sort_mode, app.filter).ids.clone();
+    assert_eq!(ids.len(), 3);
+
+    let _ = app.update_inner(Message::PlayTrack(ids[0]));
+    assert_eq!(app.playback.queue, ids);
+    assert_eq!(app.playback.queue_index, 0);
+    assert_eq!(app.playback.current_track_id, Some(ids[0]));
+
+    let _ = app.update_inner(Message::NextTrack);
+    assert_eq!(app.playback.queue_index, 1);
+    assert_eq!(app.playback.current_track_id, Some(ids[1]));
+}
+
+#[test]
+fn seek_after_ended_track_preserves_position_for_play() {
+    let dir = TempDir::new("seek-after-ended");
+    let path = dir.state_file();
+    let mut app = app_at(&path);
+    let _ = app.update_inner(Message::ScanComplete(vec![track("/fixture/01-alpha.flac", 24)]));
+    let id = app.library.track_order[0];
+    let _ = app.update_inner(Message::PlayTrack(id));
+    app.playback.duration_secs = 24.0;
+
+    // Simulate track reaching terminal EndOfStream state in media snapshot
+    let generation = app.media.generation();
+    app.media.apply(&enzui_services::media::MediaEvent {
+        generation,
+        kind: enzui_services::media::MediaEventKind::StateChanged(
+            enzui_core::media::PlaybackState::EndOfStream,
+        ),
+    });
+    app.playback.playing = false;
+
+    let _ = app.update_inner(Message::Seek(15.0));
+    assert!((app.playback.position_secs - 15.0).abs() < 0.01);
+    assert!(app.sought_while_ended);
+
+    // Without an audio backend, TogglePlayPause resumes at the sought position.
+    let _ = app.update_inner(Message::TogglePlayPause);
+    assert!(app.playback.playing);
+    assert!((app.playback.position_secs - 15.0).abs() < 0.01);
+}

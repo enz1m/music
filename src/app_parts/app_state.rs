@@ -271,6 +271,8 @@ pub(crate) struct MusicApp {
     /// After a drag's seek, until when the preview holds while playback
     /// catches up with it.
     pub(crate) seek_settle_until: Option<std::time::Instant>,
+    /// True after the user explicitly sought while the current track was in a terminal state.
+    pub(crate) sought_while_ended: bool,
     /// The persistent folder-chooser failure, if any.
     ///
     /// Portal failures are standing host facts, so they show as a dismissible
