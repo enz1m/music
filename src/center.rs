@@ -383,74 +383,98 @@ impl MusicApp {
     }
 }
 
-#[derive(Clone, Debug)]
-enum BgMsg {
-    App(Box<Message>),
-    TaskRefused,
-    #[cfg(test)]
-    TestNowPlaying,
-}
-
 struct Background {
     app: MusicApp,
     present: bool,
-    tasks: Arc<TaskHost<BgMsg>>,
+    pending_intents: Vec<enzui_core::activation::ApplicationIntent>,
+    tasks: Arc<TaskHost<Message>>,
+    #[cfg(test)]
+    run_test_query: bool,
     #[cfg(test)]
     test_reply: Option<Result<serde_json::Value, CenterFailure>>,
+    #[cfg(test)]
+    test_stop_on_track_loaded: bool,
+}
+
+impl MusicApp {
+    pub(crate) fn background_tasks_subscription(&self) -> Subscription<Message> {
+        self.background_tasks
+            .as_ref()
+            .map_or_else(Subscription::none, |tasks| {
+                tasks.subscription(1, |res| res.unwrap_or(Message::BackgroundTaskRefused))
+            })
+    }
+
+    pub(crate) fn present_task(
+        &mut self,
+        intents: Vec<enzui_core::activation::ApplicationIntent>,
+    ) -> Task<Message> {
+        let deferred = self
+            .background_tasks
+            .as_ref()
+            .map_or_else(Task::none, |tasks| tasks.take_deferred());
+        let open = self.desktop_intents(intents);
+        Task::batch([deferred, open])
+    }
 }
 
 impl BackgroundApp for Background {
-    type Message = BgMsg;
+    type Message = Message;
 
-    fn update(&mut self, message: BgMsg) -> Task<BgMsg> {
+    fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            BgMsg::App(msg) => {
-                if matches!(*msg, Message::DesktopWake) {
-                    if self
-                        .app
-                        .desktop_instance
-                        .as_mut()
-                        .is_some_and(|inst| !inst.drain::<()>(None).0.is_empty())
-                    {
+            Message::DesktopWake => {
+                if let Some(inst) = self.app.desktop_instance.as_mut() {
+                    let (intents, _raise) = inst.drain::<()>(None);
+                    if !intents.is_empty() {
+                        self.pending_intents.extend(intents);
                         self.present = true;
                     }
-                    return Task::none();
                 }
-                self.app.update(*msg).map(|m| BgMsg::App(Box::new(m)))
+                Task::none()
             }
-            BgMsg::TaskRefused => Task::none(),
-            #[cfg(test)]
-            BgMsg::TestNowPlaying => {
-                let (task, reply) = self.app.apply_center_call(CenterCall::SearchTracks {
-                    query: Some("Horizon".to_owned()),
-                    limit: 10,
-                });
-                self.test_reply = Some(reply);
-                task.map(|m| BgMsg::App(Box::new(m)))
+            Message::BackgroundTaskRefused => {
+                #[cfg(test)]
+                if self.run_test_query && self.test_reply.is_none() {
+                    self.run_test_query = false;
+                    let (task, reply) = self.app.apply_center_call(CenterCall::SearchTracks {
+                        query: Some("Horizon".to_owned()),
+                        limit: 10,
+                    });
+                    self.test_reply = Some(reply);
+                    return task;
+                }
+                Task::none()
             }
+            msg => self.app.update(msg),
         }
     }
 
-    fn subscription(&self) -> Subscription<BgMsg> {
+    fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
-            self.app
-                .center_subscription()
-                .map(|m| BgMsg::App(Box::new(m))),
+            self.app.center_subscription(),
             self.app
                 .desktop_instance
                 .as_ref()
                 .map_or_else(Subscription::none, |inst| {
                     inst.subscription(|_| Message::DesktopWake)
-                        .map(|m| BgMsg::App(Box::new(m)))
                 }),
             self.tasks
-                .subscription(1, |res| res.unwrap_or(BgMsg::TaskRefused)),
+                .subscription(1, |res| res.unwrap_or(Message::BackgroundTaskRefused)),
         ])
     }
 
     fn disposition(&self) -> Disposition {
         if self.present {
             return Disposition::Present;
+        }
+        #[cfg(test)]
+        if self.test_stop_on_track_loaded
+            && !self.app.boot_load_worker_spawned
+            && self.app.desktop_paths.is_empty()
+            && self.app.playback.current_track(&self.app.library).is_some()
+        {
+            return Disposition::Exit;
         }
         let live_calls = self.app.center.as_ref().map_or(0, CenterHost::live_calls);
         if live_calls > 0 || self.tasks.has_work() || self.app.playback.playing {
@@ -473,40 +497,46 @@ impl BackgroundApp for Background {
         Some(Instant::now() + wait)
     }
 
-    fn wake(&mut self) -> Task<BgMsg> {
+    fn wake(&mut self) -> Task<Message> {
         if let Some(host) = self.app.center.as_mut() {
             let _ = host.poll_ended();
         }
         Task::none()
     }
 
-    fn refused(&mut self, _error: TaskHostError) -> Task<BgMsg> {
+    fn refused(&mut self, _error: TaskHostError) -> Task<Message> {
         Task::none()
     }
 }
 
 pub(crate) fn run_background(
     instance: enzui_widgets::single_instance::SingleInstance,
-) -> Result<Option<MusicApp>, String> {
+) -> Result<Option<(MusicApp, Vec<enzui_core::activation::ApplicationIntent>)>, String> {
     let tasks =
         Arc::new(TaskHost::spawn().map_err(|error| format!("task host did not start: {error}"))?);
     let (mut app, boot) = MusicApp::boot_persisting();
     app.desktop_instance = Some(instance);
+    app.background_tasks = Some(Arc::clone(&tasks));
     match run_background_loop(
         Background {
             app,
             present: false,
+            pending_intents: Vec::new(),
             tasks: Arc::clone(&tasks),
             #[cfg(test)]
+            run_test_query: false,
+            #[cfg(test)]
             test_reply: None,
+            #[cfg(test)]
+            test_stop_on_track_loaded: false,
         },
-        boot.map(|m| BgMsg::App(Box::new(m))),
+        boot,
         &tasks,
         DEFAULT_IDLE_EXIT,
     )
     .map_err(|error| error.to_string())?
     {
-        BackgroundExit::Present(bg) => Ok(Some(bg.app)),
+        BackgroundExit::Present(bg) => Ok(Some((bg.app, bg.pending_intents))),
         BackgroundExit::Idle(mut bg) | BackgroundExit::Exit(mut bg) => {
             bg.app.shutdown_center();
             Ok(None)
@@ -540,15 +570,18 @@ mod tests {
         let tasks = Arc::new(TaskHost::spawn().expect("task host"));
         let (mut app, boot) = MusicApp::boot_persisting();
         app.seed_demo_library();
-        let check = Task::perform(async {}, |()| BgMsg::TestNowPlaying);
+        let check = Task::perform(async {}, |()| Message::BackgroundTaskRefused);
         let exit = run_background_loop(
             Background {
                 app,
                 present: false,
+                pending_intents: Vec::new(),
                 tasks: Arc::clone(&tasks),
+                run_test_query: true,
                 test_reply: None,
+                test_stop_on_track_loaded: false,
             },
-            Task::batch([boot.map(|m| BgMsg::App(Box::new(m))), check]),
+            Task::batch([boot, check]),
             &tasks,
             Duration::from_millis(80),
         )
@@ -566,5 +599,102 @@ mod tests {
             .iter()
             .any(|t| t["artist"] == "Horizon Collective"));
         assert!(!tasks.has_work());
+    }
+
+    #[test]
+    fn handoff_carries_task_host_settles_boot_and_opens_forwarded_track() {
+        let root = std::env::temp_dir().join(format!(
+            "enzim-music-handoff-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("create temp dir");
+        // Minimal valid 44-byte silent PCM WAV (16-bit mono 8000 Hz, 4 samples).
+        let wav_path = root.join("handoff_song.wav");
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&44u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&8u32.to_le_bytes());
+        wav.extend_from_slice(&[0u8; 8]);
+        std::fs::write(&wav_path, &wav).expect("write wav");
+        let song_uri = url::Url::from_file_path(&wav_path)
+            .expect("file uri")
+            .to_string();
+
+        let tasks = Arc::new(TaskHost::spawn().expect("task host"));
+        let (mut app, boot) = MusicApp::boot_persisting();
+        app.background_tasks = Some(Arc::clone(&tasks));
+        // Present immediately while boot_persisting is still in flight.
+        let exit = run_background_loop(
+            Background {
+                app,
+                present: true,
+                pending_intents: vec![enzui_core::activation::ApplicationIntent::Open(vec![
+                    song_uri,
+                ])],
+                tasks: Arc::clone(&tasks),
+                run_test_query: false,
+                test_reply: None,
+                test_stop_on_track_loaded: false,
+            },
+            boot,
+            &tasks,
+            Duration::from_millis(80),
+        )
+        .expect("background loop");
+        let BackgroundExit::Present(mut bg) = exit else {
+            panic!("expected BackgroundExit::Present");
+        };
+        let present_task = bg.app.present_task(bg.pending_intents);
+        let settled = run_background_loop(
+            Background {
+                app: bg.app,
+                present: false,
+                pending_intents: Vec::new(),
+                tasks: Arc::clone(&tasks),
+                run_test_query: false,
+                test_reply: None,
+                test_stop_on_track_loaded: true,
+            },
+            present_task,
+            &tasks,
+            Duration::from_millis(120),
+        )
+        .expect("presented drain");
+        let (BackgroundExit::Exit(final_bg) | BackgroundExit::Idle(final_bg)) = settled else {
+            panic!("expected BackgroundExit::Exit or Idle");
+        };
+        assert!(
+            !final_bg.app.boot_load_worker_spawned,
+            "BootStateSettled must be delivered across handoff"
+        );
+        assert!(
+            final_bg.app.desktop_paths.is_empty(),
+            "queued desktop_paths must be pumped once boot settles"
+        );
+        assert!(
+            final_bg
+                .app
+                .library
+                .tracks
+                .values()
+                .any(|t| t.path == wav_path)
+                || final_bg.app.playback.current_track(&final_bg.app.library).is_some(),
+            "forwarded audio file must be opened and loaded"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

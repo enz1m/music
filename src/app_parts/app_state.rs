@@ -63,6 +63,11 @@ pub(crate) struct MusicApp {
     /// The process-wide enzui-center session, when opted in and enrolled.
     #[cfg(feature = "center")]
     pub(crate) center: Option<enzui_agent::center::CenterHost<crate::center::CenterCall>>,
+    /// The windowless worker's task host, carried across handoff so in-flight
+    /// boot and library tasks settle in the GUI.
+    #[cfg(feature = "center")]
+    pub(crate) background_tasks:
+        Option<std::sync::Arc<enzui_agent::center::task_host::TaskHost<Message>>>,
     /// Latches once a permanently vetoed close (a fetch-pool worker/reaper panic
     /// or lost-custody poison) has been reported, so the per-poll close wake
     /// does not re-log it.

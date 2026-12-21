@@ -33,6 +33,8 @@ impl MusicApp {
         }
         #[cfg(feature = "center")]
         subscriptions.push(self.center_subscription());
+        #[cfg(feature = "center")]
+        subscriptions.push(self.background_tasks_subscription());
         if self.track_details_service.needs_poll() {
             subscriptions
                 .push(iced::time::every(PODCAST_POLL_INTERVAL).map(|_| Message::TrackDetailsPoll));

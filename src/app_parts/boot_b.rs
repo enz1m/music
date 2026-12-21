@@ -91,6 +91,8 @@ impl MusicApp {
             close_after_save: false,
             #[cfg(feature = "center")]
             center: None,
+            #[cfg(feature = "center")]
+            background_tasks: None,
             fetch_close_veto_reported: false,
             pending_playback_session: None,
             pending_track_stats: None,

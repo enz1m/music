@@ -12,6 +12,9 @@ pub enum Message {
     /// One enzui-center connector event.
     #[cfg(feature = "center")]
     Center(enzui_agent::center::ConnectorEvent),
+    /// A background reducer task could not be delivered across handoff.
+    #[cfg(feature = "center")]
+    BackgroundTaskRefused,
     /// Names the coalesced batch a shared accessibility wake represents; the
     /// applier ignores a batch an earlier drain already consumed.
     A11yWake(enzui_core::app_runtime::AccessibilityWake),

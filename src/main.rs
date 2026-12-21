@@ -464,7 +464,7 @@ fn main() -> iced::Result {
         };
         let instance = SingleInstance::from_service(service);
         match center::run_background(instance) {
-            Ok(Some(app)) => (None, Some(app)),
+            Ok(Some(presented)) => (None, Some(presented)),
             Ok(None) => return Ok(()),
             Err(error) => {
                 eprintln!("enzim-music: background mode: {error}");
@@ -500,8 +500,9 @@ fn main() -> iced::Result {
                 #[cfg(feature = "center")]
                 {
                     let (owner, pres) = initial.borrow_mut().take().expect("application boots once");
-                    if let Some(app) = pres {
-                        return (app, Task::none());
+                    if let Some((mut app, intents)) = pres {
+                        let task = app.present_task(intents);
+                        return (app, task);
                     }
                     let (mut app, task) = MusicApp::boot_persisting();
                     let (instance, intent) = owner.expect("owned instance");

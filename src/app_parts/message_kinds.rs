@@ -11,6 +11,8 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::Theme(..) => "Theme",
             #[cfg(feature = "center")]
             Self::Center(..) => "Center",
+            #[cfg(feature = "center")]
+            Self::BackgroundTaskRefused => "BackgroundTaskRefused",
             Self::A11yWake(..) => "A11yWake",
             Self::AudioServiceWake(..) => "AudioServiceWake",
             Self::AudioBootSettled(..) => "AudioBootSettled",

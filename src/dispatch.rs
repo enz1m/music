@@ -107,7 +107,7 @@ impl MusicApp {
             }
             // Routed to the center host by `update_core` before dispatch.
             #[cfg(feature = "center")]
-            Message::Center(..) => Task::none(),
+            Message::Center(..) | Message::BackgroundTaskRefused => Task::none(),
             Message::TogglePlaybackPreferences
             | Message::PlaybackPreferencesExitSettled(..)
             | Message::RgSelectMode(..)
