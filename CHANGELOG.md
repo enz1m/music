@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.22 — 2026-12-21
+
+- Enforce single-writer ownership across GUI and background worker launches, and carry in-flight boot tasks and forwarded intents across worker-to-GUI handoff.
+
 ## 0.2.21 — 2026-12-20
 
 - Keep headless Assistant background worker headless on empty startup single-instance wake.
