@@ -540,6 +540,7 @@ impl PlaylistPicker {
 pub struct PlaylistRename {
     pub playlist_id: u64,
     pub draft: String,
+    pub is_new: bool,
 }
 
 impl PlaylistRename {
@@ -548,6 +549,16 @@ impl PlaylistRename {
         Self {
             playlist_id,
             draft: current_name,
+            is_new: false,
+        }
+    }
+
+    /// Open a name prompt for a freshly created playlist.
+    pub fn new_created(playlist_id: u64, default_name: String) -> Self {
+        Self {
+            playlist_id,
+            draft: default_name,
+            is_new: true,
         }
     }
 }

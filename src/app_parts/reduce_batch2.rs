@@ -358,9 +358,19 @@ impl MusicApp {
                 self.post_folder_status("Removed track from library", ToastTone::Success);
             }
             Message::CreatePlaylist => {
-                self.create_auto_named_playlist(|library, n| {
+                if let Some(id) = self.create_auto_named_playlist(|library, n| {
                     library.create_playlist(format!("Playlist {n}"))
-                });
+                }) {
+                    let current = self
+                        .library
+                        .playlists
+                        .iter()
+                        .find(|p| p.id == id)
+                        .map(|p| p.name.clone())
+                        .unwrap_or_default();
+                    self.playlist_rename = Some(PlaylistRename::new_created(id, current));
+                    return self.open_modal_focus(ModalPresentationId::PlaylistRename, None);
+                }
             }
             Message::AddTrackToPlaylist {
                 playlist_id,
@@ -476,6 +486,7 @@ impl MusicApp {
                 if let Ok(name) = self.library.validate_playlist_name(id, &draft) {
                     self.library.rename_playlist(id, name);
                     self.mark_persistence_dirty();
+                    self.playlist_rename = None;
                     return self.dismiss_modal_focus(
                         ModalPresentationId::PlaylistRename,
                         enzui_core::modal::DismissCause::CloseButton,

@@ -216,7 +216,12 @@ pub fn playlist_rename_overlay<'a>(
 
     // Title3 label, not a heading, so the modal injects no Section rung into the
     // page's heading outline while presented.
-    let title_el: Element<'a, Message> = enz_text(crate::i18n::text("music-rename-playlist-title"))
+    let title_key = if rename.is_new {
+        "music-new-playlist"
+    } else {
+        "music-rename-playlist-title"
+    };
+    let title_el: Element<'a, Message> = enz_text(crate::i18n::text(title_key))
         .size(TextSize::Title3)
         .color(theme::text_color(enz))
         .into_element();
@@ -247,7 +252,7 @@ pub fn playlist_rename_overlay<'a>(
         .kind(ButtonKind::Quiet)
         .into_element(),
         enz_button(
-            crate::i18n::text("music-rename"),
+            crate::i18n::text(if rename.is_new { "music-create" } else { "music-rename" }),
             Message::RenamePlaylistCommit
         )
         .kind(ButtonKind::Accent)

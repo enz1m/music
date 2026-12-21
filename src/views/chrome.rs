@@ -345,10 +345,9 @@ fn close_band<'a>() -> Element<'a, Message> {
     .into()
 }
 
-/// The titlebar's search field, with an X inside its trailing edge that
-/// closes search and brings the page's commands back.
+/// The titlebar's search field, paired with a separate Cancel button so
+/// clearing the query and closing search are distinct controls.
 fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
-    use enzui_widgets::toolbar_icon::enz_toolbar_icon;
     let field = enz_search_field(query, Message::SearchQueryChanged)
         .placeholder(crate::i18n::text("music-search-placeholder"))
         .size(TextFieldSize::Md)
@@ -356,22 +355,17 @@ fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, M
         .width(Length::Fill)
         .focus_on_mount(true)
         .id(iced::advanced::widget::Id::new(SEARCH_FIELD_ID));
-    let close = enz_toolbar_icon("x", Message::ExitModal)
-        .size(26.0, enz_theme.sizing.icon_sm)
+    let close = enz_button(crate::i18n::text("music-cancel"), Message::ExitModal)
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
         .aria_label(crate::i18n::text("music-close-search-lower"))
-        .tooltip(crate::i18n::text("music-close-search-lower"))
-        .id(iced::advanced::widget::Id::new(SEARCH_CLOSE_ID));
-    iced::widget::stack![
-        field,
-        iced::widget::container(close)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_right(Length::Fill)
-            .center_y(Length::Fill)
-            .padding(iced::Padding::new(0.0).right(4.0)),
-    ]
-    .width(Length::Fill)
-    .into()
+        .id(iced::advanced::widget::Id::new(SEARCH_CLOSE_ID))
+        .into_element();
+    iced::widget::row![field, close]
+        .spacing(enz_theme.spacing.xs())
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .into()
 }
 
 /// The titlebar search field's close button id.

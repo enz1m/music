@@ -253,3 +253,39 @@ fn seek_after_ended_track_preserves_position_for_play() {
     assert!(app.playback.playing);
     assert!((app.playback.position_secs - 15.0).abs() < 0.01);
 }
+
+#[test]
+fn new_playlist_opens_name_prompt_and_cancel_removes_it() {
+    let dir = TempDir::new("new-playlist-prompt");
+    let path = dir.state_file();
+    let mut app = app_at(&path);
+    let _ = app.update_inner(Message::CreatePlaylist);
+    let rename = app.playlist_rename.as_ref().expect("name prompt opened");
+    assert!(rename.is_new);
+    assert_eq!(app.library.playlists.len(), 1);
+
+    let _ = app.update_inner(Message::RenamePlaylistDraftChanged("Road Trip".into()));
+    let _ = app.update_inner(Message::RenamePlaylistCommit);
+    assert!(app.playlist_rename.is_none());
+    assert_eq!(app.library.playlists[0].name, "Road Trip");
+
+    let _ = app.update_inner(Message::CreatePlaylist);
+    assert_eq!(app.library.playlists.len(), 2);
+    let _ = app.update_inner(Message::RenamePlaylistCancel);
+    assert!(app.playlist_rename.is_none());
+    assert_eq!(app.library.playlists.len(), 1);
+
+    for cause in [
+        enzui_core::modal::DismissCause::Escape,
+        enzui_core::modal::DismissCause::Scrim,
+    ] {
+        let _ = app.update_inner(Message::CreatePlaylist);
+        assert_eq!(app.library.playlists.len(), 2);
+        let _ = app.update_inner(Message::ModalHost(
+            crate::ModalPresentationId::PlaylistRename,
+            enzui_widgets::modal_host::ModalHostEvent::Dismissed(cause),
+        ));
+        assert!(app.playlist_rename.is_none());
+        assert_eq!(app.library.playlists.len(), 1);
+    }
+}
