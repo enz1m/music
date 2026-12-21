@@ -396,8 +396,6 @@ struct Background {
     present: bool,
     tasks: Arc<TaskHost<BgMsg>>,
     #[cfg(test)]
-    allow_idle_without_host: bool,
-    #[cfg(test)]
     test_reply: Option<Result<serde_json::Value, CenterFailure>>,
 }
 
@@ -459,11 +457,7 @@ impl BackgroundApp for Background {
             return Disposition::Working;
         }
         let Some(host) = self.app.center.as_ref() else {
-            #[cfg(test)]
-            if self.allow_idle_without_host {
-                return Disposition::Idle;
-            }
-            return Disposition::Exit;
+            return Disposition::Idle;
         };
         match host.status() {
             CenterStatus::Stopped(_) | CenterStatus::Disconnected(_) => Disposition::Exit,
@@ -493,24 +487,20 @@ impl BackgroundApp for Background {
 
 pub(crate) fn run_background(
     instance: enzui_widgets::single_instance::SingleInstance,
-    intent: enzui_core::activation::ApplicationIntent,
 ) -> Result<Option<MusicApp>, String> {
     let tasks =
         Arc::new(TaskHost::spawn().map_err(|error| format!("task host did not start: {error}"))?);
     let (mut app, boot) = MusicApp::boot_persisting();
     app.desktop_instance = Some(instance);
-    let open = app.desktop_intents([intent]);
     match run_background_loop(
         Background {
             app,
             present: false,
             tasks: Arc::clone(&tasks),
             #[cfg(test)]
-            allow_idle_without_host: false,
-            #[cfg(test)]
             test_reply: None,
         },
-        Task::batch([boot, open]).map(|m| BgMsg::App(Box::new(m))),
+        boot.map(|m| BgMsg::App(Box::new(m))),
         &tasks,
         DEFAULT_IDLE_EXIT,
     )
@@ -556,7 +546,6 @@ mod tests {
                 app,
                 present: false,
                 tasks: Arc::clone(&tasks),
-                allow_idle_without_host: true,
                 test_reply: None,
             },
             Task::batch([boot.map(|m| BgMsg::App(Box::new(m))), check]),
