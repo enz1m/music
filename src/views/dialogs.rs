@@ -367,6 +367,7 @@ pub fn equalizer_overlay<'a>(
             .switch(on, Message::EqSetEnabled)
             .into_element()
     ])
+    .aria_label(crate::i18n::text("music-equalizer"))
     .into_element();
 
     let preset_row = enz_preferences_row(crate::i18n::text("music-eq-preset"))
@@ -390,11 +391,17 @@ pub fn equalizer_overlay<'a>(
         .enabled(on)
         .switch(eq.clip_protection, Message::EqSetClipProtection)
         .into_element();
-    let settings_group = enz_preferences_group(column![preset_row, clip_row]).into_element();
+    let settings_group = enz_preferences_group(column![preset_row, clip_row])
+        .aria_label(crate::i18n::text("music-eq-preset"))
+        .into_element();
 
     // The bands: gain above, fader, frequency below; a dB scale beside them.
     const FADER: f32 = 160.0;
     const BAND_W: f32 = 36.0;
+    const SCALE_W: f32 = 20.0;
+    let text_scale = enzui_theme::text_scale::effective();
+    let label_height = text_scale.apply_px(18.0);
+    let scale_width = text_scale.apply_px(SCALE_W);
     // Off, the faders keep their positions in muted ink.
     let fader_tokens = {
         let mut tokens = enzui_widgets::slider::SliderTokens::from_palette(&enz.palette);
@@ -417,7 +424,8 @@ pub fn equalizer_overlay<'a>(
             format!("{gain:+.0}")
         }
     };
-    let mut bank = row![].spacing(enz.spacing.xs()).align_y(Alignment::End);
+    // The bands share a narrow dialog's width and stop growing at `BAND_W`.
+    let mut bank = row![].align_y(Alignment::End);
     // The scale lines up with the faders' top, middle and bottom.
     let scale_label = |text: &'static str| {
         enz_text(text)
@@ -427,7 +435,7 @@ pub fn equalizer_overlay<'a>(
     };
     bank = bank.push(
         column![
-            Space::new().height(Length::Fixed(18.0)),
+            Space::new().height(Length::Fixed(label_height)),
             container(
                 column![
                     scale_label("+12"),
@@ -439,8 +447,8 @@ pub fn equalizer_overlay<'a>(
                 .align_x(Alignment::End)
             )
             .height(Length::Fixed(FADER))
-            .align_right(Length::Fixed(28.0)),
-            Space::new().height(Length::Fixed(18.0)),
+            .align_right(Length::Fixed(scale_width)),
+            Space::new().height(Length::Fixed(label_height)),
         ]
         .spacing(enz.spacing.xs()),
     );
@@ -465,21 +473,25 @@ pub fn equalizer_overlay<'a>(
                         .size(TextSize::Caption)
                         .color(dim(if gain.abs() < 0.05 { sc } else { tc }))
                 )
-                .center_x(Length::Fixed(BAND_W))
-                .height(Length::Fixed(18.0)),
-                container(fader).center_x(Length::Fixed(BAND_W)),
+                .center_x(Length::Fill)
+                .height(Length::Fixed(label_height)),
+                container(fader).center_x(Length::Fill),
                 container(
                     enz_text(EQ_BAND_LABELS[i])
-                        .size(TextSize::Caption)
+                        // Three digits must fit a tenth of a narrow dialog.
+                        .size_px(text_scale.apply_px(TextSize::Caption2.px()).min(13.0))
                         .color(dim(sc))
                 )
-                .center_x(Length::Fixed(BAND_W))
-                .height(Length::Fixed(18.0)),
+                .center_x(Length::Fill)
+                .height(Length::Fixed(label_height)),
             ]
+            .width(Length::Fill)
             .spacing(enz.spacing.xs())
             .align_x(Alignment::Center),
         );
     }
+    let bank = container(bank)
+        .width(Length::Fill.max(scale_width + EQ_BAND_COUNT as f32 * (BAND_W + enz.spacing.xs())));
     let flat = eq.preset == EqPreset::Flat;
     let bands_header = row![
         column![
@@ -521,10 +533,21 @@ pub fn equalizer_overlay<'a>(
     ]
     .align_y(Alignment::Center);
 
-    let body = column![title_el, enable_group, settings_group, bands_card, footer]
-        .spacing(enz.spacing.md())
-        .width(Length::Fixed(width));
-    let surface: Element<'a, Message> = enz_modal_surface(body.into())
+    let spacing = enz.spacing.md();
+    let controls = enz_scroll_view(
+        column![enable_group, settings_group, bands_card]
+            .spacing(spacing)
+            .width(Length::Fill),
+    )
+    .height(Length::Shrink);
+    let body = enzui_widgets::capped_dialog_body::enz_capped_dialog_body(
+        vec![title_el],
+        controls,
+        vec![footer.into()],
+        spacing,
+        f32::INFINITY,
+    );
+    let surface: Element<'a, Message> = enz_modal_surface(body.into_element())
         .width(Length::Fixed(width))
         .into_element();
 
