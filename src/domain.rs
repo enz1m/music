@@ -340,6 +340,8 @@ pub enum ContextAction {
     GoToAlbum,
     GoToArtist,
     RemoveFromQueue,
+    /// Take this track out of the playlist that is open.
+    RemoveFromPlaylist,
     MoveToTopOfQueue,
     TrackInfo,
     /// Re-probe this track's owning root through the finite watcher so a
@@ -368,6 +370,7 @@ impl ContextAction {
             ContextAction::GoToAlbum => "music-action-go-to-album",
             ContextAction::GoToArtist => "music-action-go-to-artist",
             ContextAction::RemoveFromQueue => "music-action-remove-from-queue",
+            ContextAction::RemoveFromPlaylist => "music-action-remove-from-playlist",
             ContextAction::MoveToTopOfQueue => "music-action-move-to-top",
             ContextAction::TrackInfo => "music-action-track-info",
             ContextAction::Rescan => "music-action-rescan",
@@ -389,7 +392,7 @@ impl ContextAction {
             ContextAction::AddToPlaylist => "list-plus",
             ContextAction::GoToAlbum => "disc-3",
             ContextAction::GoToArtist => "mic-vocal",
-            ContextAction::RemoveFromQueue => "trash-2",
+            ContextAction::RemoveFromQueue | ContextAction::RemoveFromPlaylist => "trash-2",
             ContextAction::MoveToTopOfQueue => "arrow-up-to-line",
             ContextAction::TrackInfo => "info",
             ContextAction::Rescan => "refresh-cw",
@@ -412,7 +415,7 @@ impl ContextAction {
             | ContextAction::MoveToTopOfQueue => 0,
             ContextAction::AddToPlaylist => 1,
             ContextAction::GoToAlbum | ContextAction::GoToArtist => 2,
-            ContextAction::RemoveFromQueue => 3,
+            ContextAction::RemoveFromQueue | ContextAction::RemoveFromPlaylist => 3,
             ContextAction::TrackInfo => 4,
             ContextAction::Rescan | ContextAction::Remove => 5,
             // The radio favourite shares Play's group; playlist Rename/Delete
@@ -433,6 +436,7 @@ impl ContextAction {
             ContextAction::GoToAlbum => "go-to-album",
             ContextAction::GoToArtist => "go-to-artist",
             ContextAction::RemoveFromQueue => "remove-from-queue",
+            ContextAction::RemoveFromPlaylist => "remove-from-playlist",
             ContextAction::MoveToTopOfQueue => "move-to-top",
             ContextAction::TrackInfo => "track-info",
             ContextAction::Rescan => "rescan-track",
@@ -456,6 +460,8 @@ pub fn context_menu_items(target: ContextTarget) -> Vec<ContextAction> {
                 AddToPlaylist,
                 GoToAlbum,
                 GoToArtist,
+                // `items_for` shows this only in an open playlist.
+                RemoveFromPlaylist,
                 TrackInfo,
                 // `items_for` shows these only for a Missing/Undecodable source.
                 Rescan,

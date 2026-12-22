@@ -87,3 +87,38 @@ fn tracks_from_a_portal_folder_import_and_export_by_host_path() {
         Some(vec![PathBuf::from("/home/me/Songs/a.mp3")])
     );
 }
+
+#[test]
+fn a_removed_track_comes_back_in_its_place() {
+    let mut lib = Library::new();
+    let paths = [
+        "/music/c.mp3",
+        "/music/gone.mp3",
+        "/music/b.mp3",
+        "/music/a.mp3",
+    ];
+    let (id, _) = lib
+        .import_paths_as_playlist("Mix".into(), &report(&paths, 0, 0))
+        .expect("id space is not exhausted");
+    let [a, b, c] = ["a", "b", "c"].map(|n| lib.add_track(track(&format!("/music/{n}.mp3"))));
+    lib.reindex();
+    assert_eq!(
+        lib.playlists[0].track_ids,
+        [c, b, a],
+        "the playlist's order"
+    );
+
+    let removed = lib.remove_track_from_playlist(id, b);
+    assert_eq!(lib.playlists[0].track_ids, [c, a]);
+    assert_eq!(
+        lib.playlist_export_paths(id).expect("playlist"),
+        ["/music/c.mp3", "/music/gone.mp3", "/music/a.mp3"].map(PathBuf::from)
+    );
+
+    lib.restore_to_playlist(id, removed);
+    assert_eq!(lib.playlists[0].track_ids, [c, b, a]);
+    assert_eq!(
+        lib.playlist_export_paths(id).expect("playlist"),
+        paths.map(PathBuf::from)
+    );
+}

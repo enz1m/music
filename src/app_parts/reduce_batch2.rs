@@ -377,6 +377,44 @@ impl MusicApp {
                 self.library.add_track_to_playlist(playlist_id, track_id);
                 self.mark_persistence_dirty();
             }
+            Message::RemoveTrackFromPlaylist {
+                playlist_id,
+                track_id,
+            } => {
+                let at = self
+                    .library
+                    .playlists
+                    .iter()
+                    .find(|p| p.id == playlist_id)
+                    .and_then(|p| p.track_ids.iter().position(|&id| id == track_id));
+                let removed = self
+                    .library
+                    .remove_track_from_playlist(playlist_id, track_id);
+                let Some(at) = at.filter(|_| !removed.is_empty()) else {
+                    return Task::none();
+                };
+                self.mark_persistence_dirty();
+                let toast = self.toasts.push(
+                    enzui_widgets::toast_host::ToastSpec::new(crate::i18n::text(
+                        "music-removed-from-playlist",
+                    ))
+                    .tone(ToastTone::Info)
+                    .action_label(crate::i18n::text("music-undo"))
+                    .coalesce_key(LIBRARY_STATUS_COALESCE_KEY),
+                );
+                self.playlist_undo = Some((toast, playlist_id, removed));
+                // The removed row held focus, so move it to the row now in its place.
+                let ids = self.open_playlist().map(|p| p.track_ids.as_slice());
+                if let Some(next) = ids.and_then(|ids| {
+                    enzui_core::focus_after_removal::focus_pos_after_removal(at, ids.len())
+                        .and_then(|at| ids.get(at))
+                }) {
+                    return move_row_focus_task(enzui_core::identity::derive_id(
+                        crate::context_menu::TRACK_ROW_ID_PREFIX,
+                        &format!("Playlist-{next}"),
+                    ));
+                }
+            }
             Message::DeletePlaylist(id) => {
                 self.library.delete_playlist(id);
                 self.mark_persistence_dirty();

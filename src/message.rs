@@ -216,6 +216,10 @@ pub enum Message {
         playlist_id: u64,
         track_id: u64,
     },
+    RemoveTrackFromPlaylist {
+        playlist_id: u64,
+        track_id: u64,
+    },
     DeletePlaylist(u64),
     /// Open the Rename dialog for a playlist by stable id, seeding the field
     /// with its current name and capturing the invoking control for focus

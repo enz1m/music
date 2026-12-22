@@ -217,6 +217,7 @@ impl MusicApp {
             | Message::RemoveTrack(..)
             | Message::CreatePlaylist
             | Message::AddTrackToPlaylist { .. }
+            | Message::RemoveTrackFromPlaylist { .. }
             | Message::DeletePlaylist(..)
             | Message::ConfirmDeletePlaylist(..)
             | Message::PlaylistDeleteConfirm(..)

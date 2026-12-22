@@ -16,7 +16,9 @@ use enzui_core::menu_model::{EntryId, MenuEntryModel, MenuModel};
 use enzui_widgets::context_menu_host::{ContextMenuState, FocusRestoreTarget};
 use iced::Point;
 
-use crate::domain::{ContextAction, ContextTarget, Library, PlaybackState, Track, truncate_label};
+use crate::domain::{
+    ContextAction, ContextTarget, Library, PlaybackState, Playlist, Track, truncate_label,
+};
 
 /// The id namespace a genre row's focusable surface derives its widget id
 /// under, keyed by the immutable library id so a rename cannot move it.
@@ -164,11 +166,13 @@ fn target_track<'a>(
 ///
 /// * `Go to album` / `Go to artist` when the track has no album / artist;
 /// * `Move to top` for the entry that is playing or already at the head;
-/// * `Track info` for a queue slot that resolves to no real track.
+/// * `Track info` for a queue slot that resolves to no real track;
+/// * `Remove from playlist` outside `playlist`, the one that is open.
 pub fn items_for(
     target: ContextTarget,
     library: &Library,
     playback: &PlaybackState,
+    playlist: Option<&Playlist>,
 ) -> Vec<ContextAction> {
     let track = target_track(target, library, playback);
     crate::domain::context_menu_items(target)
@@ -188,6 +192,9 @@ pub fn items_for(
                     .is_some_and(|pos| pos > 0 && pos != playback.queue_index)
             }
             (ContextAction::TrackInfo, ContextTarget::QueueEntry(_)) => track.is_some(),
+            (ContextAction::RemoveFromPlaylist, _) => {
+                track.is_some_and(|t| playlist.is_some_and(|p| p.track_ids.contains(&t.id)))
+            }
             // Rescan/Remove recovery rows appear only when the source needs
             // recovery (Missing/Undecodable/Unverified).
             (ContextAction::Rescan | ContextAction::Remove, _) => track
@@ -253,11 +260,16 @@ pub fn label_for(
 /// tone. They do not carry a `Message`: the host reports `Activated { id, .. }`
 /// and the app resolves it through [`row_for_id`] against live state, so a row
 /// whose condition lapsed while the menu was open cannot fire.
-pub fn menu_model(target: ContextTarget, library: &Library, playback: &PlaybackState) -> MenuModel {
+pub fn menu_model(
+    target: ContextTarget,
+    library: &Library,
+    playback: &PlaybackState,
+    playlist: Option<&Playlist>,
+) -> MenuModel {
     let mut entries: Vec<MenuEntryModel> = Vec::new();
     let mut previous_group: Option<u8> = None;
 
-    for action in items_for(target, library, playback) {
+    for action in items_for(target, library, playback, playlist) {
         // A rule wherever the group changes (see module docs).
         if let Some(prev) = previous_group
             && prev != action.group()
@@ -269,11 +281,12 @@ pub fn menu_model(target: ContextTarget, library: &Library, playback: &PlaybackS
         entries.push(
             MenuEntryModel::command(action.key(), label_for(action, target, library, playback))
                 .icon(action.icon())
-                // Remove from queue, Remove from library (deletes the durable
+                // Remove from queue or playlist, Remove from library (deletes the durable
                 // track, never its file) and playlist Delete are destructive.
                 .destructive(matches!(
                     action,
                     ContextAction::RemoveFromQueue
+                        | ContextAction::RemoveFromPlaylist
                         | ContextAction::Remove
                         | ContextAction::DeletePlaylist
                 )),
@@ -293,9 +306,10 @@ pub fn row_for_id(
     target: ContextTarget,
     library: &Library,
     playback: &PlaybackState,
+    playlist: Option<&Playlist>,
     id: &EntryId,
 ) -> Option<ContextAction> {
-    items_for(target, library, playback)
+    items_for(target, library, playback, playlist)
         .into_iter()
         .find(|a| a.key() == id.as_str())
 }

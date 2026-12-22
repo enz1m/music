@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// The notice, the playlist, and the removed entries with their positions.
+pub(crate) type PlaylistUndo = (
+    enzui_widgets::toast_host::ToastId,
+    u64,
+    Vec<(usize, std::path::PathBuf)>,
+);
+
 pub(crate) struct MusicApp {
     pub(crate) native_import_pending: bool,
     pub(crate) desktop_instance: Option<enzui_widgets::single_instance::SingleInstance>,
@@ -253,6 +260,8 @@ pub(crate) struct MusicApp {
     /// [`MusicApp::post_folder_status`]; persistent portal failures go to
     /// [`MusicApp::folder_failure`] instead.
     pub(crate) toasts: enzui_widgets::toast_host::ToastHost,
+    /// What the notice about a track removed from a playlist can put back.
+    pub(crate) playlist_undo: Option<PlaylistUndo>,
     /// The earliest-deadline one-shot wake for `toasts`; an idle app installs no
     /// toast timer.
     pub(crate) toast_expiry: enzui_widgets::toast_host::ToastExpirySchedule,

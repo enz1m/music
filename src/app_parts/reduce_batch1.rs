@@ -378,6 +378,13 @@ impl MusicApp {
                     // the remaining deadline.
                     self.toast_expiry = enzui_widgets::toast_host::ToastExpirySchedule::default();
                 }
+                if let enzui_widgets::toast_host::ToastEvent::Action(id, _) = &event
+                    && let Some((_, playlist_id, removed)) =
+                        self.playlist_undo.take_if(|(toast, ..)| toast == id)
+                {
+                    self.library.restore_to_playlist(playlist_id, removed);
+                    self.mark_persistence_dirty();
+                }
                 self.toasts.update(event);
             }
             // The persistent failure banner is retired by acknowledgement or the

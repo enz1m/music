@@ -93,6 +93,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::RemoveTrack(..) => "RemoveTrack",
             Self::CreatePlaylist => "CreatePlaylist",
             Self::AddTrackToPlaylist { .. } => "AddTrackToPlaylist",
+            Self::RemoveTrackFromPlaylist { .. } => "RemoveTrackFromPlaylist",
             Self::DeletePlaylist(..) => "DeletePlaylist",
             Self::RenamePlaylistOpen(..) => "RenamePlaylistOpen",
             Self::RenamePlaylistDraftChanged(..) => "RenamePlaylistDraftChanged",

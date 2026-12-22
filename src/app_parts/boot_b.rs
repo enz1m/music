@@ -170,6 +170,7 @@ impl MusicApp {
                 ..crate::PodcastCharts::default()
             },
             folder_chooser: picker::Picker::new(),
+            playlist_undo: None,
             toasts: enzui_widgets::toast_host::ToastHost::new()
                 .id_prefix(TOAST_ID_PREFIX)
                 // One row, no waiting region: superseded gesture outcomes are

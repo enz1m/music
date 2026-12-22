@@ -471,6 +471,14 @@ pub(crate) fn context_menu_action_message(
             Some(Message::OpenPlaylistPicker(domain::PickerTarget::Album(id)))
         }
 
+        (T::Track(track_id), A::RemoveFromPlaylist) => {
+            app.open_playlist()
+                .map(|playlist| Message::RemoveTrackFromPlaylist {
+                    playlist_id: playlist.id,
+                    track_id,
+                })
+        }
+
         // --- Navigation ---
         (T::Track(id), A::GoToAlbum) => app
             .library
