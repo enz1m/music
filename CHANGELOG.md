@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.23 — 2026-12-22
+
+- Clicking a song queues the rest of the list.
+- You can jump back in a song after it has ended.
+- Music asks for a name when you create a playlist, and search has its own cancel button.
+
 ## 0.2.22 — 2026-12-21
 
 - Enforce single-writer ownership across GUI and background worker launches, and carry in-flight boot tasks and forwarded intents across worker-to-GUI handoff.
