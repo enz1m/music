@@ -39,8 +39,8 @@ impl Listing {
     fn new(library: &Library, rows: Vec<Entry>) -> Self {
         let geometry = VariableHeightModel::new(rows.iter().map(|entry| match entry {
             Entry::Heading(_) | Entry::Tracks(..) | Entry::More(_) => 44.0,
-            Entry::Track(_, id) if !library.is_present(*id) => TRACK_ROW_H + 24.0,
-            _ => TRACK_ROW_H,
+            Entry::Track(_, id) => track_row_height(!library.is_present(*id)),
+            _ => track_row_height(false),
         }));
         Self {
             rows: Rc::new(Rows(rows)),

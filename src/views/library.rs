@@ -103,8 +103,11 @@ pub(crate) fn artist_projection(library: &Library, sort: SortMode) -> Vec<u64> {
 // Albums view
 // ---------------------------------------------------------------------------
 
-/// The laid-out height of a two-line [`track_row`], for virtualized lists.
-pub(crate) const TRACK_ROW_H: f32 = 52.0;
+/// The laid-out height of a [`track_row`], for virtualized lists. An
+/// availability badge adds a third line. Only the text grows with its size.
+pub(crate) fn track_row_height(badge: bool) -> f32 {
+    12.0 + enzui_theme::text_scale::effective().apply_px(if badge { 64.0 } else { 40.0 })
+}
 
 /// The Artists list's row pitch: a 40 px avatar plus the row's 6 px insets.
 pub(crate) const ARTIST_ROW_H: f32 = 60.0;
@@ -351,13 +354,10 @@ pub fn albums_view<'a>(
         let tracks = std::rc::Rc::new(AlbumTracks(&album.track_ids));
         let current_track_id = playback.current_track_id;
         let rows = iced::widget::responsive(move |available| {
-            let heights = album.track_ids.iter().map(|id| {
-                if library.availability_of(*id).badge_label().is_some() {
-                    TRACK_ROW_H + 24.0
-                } else {
-                    TRACK_ROW_H
-                }
-            });
+            let heights = album
+                .track_ids
+                .iter()
+                .map(|id| track_row_height(library.availability_of(*id).badge_label().is_some()));
             enzui_widgets::virtual_list::enz_virtual_list_variable(
                 std::rc::Rc::clone(&tracks),
                 heights,
@@ -412,7 +412,8 @@ pub fn albums_view<'a>(
     let tile_width = album_grid_tile_width(master_width, compact);
     // The art is square at whatever width the columns stretch to; the grid
     // grows the height with it so the label lines stay inside the tile.
-    let tile_height = tile_width + ALBUM_TILE_LABEL_H;
+    let tile_height =
+        tile_width + enzui_theme::text_scale::effective().apply_px(ALBUM_TILE_LABEL_H);
     let grid = enz_virtual_grid(
         albums,
         TileGrid::new(tile_width, tile_height).with_spacing(ALBUM_GRID_GAP, ALBUM_GRID_GAP),
@@ -514,7 +515,9 @@ pub fn artists_view<'a>(
         ]
         .spacing(enz_theme.spacing.space0)
         .align_x(Alignment::End)
-        .width(Length::Fixed(ARTIST_COUNTS_W));
+        .width(Length::Fixed(
+            enzui_theme::text_scale::effective().apply_px(ARTIST_COUNTS_W),
+        ));
 
         let artist_row = row![
             name,
@@ -740,8 +743,8 @@ pub(crate) fn list_glyph<'a>(icon: &'a str, enz_theme: &'a EnzTheme) -> Element<
     .into_element()
 }
 
-/// An artist's albums as round covers, each overlapping the one before, with a "+N" bubble for the rest. Right-aligned in a fixed width so
-/// the counts beside it line up from row to row.
+/// An artist's albums as round covers, each overlapping the one before, with a
+/// "+N" bubble for the rest. As wide as its covers, so the name gets the rest.
 fn artist_cover_stack<'a>(
     library: &'a Library,
     album_ids: &[u64],
@@ -751,8 +754,6 @@ fn artist_cover_stack<'a>(
     let edge = ARTIST_COVER;
     let ring = ARTIST_COVER_RING;
     let outer = edge + ring * 2.0;
-    let slots = ARTIST_COVERS_SHOWN + 1;
-    let full_width = outer + ARTIST_COVER_STEP * (slots - 1) as f32;
     // A ring in the hover tone: it separates overlapping covers, gives a pale
     // cover an edge on a pale page, and reads the same on a hovered row.
     let ring_color = theme::surface_alt_color(enz_theme);
@@ -830,15 +831,15 @@ fn artist_cover_stack<'a>(
     }
     let count = discs.len();
     if count == 0 {
-        return Space::new().width(Length::Fixed(full_width)).into();
+        return Space::new().into();
     }
     // Each disc overlaps the one before it, so a "+N" bubble is whole.
-    let start = full_width - (outer + ARTIST_COVER_STEP * (count - 1) as f32);
+    let width = outer + ARTIST_COVER_STEP * (count - 1) as f32;
     let mut layers = iced::widget::Stack::new()
-        .width(Length::Fixed(full_width))
+        .width(Length::Fixed(width))
         .height(Length::Fixed(outer));
     for (i, disc) in discs.into_iter().enumerate() {
-        let left = start + ARTIST_COVER_STEP * i as f32;
+        let left = ARTIST_COVER_STEP * i as f32;
         layers = layers.push(container(disc).padding(Padding::new(0.0).left(left)));
     }
     layers.into()
