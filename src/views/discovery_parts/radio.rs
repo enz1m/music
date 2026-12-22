@@ -444,7 +444,7 @@ fn station_row<'a>(
         Message::RadioToggleFavorite(id),
     )
     .aria_label(fav_label)
-    .tooltip(fav_label)
+    .tooltip("")
     .id(enzui_core::identity::derive_id(
         RADIO_FAVORITE_ID,
         &id.to_string(),

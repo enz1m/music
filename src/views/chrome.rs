@@ -129,7 +129,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         let item = ActionItem::with_inline(descriptor, command, move |action, _| {
             let mut button = enz_toolbar_icon(icon, action.message().clone())
                 .aria_label(action.label().to_owned())
-                .tooltip(action.label().to_owned())
+                .tooltip(super::player::hint(icon, action.label()))
                 .enabled(action.is_enabled());
             // Every inline command is routable: an explicit id, else one
             // derived from its action id.
@@ -191,11 +191,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
             )
             .active(on_search)
             .aria_label(crate::i18n::text("music-search-placeholder"))
-            .tooltip(crate::i18n::text(if on_search {
-                "music-close-search"
-            } else {
-                "music-view-search"
-            }))
+            .tooltip("")
             .id(iced::advanced::widget::Id::new(SEARCH_ICON_ID))
             .into_element()
         },
@@ -242,7 +238,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                 .kind(enzui_widgets::menu_button::MenuButtonKind::Toolbar)
                 // The app menu is a kebab, as in the other enzUI apps.
                 .trigger_icon("ellipsis-vertical")
-                .tooltip(crate::i18n::text("music-main-menu"))
+                .tooltip("")
                 .aria_label(crate::i18n::text("music-menu"))
                 .into()
             },
@@ -265,8 +261,8 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         bar = bar.leading(
             iced::widget::row![
                 enz_toolbar_icon("navigation.back", message)
-                    .aria_label(label.clone())
-                    .tooltip(label)
+                    .aria_label(label)
+                    .tooltip("")
                     .id(iced::advanced::widget::Id::new(TITLEBAR_BACK_ID))
                     .into_element(),
                 nav_select(model.title, model.nav_menu_model, model.nav_menu, enz_theme,),

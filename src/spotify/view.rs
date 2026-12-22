@@ -110,7 +110,7 @@ impl State {
         bar = bar.push(
             enz_toolbar_icon("settings", Message::OpenSpotifySettings)
                 .aria_label("Spotify settings")
-                .tooltip(crate::i18n::text("music-spotify-settings"))
+                .tooltip("")
                 .id(id("music-spotify", "settings"))
                 .into_element(),
         );
@@ -269,6 +269,7 @@ impl State {
                 enz_toolbar_icon("x", msg(Event::Dismiss))
                     .size(28.0, theme.sizing.icon_sm)
                     .aria_label("Dismiss")
+                    .tooltip("")
                     .id(id("music-spotify", "dismiss"))
                     .into_element(),
             ]
@@ -741,7 +742,7 @@ impl State {
             } else {
                 "Save to your library"
             })
-            .tooltip(if saved { "Saved" } else { "Save" })
+            .tooltip("")
             .id(id("music-spotify-album", "save"))
             .into_element(),
             open_on_spotify(&album.uri, &album.name),
@@ -935,7 +936,7 @@ impl State {
             } else {
                 "Add to Liked Songs"
             })
-            .tooltip(if liked { "Liked" } else { "Like" })
+            .tooltip("")
             .id(id("music-spotify-like", &format!("{list:?}-{index}")))
             .into_element(),
             container(
@@ -1213,7 +1214,7 @@ impl State {
                         msg(Event::Copy(value))
                     )
                     .aria_label(format!("Copy {label}"))
-                    .tooltip(if copied { "Copied" } else { "Copy" })
+                    .tooltip("")
                     .id(id("music-spotify-copy", label))
                     .into_element(),
                 ]

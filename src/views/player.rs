@@ -236,6 +236,15 @@ impl Transport {
 // Transport controls — framework circular icon buttons
 // ---------------------------------------------------------------------------
 
+/// Hover text for an icon button, left out where the icon is familiar.
+pub(crate) fn hint<'a>(icon: &str, label: &'a str) -> &'a str {
+    match icon {
+        "x" | "heart" | "heart.fill" | "skip-back" | "skip-forward" | "refresh-cw" | "settings"
+        | "trash-2" => "",
+        _ => label,
+    }
+}
+
 /// A secondary transport action with explicit geometry and identity.
 pub(super) fn transport_icon_sized<'a>(
     icon: &'a str,
@@ -247,7 +256,7 @@ pub(super) fn transport_icon_sized<'a>(
 ) -> Element<'a, Message> {
     enzui_widgets::toolbar_icon::enz_toolbar_icon(icon, on_press)
         .aria_label(aria)
-        .tooltip(aria)
+        .tooltip(hint(icon, aria))
         .size(size, enz_theme.sizing.icon_sm)
         .id(id)
         .into_element()
@@ -977,7 +986,7 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
             enz_toolbar_icon(icon, Message::TogglePlayPause)
                 .size(NP_PLAY_SIZE, enz_theme.sizing.icon_lg)
                 .aria_label(label)
-                .tooltip(label)
+                .tooltip("")
                 .id(enzui_core::identity::derive_id("music-np", "play"))
                 .into_element(),
         )
@@ -996,7 +1005,7 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
         enz_toolbar_icon(icon, message)
             .size(40.0, enz_theme.sizing.icon_md)
             .aria_label(label)
-            .tooltip(label)
+            .tooltip(hint(icon, label))
             .id(enzui_core::identity::derive_id("music-np", key))
     };
     let shuffle_label = if state.shuffle {
@@ -1076,7 +1085,7 @@ fn volume_row<'a>(
         enzui_widgets::toolbar_icon::enz_toolbar_icon(icon, Message::ToggleMute)
             .size(32.0, enz_theme.sizing.icon_sm)
             .aria_label(label)
-            .tooltip(label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-player", "mute"))
             .into_element(),
         slider,
@@ -1121,7 +1130,7 @@ pub fn compact_now_playing_sheet<'a>(
     )
     .size(40.0, enz_theme.sizing.icon_md)
     .aria_label(crate::i18n::tr("music-player-close-now-playing"))
-    .tooltip(crate::i18n::tr("music-close"))
+    .tooltip("")
     .into_element();
     let close_row = container(close)
         .center_x(Length::Fill)
@@ -1243,7 +1252,7 @@ pub fn mini_player<'a>(
             .size(MINI_PLAY_SIZE, enz_theme.sizing.icon_md)
             .enabled(remote.is_some() || track.is_some() || stream.is_some())
             .aria_label(label)
-            .tooltip(label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-mini", "play"))
             .into_element()
     };
@@ -1259,7 +1268,7 @@ pub fn mini_player<'a>(
             .size(32.0, enz_theme.sizing.icon_sm)
             .active(transport.shuffle)
             .aria_label(shuffle_label)
-            .tooltip(shuffle_label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-player", "shuffle"))
             .into_element();
     let (repeat_icon, repeat_label, repeat_on) = transport.repeat;

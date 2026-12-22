@@ -684,7 +684,7 @@ fn folder_preferences_row<'a>(folder: &std::path::Path) -> Element<'a, Message> 
         .control(
             enz_toolbar_icon("trash-2", Message::RemoveFolder(path))
                 .aria_label(crate::i18n::text("music-remove-folder"))
-                .tooltip(crate::i18n::text("music-remove-folder"))
+                .tooltip("")
                 .id(enzui_core::identity::derive_id(
                     "music-app-remove-folder",
                     &folder.display().to_string(),
