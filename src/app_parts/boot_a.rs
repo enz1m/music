@@ -963,4 +963,19 @@ mod audio_boot_tests {
             Some(id)
         );
     }
+
+    #[test]
+    fn playlist_picker_adds_the_track_it_opened_with() {
+        let mut app = MusicApp::boot_with_demo().0;
+        let picked = app.playback.current_track_id.expect("a track is playing");
+        let next = app.library.track_order[1];
+        assert_ne!(picked, next);
+        let _ = app.update(Message::OpenPlaylistPicker(PickerTarget::CurrentTrack));
+        app.playback.current_track_id = Some(next);
+        let _ = app.update(Message::PickerNameChanged("Night drive".into()));
+        let _ = app.update(Message::PickerCreateAndAdd);
+        let playlist = app.library.playlists.last().expect("playlist");
+        assert_eq!(playlist.name, "Night drive");
+        assert_eq!(playlist.track_ids, [picked]);
+    }
 }

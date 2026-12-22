@@ -500,7 +500,7 @@ impl MusicApp {
                 }
             }
             Message::OpenPlaylistPicker(target) => {
-                self.playlist_picker = Some(PlaylistPicker::new(target));
+                self.playlist_picker = Some(PlaylistPicker::new(target, self.playback.current_track_id));
                 return self.open_modal_focus(ModalPresentationId::PlaylistPicker, None);
             }
             Message::ClosePlaylistPicker => {
@@ -524,10 +524,11 @@ impl MusicApp {
                         // is not silently dropped out of the dialog.
                         self.playlist_picker = Some(picker);
                     } else {
-                        let current = self.playback.current_track_id;
-                        let created =
-                            self.library
-                                .create_playlist_with_target(name, picker.target, current);
+                        let created = self.library.create_playlist_with_target(
+                            name,
+                            picker.target,
+                            picker.current,
+                        );
                         if created.is_some() {
                             self.mark_persistence_dirty();
                             return self.dismiss_modal_focus(
@@ -542,9 +543,8 @@ impl MusicApp {
             }
             Message::PickerAddToExisting(playlist_id) => {
                 if let Some(picker) = self.playlist_picker.take() {
-                    let current = self.playback.current_track_id;
                     self.library
-                        .add_target_to_playlist(playlist_id, picker.target, current);
+                        .add_target_to_playlist(playlist_id, picker.target, picker.current);
                     self.mark_persistence_dirty();
                     return self.dismiss_modal_focus(
                         ModalPresentationId::PlaylistPicker,

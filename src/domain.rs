@@ -507,7 +507,8 @@ pub enum PickerTarget {
     /// Entry point: an album's overflow menu.
     Album(u64),
     /// The track playing right now. Entry point: the now-playing bar.
-    /// Resolves to nothing when the queue is empty / nothing is playing.
+    /// Resolves to nothing when the queue was empty / nothing was playing as the
+    /// picker opened.
     CurrentTrack,
 }
 
@@ -518,15 +519,19 @@ pub enum PickerTarget {
 pub struct PlaylistPicker {
     /// What this picker is adding.
     pub target: PickerTarget,
+    /// The track that was playing when the picker opened, so a track change
+    /// behind the dialog does not swap what is added.
+    pub current: Option<u64>,
     /// The draft name for the "New playlist…" affordance. Empty until typed.
     pub new_name: String,
 }
 
 impl PlaylistPicker {
     /// Open a picker for `target` with an empty new-playlist name.
-    pub fn new(target: PickerTarget) -> Self {
+    pub fn new(target: PickerTarget, current: Option<u64>) -> Self {
         Self {
             target,
+            current,
             new_name: String::new(),
         }
     }
