@@ -256,6 +256,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         // Search happens in the titlebar: its field takes the bar, the page's
         // commands step aside, and the field's own X closes it.
         bar = bar
+            .padding_x(enz_theme.spacing.lg())
             .push(titlebar_search(model.search_query, enz_theme))
             .fluid_content(160.0);
     } else if let Some((message, label)) = model.back {
@@ -350,7 +351,7 @@ fn close_band<'a>() -> Element<'a, Message> {
 fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     let field = enz_search_field(query, Message::SearchQueryChanged)
         .placeholder(crate::i18n::text("music-search-placeholder"))
-        .size(TextFieldSize::Md)
+        .size(TextFieldSize::Sm)
         .palette(enz_theme.palette.clone())
         .width(Length::Fill)
         .focus_on_mount(true)
