@@ -595,9 +595,7 @@ mod tests {
             .expect("search_tracks succeeded");
         let tracks = reply["tracks"].as_array().expect("tracks array");
         assert!(!tracks.is_empty(), "seeded tracks must be returned");
-        assert!(tracks
-            .iter()
-            .any(|t| t["artist"] == "Horizon Collective"));
+        assert!(tracks.iter().any(|t| t["artist"] == "Horizon Collective"));
         assert!(!tasks.has_work());
     }
 
@@ -692,7 +690,11 @@ mod tests {
                 .tracks
                 .values()
                 .any(|t| t.path == wav_path)
-                || final_bg.app.playback.current_track(&final_bg.app.library).is_some(),
+                || final_bg
+                    .app
+                    .playback
+                    .current_track(&final_bg.app.library)
+                    .is_some(),
             "forwarded audio file must be opened and loaded"
         );
         let _ = std::fs::remove_dir_all(&root);

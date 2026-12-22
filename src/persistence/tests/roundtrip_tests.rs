@@ -199,7 +199,6 @@ fn distinct_playlist_ids_load_and_publish_as_a_positive_control() {
     );
 }
 
-
 #[test]
 fn clicking_song_in_songs_list_queues_remaining_tracks() {
     let dir = TempDir::new("play-context-queue");
@@ -211,7 +210,12 @@ fn clicking_song_in_songs_list_queues_remaining_tracks() {
         track("/fixture/03-gamma.flac", 45),
     ]));
     assert_eq!(app.library.track_order.len(), 3);
-    let ids = app.home_projection.borrow_mut().get(&app.library, app.sort_mode, app.filter).ids.clone();
+    let ids = app
+        .home_projection
+        .borrow_mut()
+        .get(&app.library, app.sort_mode, app.filter)
+        .ids
+        .clone();
     assert_eq!(ids.len(), 3);
 
     let _ = app.update_inner(Message::PlayTrack(ids[0]));
@@ -229,7 +233,10 @@ fn seek_after_ended_track_preserves_position_for_play() {
     let dir = TempDir::new("seek-after-ended");
     let path = dir.state_file();
     let mut app = app_at(&path);
-    let _ = app.update_inner(Message::ScanComplete(vec![track("/fixture/01-alpha.flac", 24)]));
+    let _ = app.update_inner(Message::ScanComplete(vec![track(
+        "/fixture/01-alpha.flac",
+        24,
+    )]));
     let id = app.library.track_order[0];
     let _ = app.update_inner(Message::PlayTrack(id));
     app.playback.duration_secs = 24.0;

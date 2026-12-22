@@ -119,9 +119,7 @@ impl MusicApp {
                 let context_ids: Option<Vec<u64>> = match (self.current_view, self.filter) {
                     (View::Home, _) => {
                         let mut proj = self.home_projection.borrow_mut();
-                        let ids = &proj
-                            .get(&self.library, self.sort_mode, self.filter)
-                            .ids;
+                        let ids = &proj.get(&self.library, self.sort_mode, self.filter).ids;
                         ids.contains(&id).then(|| ids.clone())
                     }
                     (View::Albums, LibraryFilter::Album(aid)) => self

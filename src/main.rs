@@ -437,11 +437,9 @@ fn main() -> iced::Result {
     for flag in std::env::args().skip(1) {
         if flag == "--export-agent-manifest" {
             use std::io::Write;
-            let bytes = enzui_agent::center::installed::manifest(
-                &center::registry(),
-                center::metadata(),
-            )
-            .expect("valid Music tool catalog");
+            let bytes =
+                enzui_agent::center::installed::manifest(&center::registry(), center::metadata())
+                    .expect("valid Music tool catalog");
             std::io::stdout().write_all(&bytes).expect("write catalog");
             return Ok(());
         }
@@ -499,7 +497,8 @@ fn main() -> iced::Result {
             move || {
                 #[cfg(feature = "center")]
                 {
-                    let (owner, pres) = initial.borrow_mut().take().expect("application boots once");
+                    let (owner, pres) =
+                        initial.borrow_mut().take().expect("application boots once");
                     if let Some((mut app, intents)) = pres {
                         let task = app.present_task(intents);
                         return (app, task);
@@ -567,7 +566,9 @@ fn claim_gui_result(
         Ok(InstanceStart::Owner(_, _)) => {
             Err("could not establish single-writer ownership".to_owned())
         }
-        Err(error) => Err(format!("could not establish single-writer ownership: {error}")),
+        Err(error) => Err(format!(
+            "could not establish single-writer ownership: {error}"
+        )),
     }
 }
 

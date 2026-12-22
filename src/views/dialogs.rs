@@ -252,7 +252,11 @@ pub fn playlist_rename_overlay<'a>(
         .kind(ButtonKind::Quiet)
         .into_element(),
         enz_button(
-            crate::i18n::text(if rename.is_new { "music-create" } else { "music-rename" }),
+            crate::i18n::text(if rename.is_new {
+                "music-create"
+            } else {
+                "music-rename"
+            }),
             Message::RenamePlaylistCommit
         )
         .kind(ButtonKind::Accent)
