@@ -450,6 +450,7 @@ impl MusicApp {
             }
             _ => {}
         }
+        let split = views::split_widths(self.window_size.width);
         views::TitlebarModel {
             view,
             title,
@@ -464,7 +465,10 @@ impl MusicApp {
             search_query: &self.search_query,
             nav_menu_model: &self.nav_menu_model,
             nav_menu: &self.nav_menu,
-            split: views::split_widths(self.window_size.width),
+            split,
+            tight: views::titlebar_tight(
+                split.map_or(self.window_size.width, |(browse, _)| browse),
+            ),
             overflow_open: self.titlebar_overflow_open,
         }
     }

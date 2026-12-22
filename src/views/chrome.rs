@@ -84,12 +84,20 @@ pub struct TitlebarModel<'a> {
     /// column's: the page's bar spans the first, the window's close button
     /// sits over the second.
     pub split: Option<(f32, f32)>,
+    /// Whether the bar is too narrow for every icon beside a readable title,
+    /// as with large text. Up Next then stays in the main menu only.
+    pub tight: bool,
     /// Whether the `More actions` overflow is open.
     pub overflow_open: bool,
 }
 
 /// The page/global command separator's height, the toolbar icons' box.
 const TITLEBAR_DIVIDER_H: f32 = 28.0;
+
+/// Whether a titlebar `width` wide is [`TitlebarModel::tight`].
+pub fn titlebar_tight(width: f32) -> bool {
+    width < 11.0 * enzui_widgets::window_controls::default_control_size()
+}
 
 /// The stable widget id of the titlebar back control.
 pub const TITLEBAR_BACK_ID: &str = "music-titlebar-back";
@@ -162,7 +170,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
     }
 
     // A hairline separates the page's commands from the global ones.
-    if !items.is_empty() {
+    if !items.is_empty() && !model.tight {
         items.push(ActionItem::new(
             Descriptor::new("music.titlebar-divider").pinned(),
             || {
@@ -176,7 +184,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
     }
 
     // Search, Up Next and the main menu stay pinned: they are first-reach
-    // destinations on every page.
+    // destinations on every page. The menu opens Up Next as well.
     let on_search = current_view == View::Search;
     items.push(ActionItem::new(
         Descriptor::new("music.search").pinned(),
@@ -197,24 +205,26 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         },
     ));
     let on_queue = current_view == View::Queue;
-    items.push(ActionItem::new(
-        Descriptor::new("music.queue").pinned(),
-        move || {
-            enz_toolbar_icon(
-                QUEUE_TOGGLE_ICON,
-                if on_queue {
-                    Message::ExitModal
-                } else {
-                    Message::SelectView(View::Queue)
-                },
-            )
-            .active(on_queue)
-            .aria_label(queue_toggle_label(on_queue))
-            .tooltip(queue_toggle_label(on_queue))
-            .id(iced::advanced::widget::Id::new(QUEUE_TOGGLE_ID))
-            .into_element()
-        },
-    ));
+    if on_queue || !model.tight {
+        items.push(ActionItem::new(
+            Descriptor::new("music.queue").pinned(),
+            move || {
+                enz_toolbar_icon(
+                    QUEUE_TOGGLE_ICON,
+                    if on_queue {
+                        Message::ExitModal
+                    } else {
+                        Message::SelectView(View::Queue)
+                    },
+                )
+                .active(on_queue)
+                .aria_label(queue_toggle_label(on_queue))
+                .tooltip(queue_toggle_label(on_queue))
+                .id(iced::advanced::widget::Id::new(QUEUE_TOGGLE_ID))
+                .into_element()
+            },
+        ));
+    }
     let now_playing_menu_model = model.now_playing_menu_model;
     let now_playing_menu = model.now_playing_menu;
     items.push(
@@ -324,7 +334,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
 /// the window's side as from its top (`trailing_inset_for_square_corner`),
 /// so it follows the window's rounded corner.
 fn close_band<'a>() -> Element<'a, Message> {
-    let control = enzui_widgets::window_controls::DEFAULT_CONTROL_SIZE;
+    let control = enzui_widgets::window_controls::default_control_size();
     let inset = enzui_widgets::window_controls::trailing_inset_for_square_corner(
         titlebar_height(),
         control,
