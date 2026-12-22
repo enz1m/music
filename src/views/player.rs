@@ -596,13 +596,14 @@ pub fn now_playing_panel<'a>(
         .width(Length::Fill)
         .into()
     } else {
-        container(empty_state(
-            "music-2",
-            crate::i18n::tr("music-player-empty-title"),
-            crate::i18n::tr("music-player-empty-body"),
-        ))
-        .width(content_w)
-        .into()
+        let mut empty = enz_status_page(crate::i18n::tr("music-player-empty-title"))
+            .description(crate::i18n::tr("music-player-empty-body"))
+            .variant(StatusPageVariant::Inline);
+        // The placeholder artwork above already shows this icon.
+        if sizing.art.is_none() {
+            empty = empty.icon("music-2");
+        }
+        container(empty.into_element()).width(content_w).into()
     };
 
     let album_art: Option<Element<'a, Message>> = sizing.art.map(|_| album_art);
