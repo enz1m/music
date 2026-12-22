@@ -432,8 +432,6 @@ pub enum Message {
     OpenLibraryPreferences,
     /// A Settings page was chosen in the page list.
     SelectSettingsPage(String),
-    /// A narrow (stacked) Settings went back from a page to the page list.
-    SettingsStackedBack,
     /// The volume-normalization value menu opened (`true`) or closed.
     RgModeMenu(bool),
     /// Open or close the titlebar's `More actions` overflow menu.

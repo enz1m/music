@@ -555,8 +555,6 @@ pub struct PreferencesPages<'a> {
     pub summary: Option<(usize, usize)>,
     /// The selected page's id ([`SETTINGS_LIBRARY_PAGE`] or [`SETTINGS_PLAYBACK_PAGE`]).
     pub selected: &'a str,
-    /// Whether a narrow (stacked) Settings shows the page rather than the page list.
-    pub drilled_in: bool,
     /// Whether the volume-normalization value menu is open.
     pub mode_menu_open: bool,
     /// Spotify, for its page.
@@ -671,37 +669,48 @@ fn folder_preferences_row<'a>(folder: &std::path::Path) -> Element<'a, Message> 
 
 /// The Settings Library page: the folder list with Add Folder, and the
 /// rescan row.
-fn library_preferences_page<'a>(
-    pages: PreferencesPages<'a>,
-    enz: &'a EnzTheme,
-) -> Element<'a, Message> {
-    let mut folders = column![].width(Length::Fill);
-    if pages.folders.is_empty() {
-        folders = folders.push(
-            enz_text(crate::i18n::text("music-prefs-no-folders"))
-                .size(TextSize::Body)
-                .color(theme::secondary_text_color(enz)),
-        );
+fn library_preferences_page<'a>(pages: PreferencesPages<'a>) -> Element<'a, Message> {
+    use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
+    let mut rows: Vec<Element<'a, Message>> = if pages.folders.is_empty() {
+        vec![
+            enz_preferences_row(crate::i18n::text("music-prefs-no-folders"))
+                .icon("folder")
+                .enabled(false)
+                .into_element(),
+        ]
     } else {
-        for folder in pages.folders {
-            folders = folders.push(folder_preferences_row(folder));
-        }
-    }
-    let mut rescan = enz_preferences_row(crate::i18n::text("music-rescan-library")).control(
-        enz_button(
-            crate::i18n::text("music-action-rescan"),
-            Message::RescanLibrary,
-        )
-        .icon("refresh-cw")
-        .kind(ButtonKind::Quiet)
-        .size(ButtonSize::Sm)
-        .enabled(!pages.folders.is_empty())
-        .id(enzui_core::identity::derive_id(
-            "music-preferences",
-            "rescan",
-        ))
-        .into_element(),
+        pages
+            .folders
+            .iter()
+            .map(|folder| folder_preferences_row(folder))
+            .collect()
+    };
+    rows.push(
+        enz_preferences_row(crate::i18n::text("music-add-folder"))
+            .icon("folder-plus")
+            .action("", Message::AddFolder)
+            .id(enzui_core::identity::derive_id(
+                ADD_FOLDER_ID,
+                "preferences",
+            ))
+            .into_element(),
     );
+    let mut rescan = enz_preferences_row(crate::i18n::text("music-rescan-library"))
+        .icon("refresh-cw")
+        .control(
+            enz_button(
+                crate::i18n::text("music-action-rescan"),
+                Message::RescanLibrary,
+            )
+            .kind(ButtonKind::Quiet)
+            .size(ButtonSize::Sm)
+            .enabled(!pages.folders.is_empty())
+            .id(enzui_core::identity::derive_id(
+                "music-preferences",
+                "rescan",
+            ))
+            .into_element(),
+        );
     rescan = match pages.summary {
         Some((tracks, albums)) => rescan.subtitle(format!(
             "{} · {}",
@@ -710,30 +719,12 @@ fn library_preferences_page<'a>(
         )),
         None => rescan.subtitle(crate::i18n::text("music-prefs-rescan-subtitle")),
     };
-    folders = folders.push(
-        container(
-            enz_button(crate::i18n::text("music-add-folder"), Message::AddFolder)
-                .icon("folder-plus")
-                .kind(ButtonKind::Quiet)
-                .size(ButtonSize::Sm)
-                .id(enzui_core::identity::derive_id(
-                    ADD_FOLDER_ID,
-                    "preferences",
-                ))
-                .into_element(),
-        )
-        .padding(
-            Padding::new(0.0)
-                .left(enzui_widgets::preferences_row::PreferencesRowTokens::default().padding_x)
-                .top(enz.spacing.sm())
-                .bottom(enz.spacing.sm()),
-        ),
-    );
-    folders = folders.push(rescan.subtitle_wrap(true).into_element());
-    // The page tab already reads "Library"; the group carries only its description.
-    enzui_widgets::preferences_group::enz_preferences_group(folders)
-        .description(crate::i18n::tr("music-prefs-folders-description"))
-        .into_element()
+    enz_row_page([
+        enz_row_section(enz_row_card(rows.into_iter().enumerate()))
+            .note(crate::i18n::tr("music-prefs-folders-description"))
+            .into_element(),
+        enz_row_card([(0, rescan.subtitle_wrap(true).into_element())]),
+    ])
 }
 
 fn preferences_overlay_paged<'a>(
@@ -751,6 +742,7 @@ fn preferences_overlay_paged<'a>(
     // The preset's header row already draws `RG_TITLE`; a leading
     // `enz_text(RG_TITLE)` would publish the title twice.
     let mode_row = enz_preferences_row(crate::i18n::text("music-rg-mode-title"))
+        .icon("audio-waveform")
         .id(iced::advanced::widget::Id::new("music-settings-rg-mode"))
         .subtitle(crate::i18n::text("music-rg-mode-description"))
         .subtitle_wrap(true)
@@ -786,30 +778,35 @@ fn preferences_overlay_paged<'a>(
     .align_y(Alignment::Center)
     .into();
     let preamp_row = enz_preferences_row(crate::i18n::text("music-rg-preamp-title"))
+        .icon("sliders-horizontal")
         .subtitle(crate::i18n::text("music-rg-preamp-description"))
         .subtitle_wrap(true)
         .enabled(normalizing)
         .control(preamp_control)
         .into_element();
     let clip_row = enz_preferences_row(crate::i18n::text("music-rg-prevent-clip"))
+        .icon("shield-check")
         .subtitle(crate::i18n::text("music-rg-clip-description"))
         .subtitle_wrap(true)
         .enabled(normalizing)
         .switch(rg.prevent_clip, Message::RgSetPreventClip)
         .into_element();
-    let playback: Element<'a, Message> = enzui_widgets::preferences_group::enz_preferences_group(
-        column![mode_row, preamp_row, clip_row].width(Length::Fill),
-    )
-    .title(crate::i18n::tr("music-rg-group-title"))
-    .description(crate::i18n::tr("music-rg-group-description"))
-    .into_element();
+    let playback =
+        enzui_widgets::row_card::enz_row_section(enzui_widgets::row_card::enz_row_card([
+            (0, mode_row),
+            (1, preamp_row),
+            (2, clip_row),
+        ]))
+        .title(crate::i18n::tr("music-rg-group-title"))
+        .note(crate::i18n::tr("music-rg-group-description"))
+        .into_element();
 
     // The preset owns the header row, and the modal host publishes the same
     // string as its `Role::Dialog` name. Sheets use the 85% detent because a
     // content-hugging sheet left the scroll viewport too shallow.
     let dialog = enz_settings_dialog::<Message>(true, window)
         .title(crate::i18n::text("music-settings"))
-        .size(DialogSize::Compact)
+        .page_sidebar()
         .presentation(EnzSettingsPresentation::Adaptive)
         .presentation_open(presentation.is_open())
         .on_exit_settled(move || Message::PlaybackPreferencesExitSettled(exit_key))
@@ -819,7 +816,7 @@ fn preferences_overlay_paged<'a>(
                 crate::i18n::text("music-prefs-library"),
             )
             .icon("library"),
-            library_preferences_page(pages, enz),
+            library_preferences_page(pages),
         )
         .page(
             SettingsPage::new(
@@ -832,17 +829,15 @@ fn preferences_overlay_paged<'a>(
         .page(
             SettingsPage::new(SETTINGS_SPOTIFY_PAGE, "Spotify").icon("audio-lines"),
             match pages.spotify {
-                Some(spotify) => spotify.settings_page(enz),
+                Some(spotify) => spotify.settings_page(),
                 None => Space::new().into(),
             },
         )
-        .page_lazy(
-            enzui_widgets::about_dialog::about_page().icon("info"),
-            || crate::about::INFO.page(Message::AboutLink),
-        )
+        .page_lazy(enzui_widgets::about_dialog::about_page(), || {
+            crate::about::INFO.page(Message::AboutLink)
+        })
         .selected(pages.selected)
         .on_select(Message::SelectSettingsPage)
-        .stacked_navigation(pages.drilled_in, Message::SettingsStackedBack)
         .page_id_prefix(PLAYBACK_PREFERENCES_ID_PREFIX);
     // Tab routes through the owned lifecycle, scoped to this presentation.
     let mut host = dialog.into_modal_host(background, |event| {

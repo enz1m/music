@@ -171,7 +171,6 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::OpenLibraryPreferences => "OpenLibraryPreferences",
             Self::AboutLink(_) => "AboutLink",
             Self::SelectSettingsPage(..) => "SelectSettingsPage",
-            Self::SettingsStackedBack => "SettingsStackedBack",
             Self::RgModeMenu(..) => "RgModeMenu",
             Self::TitlebarOverflow(..) => "TitlebarOverflow",
             Self::ToggleSleepTimer => "ToggleSleepTimer",

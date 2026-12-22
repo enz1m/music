@@ -82,7 +82,6 @@ impl MusicApp {
             | Message::OpmlFileSaved(..) => self.reduce_podcast_discover(message),
             Message::OpenSpotifySettings => {
                 self.settings_page = views::SETTINGS_SPOTIFY_PAGE.to_owned();
-                self.settings_page_open = true;
                 if self.rg_presentation.is_open() {
                     return Task::none();
                 }
@@ -116,7 +115,6 @@ impl MusicApp {
             | Message::OpenLibraryPreferences
             | Message::AboutLink(_)
             | Message::SelectSettingsPage(..)
-            | Message::SettingsStackedBack
             | Message::RgModeMenu(..)
             | Message::TitlebarOverflow(..)
             | Message::ToggleSleepTimer

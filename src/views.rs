@@ -35,8 +35,7 @@ use enzui_widgets::radio_group::enz_radio_group;
 use enzui_widgets::scroll_view::enz_scroll_view;
 use enzui_widgets::search_field::enz_search_field;
 use enzui_widgets::settings_dialog::{
-    DialogSize, EnzSettingsPresentation, SettingsPage, enz_settings_dialog,
-    enz_settings_presentation_for,
+    EnzSettingsPresentation, SettingsPage, enz_settings_dialog, enz_settings_presentation_for,
 };
 use enzui_widgets::shortcuts_dialog::{ShortcutsDialogEvent, enz_shortcuts_dialog};
 use enzui_widgets::slider::SliderOrientation;

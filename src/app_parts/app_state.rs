@@ -145,8 +145,6 @@ pub(crate) struct MusicApp {
     pub(crate) rg_presentation: ModalPresentation<()>,
     /// The Settings page shown (`views::SETTINGS_*_PAGE`).
     pub(crate) settings_page: String,
-    /// Whether a narrow Settings shows the page rather than the page list.
-    pub(crate) settings_page_open: bool,
     /// Whether the Settings volume-normalization menu is open.
     pub(crate) rg_mode_menu_open: bool,
     /// Sleep-timer state.

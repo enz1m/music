@@ -119,9 +119,9 @@ impl State {
 
     /// The Spotify page of Settings: the account, playback on this
     /// computer, and where lyrics come from.
-    pub fn settings_page<'a>(&'a self, theme: &'a EnzTheme) -> Element<'a, Message> {
-        use enzui_widgets::preferences_group::enz_preferences_group;
+    pub fn settings_page<'a>(&'a self) -> Element<'a, Message> {
         use enzui_widgets::preferences_row::enz_preferences_row;
+        use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
         let button = |label: &'a str, event: Event, key: &str| -> Element<'a, Message> {
             enz_button(label, msg(event))
                 .kind(ButtonKind::Quiet)
@@ -148,13 +148,13 @@ impl State {
                 self.client_id.clone()
             })
             .subtitle_wrap(true);
-        let account_group =
-            enz_preferences_group(column![account.into_element(), client.into_element()])
-                .title(&crate::i18n::text("music-spotify-account"))
-                .description(
-                    "Disconnecting signs out and removes the login from your desktop keyring.",
-                )
-                .into_element();
+        let account_group = enz_row_section(enz_row_card([
+            (0, account.into_element()),
+            (1, client.into_element()),
+        ]))
+        .title(crate::i18n::text("music-spotify-account"))
+        .note("Disconnecting signs out and removes the login from your desktop keyring.")
+        .into_element();
 
         let (player_line, player_action): (String, Option<(&str, Event)>) = match &self.local {
             Local::Ready => (
@@ -216,33 +216,31 @@ impl State {
                 "download",
             ));
         }
-        let player_group = enz_preferences_group(column![
-            player.into_element(),
-            key.into_element(),
-            build.into_element()
-        ])
-        .title(&crate::i18n::text("music-spotify-this-computer"))
-        .description(&crate::i18n::text("music-spotify-this-computer-desc"))
+        let player_group = enz_row_section(enz_row_card([
+            (0, player.into_element()),
+            (1, key.into_element()),
+            (2, build.into_element()),
+        ]))
+        .title(crate::i18n::text("music-spotify-this-computer"))
+        .note(crate::i18n::text("music-spotify-this-computer-desc"))
         .into_element();
 
-        let lyrics_group = enz_preferences_group(column![
+        let lyrics_group = enz_row_section(enz_row_card([(
+            0,
             enz_preferences_row("Lyrics")
                 .icon("mic-vocal")
                 .subtitle(
                     "Spotify doesn't share lyrics with other apps, so Music finds them on LRCLIB, \
                      a free lyrics database. Showing lyrics sends the song's title, artist and \
-                     album to lrclib.net."
+                     album to lrclib.net.",
                 )
                 .subtitle_wrap(true)
-                .into_element()
-        ])
-        .title(&crate::i18n::text("music-spotify-lyrics"))
+                .into_element(),
+        )]))
+        .title(crate::i18n::text("music-spotify-lyrics"))
         .into_element();
 
-        column![account_group, player_group, lyrics_group]
-            .spacing(theme.spacing.lg())
-            .width(Length::Fill)
-            .into()
+        enz_row_page([account_group, player_group, lyrics_group])
     }
 
     fn tabs(&self) -> Element<'_, Message> {

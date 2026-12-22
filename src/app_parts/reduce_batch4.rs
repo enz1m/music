@@ -25,7 +25,6 @@ impl MusicApp {
                     return Task::none();
                 }
                 self.settings_page = views::SETTINGS_LIBRARY_PAGE.to_owned();
-                self.settings_page_open = true;
                 self.rg_mode_menu_open = false;
                 self.rg_presentation.present(());
                 return self.open_modal_focus(
@@ -44,11 +43,6 @@ impl MusicApp {
             }
             Message::SelectSettingsPage(page) => {
                 self.settings_page = page;
-                self.settings_page_open = true;
-                self.rg_mode_menu_open = false;
-            }
-            Message::SettingsStackedBack => {
-                self.settings_page_open = false;
                 self.rg_mode_menu_open = false;
             }
             Message::RgModeMenu(open) => {

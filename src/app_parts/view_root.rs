@@ -88,7 +88,6 @@ impl MusicApp {
                 summary: (self.library.track_count() > 0)
                     .then(|| (self.library.track_count(), self.library.albums.len())),
                 selected: &self.settings_page,
-                drilled_in: self.settings_page_open,
                 mode_menu_open: self.rg_mode_menu_open,
                 spotify: Some(&self.spotify),
             },

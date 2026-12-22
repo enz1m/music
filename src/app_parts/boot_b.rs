@@ -141,7 +141,6 @@ impl MusicApp {
             rg: ReplayGainState::default(),
             rg_presentation: enzui_widgets::modal_host::ModalPresentation::default(),
             settings_page: views::SETTINGS_LIBRARY_PAGE.to_owned(),
-            settings_page_open: false,
             rg_mode_menu_open: false,
             subscribe_input: String::new(),
             subscriptions: Vec::new(),
