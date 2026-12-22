@@ -325,8 +325,10 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
 /// so it follows the window's rounded corner.
 fn close_band<'a>() -> Element<'a, Message> {
     let control = enzui_widgets::window_controls::DEFAULT_CONTROL_SIZE;
-    let inset =
-        enzui_widgets::window_controls::trailing_inset_for_square_corner(TITLEBAR_HEIGHT, control);
+    let inset = enzui_widgets::window_controls::trailing_inset_for_square_corner(
+        titlebar_height(),
+        control,
+    );
     iced::widget::container(
         enzui_widgets::window_controls::enz_window_controls(Message::Window(
             enzui_widgets::title_bar_gesture::WindowCommand::Close,
@@ -334,11 +336,11 @@ fn close_band<'a>() -> Element<'a, Message> {
         .id("music-app-window-controls")
         .into_element(),
     )
-    .height(Length::Fixed(TITLEBAR_HEIGHT))
+    .height(Length::Fixed(titlebar_height()))
     // The shell already insets the titlebar slot by that much from the
     // window's side, so the band adds none on the trailing side.
     .padding(iced::Padding::new(0.0).left(inset))
-    .center_y(Length::Fixed(TITLEBAR_HEIGHT))
+    .center_y(Length::Fixed(titlebar_height()))
     .into()
 }
 
@@ -391,14 +393,14 @@ fn nav_select<'a>(
 }
 
 /// The titlebar's window-chrome contract without its content: a fixed
-/// [`TITLEBAR_HEIGHT`] band, a close control, a stable window key, and every
+/// [`titlebar_height`] band, a close control, a stable window key, and every
 /// gesture routed to `Message::Window`.
 pub(super) fn window_title_bar<'a>(
     enz_theme: &'a EnzTheme,
 ) -> enzui_widgets::title_bar::EnzTitleBar<'a, Message> {
     let sp = &enz_theme.spacing;
     enz_title_bar()
-        .height(TITLEBAR_HEIGHT)
+        .height(titlebar_height())
         .padding_x(sp.md())
         .spacing(sp.xs())
         // The shell draws the close button, against the window's corner.
