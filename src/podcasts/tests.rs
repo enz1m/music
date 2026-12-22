@@ -165,7 +165,7 @@ fn response_status_type_size_and_error_text_are_bounded() {
         binary
             .result
             .unwrap_err()
-            .contains("not an RSS or Atom feed")
+            .contains("no podcast at this address")
     );
 
     let huge = fetch_with_transport(
@@ -212,4 +212,17 @@ fn a_local_feed_must_be_a_regular_file_and_opml_cannot_name_one() {
             "https://example.com/feed.rss".to_string()
         )]
     );
+}
+
+#[test]
+fn an_address_that_cannot_be_fetched_is_refused_with_the_reason() {
+    assert!(check_feed_url("https://example.com/feed.rss").is_ok());
+    for refused in [
+        "http://example.com/feed.rss",
+        "example.com/feed.rss",
+        "hello",
+    ] {
+        let reason = check_feed_url(refused).expect_err(refused);
+        assert!(reason.contains("https://"), "{refused}: {reason}");
+    }
 }

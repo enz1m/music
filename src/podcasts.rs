@@ -32,7 +32,7 @@ use std::thread::JoinHandle;
 mod feed_ops;
 use feed_ops::actionable_error;
 pub use feed_ops::{
-    MAX_META_CHARS, export_opml, fetch_with_transport, format_duration, import_opml,
+    MAX_META_CHARS, check_feed_url, export_opml, fetch_with_transport, format_duration, import_opml,
 };
 
 /// A subscribed podcast feed.

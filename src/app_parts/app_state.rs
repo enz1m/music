@@ -213,6 +213,8 @@ pub(crate) struct MusicApp {
     pub(crate) podcast_service: podcasts::PodcastService,
     /// Owns generations and cancellation signals; its Drop cancels shutdown.
     pub(crate) podcast_requests: podcasts::PodcastRequests,
+    /// The typed address whose first fetch decides whether it stays subscribed.
+    pub(crate) typed_podcast: Option<String>,
     /// The keyless discovery (iTunes Search) transport owner, sharing the audited
     /// transport and URL policy of `podcast_service`.
     pub(crate) podcast_search: podcasts::search::PodcastSearchService,

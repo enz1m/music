@@ -5,6 +5,7 @@
 - Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
 - A song can be removed from a playlist through its menu, with Undo.
 - In search, Enter plays the first result and the Down key moves into the results.
+- A podcast address that can't be used is refused with the reason instead of being added.
 - Playlists keep their order after a restart.
 
 ## 0.2.23 — 2026-12-22

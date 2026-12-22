@@ -151,6 +151,7 @@ impl MusicApp {
             radio_favorites_pending: false,
             podcast_service: podcasts::PodcastService::shipping(),
             podcast_requests: podcasts::PodcastRequests::default(),
+            typed_podcast: None,
             podcast_search: podcasts::search::PodcastSearchService::shipping(),
             podcast_search_query: String::new(),
             podcast_search_generation: 0,

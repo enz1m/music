@@ -844,6 +844,25 @@ impl MusicApp {
         if !self.podcast_requests.accept(&completion) {
             return;
         }
+        if self
+            .typed_podcast
+            .take_if(|url| *url == completion.url)
+            .is_some()
+            && let Err(message) = &completion.result
+        {
+            self.subscriptions
+                .retain(|feed| feed.feed_url != completion.url);
+            if self.podcast_charts.open.as_ref() == Some(&completion.url) {
+                self.podcast_charts.open = None;
+            }
+            if self.subscribe_input.is_empty() {
+                self.subscribe_input = completion.url;
+            }
+            self.persistence_dirty = true;
+            self.post_podcast_status(message.clone(), ToastTone::Warning);
+            self.reconcile_and_dispatch_artwork();
+            return;
+        }
         if let Some(feed) = self
             .subscriptions
             .iter_mut()
