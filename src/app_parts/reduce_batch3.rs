@@ -78,6 +78,59 @@ impl MusicApp {
                     self.current_view = View::Search;
                 }
             }
+            Message::SearchSubmit => {
+                let results = self.library.search(&self.search_query);
+                let first = results
+                    .tracks
+                    .iter()
+                    .find(|&&id| self.library.is_playable_now(id))
+                    .or(results.tracks.first());
+                if let Some(&id) = first {
+                    return self.update_inner(Message::PlayTrack(id));
+                }
+                // Only the name of an album or artist matched.
+                let ids = results
+                    .albums
+                    .first()
+                    .and_then(|&id| self.library.album(id))
+                    .map(|album| album.track_ids.clone())
+                    .or_else(|| {
+                        let artist = self.library.artist(*results.artists.first()?)?;
+                        Some(artist.track_ids.clone())
+                    });
+                if let Some(ids) = ids {
+                    return self.update_inner(Message::PlayTrackSet(ids));
+                }
+            }
+            Message::SearchMove { down } => {
+                if self.current_view != View::Search
+                    || self.any_modal_open()
+                    || self.context_menu.is_some()
+                    || self.now_playing_open
+                {
+                    return Task::none();
+                }
+                let mut rows = vec![iced::advanced::widget::Id::new(
+                    views::SEARCH_FIELD_ID,
+                )];
+                rows.extend(views::search_row_ids(
+                    self.browse
+                        .borrow_mut()
+                        .results(&self.library, &self.search_query),
+                    self.track_list_expansion,
+                ));
+                use iced::advanced::widget::operation;
+                return iced::advanced::widget::operate(operation::then(
+                    operation::focusable::find_focused(),
+                    move |focused| {
+                        let at = rows.iter().position(|id| *id == focused);
+                        let next = at.and_then(|at| {
+                            rows.get(if down { at + 1 } else { at.checked_sub(1)? })
+                        });
+                        enzui_core::focus::focus_and_reveal_id(next.unwrap_or(&focused).clone())
+                    },
+                ));
+            }
 
             // Podcasts
             // ---- Radio ----

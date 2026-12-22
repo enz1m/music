@@ -268,6 +268,12 @@ pub enum Message {
 
     // Search
     SearchQueryChanged(String),
+    /// Play the first result.
+    SearchSubmit,
+    /// Move the focus down from the search field through the results, or back up.
+    SearchMove {
+        down: bool,
+    },
 
     /// Lift the `domain::TRACK_LIST_PAGE` cap on a track list (`Show all N tracks`).
     ///

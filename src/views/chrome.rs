@@ -355,6 +355,7 @@ fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, M
         .palette(enz_theme.palette.clone())
         .width(Length::Fill)
         .focus_on_mount(true)
+        .on_submit(Message::SearchSubmit)
         .id(iced::advanced::widget::Id::new(SEARCH_FIELD_ID));
     let close = enz_button(crate::i18n::text("music-cancel"), Message::ExitModal)
         .kind(ButtonKind::Quiet)

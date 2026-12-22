@@ -149,6 +149,8 @@ impl MusicApp {
             | Message::PlaylistExportSettled { .. }
             | Message::ExpandTrackList(..)
             | Message::SearchQueryChanged(..)
+            | Message::SearchSubmit
+            | Message::SearchMove { .. }
             | Message::RadioGenre(..)
             | Message::RadioSearchClear
             | Message::RadioAddName(..)

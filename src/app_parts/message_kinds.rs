@@ -111,6 +111,8 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::PlaylistImportSettled { .. } => "PlaylistImportSettled",
             Self::PlaylistExportSettled { .. } => "PlaylistExportSettled",
             Self::SearchQueryChanged(..) => "SearchQueryChanged",
+            Self::SearchSubmit => "SearchSubmit",
+            Self::SearchMove { .. } => "SearchMove",
             Self::ExpandTrackList(..) => "ExpandTrackList",
             Self::RadioGenre(..) => "RadioGenre",
             Self::RadioSearchClear => "RadioSearchClear",

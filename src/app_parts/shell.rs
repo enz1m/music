@@ -1,6 +1,7 @@
 //! Theme, subscription, and window wiring.
 
 use super::*;
+use iced::keyboard::key::Named;
 
 impl MusicApp {
     pub(crate) fn theme(&self) -> Theme {
@@ -568,6 +569,19 @@ pub(crate) fn classify_event(event: &iced::Event, status: iced::event::Status) -
             Some(Message::WindowResized(*size))
         }
         iced::Event::Keyboard(kb_event @ iced::keyboard::Event::KeyPressed { .. }) => {
+            if let iced::keyboard::Event::KeyPressed {
+                key: iced::keyboard::Key::Named(key),
+                modifiers,
+                ..
+            } = kb_event
+                && matches!(key, Named::ArrowDown | Named::ArrowUp)
+                && modifiers.is_empty()
+                && status == iced::event::Status::Ignored
+            {
+                return Some(Message::SearchMove {
+                    down: *key == Named::ArrowDown,
+                });
+            }
             // Shortcuts consumed by a focused widget are not global, except
             // Escape. Core's matcher ignores key-repeat events.
             let action = shortcuts::match_event(kb_event)?;
