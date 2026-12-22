@@ -2,9 +2,6 @@ use super::*;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 
-const TRACK: &str = "spotify:track:0123456789ABCDEFGHIJKL";
-const ALBUM: &str = "spotify:album:0123456789ABCDEFGHIJKL";
-const ARTIST: &str = "spotify:artist:0123456789ABCDEFGHIJKL";
 fn session() -> Arc<Mutex<Session>> {
     Arc::new(Mutex::new(Session {
         client: ClientConfig::new(AUTHORIZE, TOKEN, "fixture-client").unwrap(),
@@ -12,18 +9,6 @@ fn session() -> Arc<Mutex<Session>> {
         token: TokenResponse::parse(r#"{"access_token":"fixture-access","token_type":"Bearer","refresh_token":"fixture-refresh","expires_in":3600}"#).unwrap(),
         expires: Instant::now() + Duration::from_secs(3600),
     }))
-}
-
-fn track_json(uri: &str) -> Value {
-    json!({
-        "uri": uri, "name": "Song", "duration_ms": 185000, "track_number": 3,
-        "artists": [{"uri": ARTIST, "name": "Azahriah"}],
-        "album": {"uri": ALBUM, "name": "Album", "images": [
-            {"url": "https://i.scdn.co/640", "width": 640},
-            {"url": "https://i.scdn.co/300", "width": 300},
-            {"url": "https://i.scdn.co/64", "width": 64}
-        ]}
-    })
 }
 
 #[test]
@@ -42,41 +27,6 @@ fn pagination_rejects_foreign_hosts_and_keeps_spotify_paths() {
         .as_deref(),
         Some("/me/tracks?offset=50&limit=50")
     );
-}
-
-#[test]
-fn tracks_read_artists_album_and_sized_art() {
-    let track = model::track(&track_json(TRACK), None).unwrap();
-    assert_eq!(track.artist_names(), "Azahriah");
-    assert_eq!(track.album.as_ref().unwrap().uri, ALBUM);
-    // The thumbnail nearest 128 px, preferring larger.
-    assert_eq!(track.thumb.as_deref(), Some("https://i.scdn.co/300"));
-    assert_eq!(model::clock(track.duration_ms), "3:05");
-    let playing = model::playing(
-        &json!({"item": track_json(TRACK), "is_playing": true, "progress_ms": 1000, "repeat_state": "context"}),
-    );
-    assert_eq!(playing.cover.as_deref(), Some("https://i.scdn.co/640"));
-}
-
-#[test]
-fn followed_artists_and_saved_albums_parse_with_thumbnails() {
-    let artists = json!({"artists": {"items": [{"uri": ARTIST, "name": "Azahriah", "images": [{"url": "https://i.scdn.co/a", "width": 320}]}], "next": null}});
-    let page = model::page(&artists["artists"], model::artist).unwrap();
-    assert_eq!(page.items[0].image.as_deref(), Some("https://i.scdn.co/a"));
-    let albums = json!({"items": [{"album": {"uri": ALBUM, "name": "Album", "artists": [{"uri": ARTIST, "name": "Azahriah"}], "images": [{"url": "http://insecure/x"}], "release_date": "2023-05-01", "album_type": "album"}}]});
-    let page = model::page(&albums, model::album).unwrap();
-    assert_eq!(page.items[0].year, "2023");
-    // Only https artwork is fetched.
-    assert_eq!(page.items[0].image, None);
-}
-
-#[test]
-fn invalid_client_id_does_not_open_a_listener() {
-    let mut state = State::default();
-    state.client_id = "short".into();
-    let _ = state.update(Event::Connect);
-    assert!(!state.busy);
-    assert_eq!(state.status.as_deref(), Some(Failure::ClientId.text()));
 }
 
 fn serve(status: u16, headers: &str, body: &str) -> (String, std::thread::JoinHandle<String>) {

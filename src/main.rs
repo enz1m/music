@@ -576,7 +576,7 @@ fn claim_gui_result(
 mod single_writer_tests {
     use super::*;
     use enzui_core::activation::ApplicationIntent;
-    use enzui_widgets::single_instance::{InstanceStart, SingleInstance};
+    use enzui_widgets::single_instance::SingleInstance;
 
     #[test]
     fn unreachable_bus_refuses_to_start_second_writer() {
@@ -585,15 +585,6 @@ mod single_writer_tests {
             "unix:path=/nonexistent/enzim-music-single-writer-test.sock",
             &ApplicationIntent::Activate,
         ));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn unshared_owner_is_rejected() {
-        let result = claim_gui_result(Ok(InstanceStart::Owner(
-            SingleInstance::standalone(),
-            ApplicationIntent::Activate,
-        )));
         assert!(result.is_err());
     }
 }

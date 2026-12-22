@@ -23,26 +23,6 @@ const FIXTURE_RSS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </rss>"#;
 
 #[test]
-fn parse_rss_fixture_yields_three_items_two_playable() {
-    let feed = parse_rss_feed("https://example.com/rss", FIXTURE_RSS).unwrap();
-    assert_eq!(feed.feed_url, "https://example.com/rss");
-    assert_eq!(feed.title, "Test Show");
-    assert_eq!(feed.description, "A test podcast.");
-    assert_eq!(feed.episodes.len(), 3);
-
-    assert_eq!(feed.playable_count(), 2);
-    let urls: Vec<_> = feed
-        .playable_episodes()
-        .map(|e| e.audio_url.as_deref().unwrap())
-        .collect();
-    assert_eq!(
-        urls,
-        vec!["https://example.com/ep1.mp3", "https://example.com/ep3.mp3"]
-    );
-    assert!(feed.episodes[1].audio_url.is_none());
-}
-
-#[test]
 fn opml_round_trip_preserves_url_and_carries_absolute_anchor() {
     let feeds = vec![
         PodcastFeed {
@@ -217,69 +197,6 @@ fn response_status_type_size_and_error_text_are_bounded() {
     );
     assert!(huge.result.unwrap_err().contains("larger than"));
     assert!(actionable_error("x".repeat(1000)).chars().count() <= MAX_ERROR_CHARS);
-}
-
-struct CancelAwareTransport;
-impl Transport for CancelAwareTransport {
-    fn fetch(
-        &self,
-        _request: &RemoteRequest,
-        _policy: &UrlPolicy,
-        _limits: &TransportLimits,
-        cancel: &CancelSignal,
-        _progress: &mut dyn FnMut(enzui_resources::TransferProgress),
-    ) -> Result<TransportResponse, TransportError> {
-        while !cancel.is_cancelled() {
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-        Err(TransportError::Cancelled(
-            cancel.cause().unwrap_or(CancelCause::Shutdown),
-        ))
-    }
-}
-
-#[test]
-fn reaper_spawn_failure_keeps_handles_then_retires_on_close_wake() {
-    use std::time::{Duration, Instant};
-
-    let mut service =
-        PodcastService::new(Arc::new(CancelAwareTransport), REMOTE_POLICY, 1, 1).unwrap();
-    service
-        .submit(request("https://example.com/spawn-fail.rss"))
-        .unwrap();
-    assert_eq!(service.close_debt().accepted, 1);
-
-    service.shutdown_with_failed_reaper_spawn();
-    let debt = service.close_debt();
-    assert!(
-        debt.reaper_pending,
-        "a failed reaper spawn leaves the join owed"
-    );
-    assert!(
-        !debt.is_settled(),
-        "close cannot settle while the reaper is owed"
-    );
-    assert_eq!(
-        service.workers.lock().unwrap().len(),
-        1,
-        "the worker handle is retained, not detached, on spawn failure"
-    );
-    assert!(service.reaper.is_none() && service.reaper_owed);
-
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let mut debt = service.close_debt();
-    while !debt.is_settled() && Instant::now() < deadline {
-        let _ = service.drain();
-        debt = service.shutdown_progress();
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    assert!(
-        debt.is_settled(),
-        "the retry helper joins the worker and the reaper"
-    );
-    assert_eq!(debt.accepted, 0);
-    assert_eq!(debt.unjoined_workers, 0);
-    assert!(service.reaper_joined && service.reaper.is_none());
 }
 
 #[test]

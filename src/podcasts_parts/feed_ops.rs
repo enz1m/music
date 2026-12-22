@@ -482,11 +482,6 @@ pub(crate) fn atom_alternate_link(
     read_attr(tag, reader, b"href")
 }
 
-#[cfg(test)]
-pub fn parse_rss_feed(feed_url: &str, body: &str) -> Result<PodcastFeed, String> {
-    parse_feed(feed_url, body.as_bytes())
-}
-
 /// Run one request through an injected transport on a [`PodcastService`]
 /// worker. Synchronous like the transport; the service keeps it off the UI
 /// executor.

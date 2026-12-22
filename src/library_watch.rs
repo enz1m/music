@@ -1293,11 +1293,6 @@ impl LibraryWatcher {
     pub(crate) fn in_flight_generation(&self, root: &Path) -> Option<u64> {
         self.roots.get(root).and_then(|s| s.in_flight)
     }
-
-    #[cfg(test)]
-    pub(crate) fn watch_count(&self, root: &Path) -> usize {
-        self.roots.get(root).map_or(0, |s| s.watches.len())
-    }
 }
 
 fn is_significant_change(change: &DirectoryChange) -> bool {

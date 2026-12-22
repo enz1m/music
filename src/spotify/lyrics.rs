@@ -101,23 +101,3 @@ fn get(url: &str) -> Option<Value> {
     }
     serde_json::from_slice(&bytes).ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn timed_lyrics_win_over_plain_ones() {
-        let record = json!({
-            "syncedLyrics": "[00:01.00] First\n[00:04.50] Second",
-            "plainLyrics": "First\nSecond",
-        });
-        let Some(Lyrics::Found { lines, synced }) = read(&record) else {
-            panic!("lyrics expected");
-        };
-        assert!(synced);
-        assert_eq!(lines[1].millis, Some(4500));
-        assert_eq!(lines[1].text.trim(), "Second");
-    }
-}

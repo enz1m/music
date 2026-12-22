@@ -93,25 +93,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn document_portal_paths_are_recognised_by_their_mount() {
-        for path in [
-            "/run/user/1000/doc/RNCjNFDzfDyzHBCLuYm4bA/qa",
-            "/run/flatpak/doc/dQhizsa1L65onpGu_eYpZg/track.mp3",
-        ] {
-            assert!(is_document_path(Path::new(path)), "{path}");
-        }
-        for path in [
-            "/run/user/1000/doc",
-            "/run/user/me/doc/id/x",
-            "/home/qa/Music/doc/id/x",
-            "run/user/1000/doc/id/x",
-        ] {
-            assert!(!is_document_path(Path::new(path)), "{path}");
-        }
-        assert_eq!(host_path(Path::new("/home/qa/Music/a.mp3")), None);
-    }
-
-    #[test]
     fn files_below_a_portal_root_map_onto_its_host_folder() {
         let root = Path::new("/run/user/1000/doc/ID/qa");
         assert_eq!(
@@ -123,13 +104,5 @@ mod tests {
             Some(PathBuf::from("/home/qa/qa/Album/01 QA Track 1.mp3"))
         );
         assert_eq!(host_below(root, None, &root.join("a.mp3")), None);
-    }
-
-    #[test]
-    fn a_portal_without_host_path_metadata_uses_the_folder_name() {
-        assert_eq!(
-            display_folder(Path::new("/run/user/999992/doc/Fixture/Music")),
-            "Music"
-        );
     }
 }

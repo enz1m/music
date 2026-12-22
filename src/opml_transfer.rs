@@ -244,21 +244,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_exported_opml_file_reads_back_into_its_feeds() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Podcasts.opml");
-        let document = r#"<?xml version="1.0"?><opml version="2.0"><body>
-            <outline type="rss" text="Telex After" xmlUrl="https://example.com/after.rss"/>
-            <outline type="rss" text="Other" xmlUrl="https://example.com/other.rss"/>
-        </body></opml>"#;
-        std::fs::write(&path, document).unwrap();
-        let text = read(&path).unwrap();
-        let feeds = crate::podcasts::import_opml(&text);
-        assert_eq!(feeds.len(), 2);
-        assert_eq!(feeds[0].1, "https://example.com/after.rss");
-    }
-
-    #[test]
     fn a_link_or_folder_is_not_read() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("real.opml");

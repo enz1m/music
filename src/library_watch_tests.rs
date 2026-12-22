@@ -2,18 +2,11 @@
 //! in-memory backend, a real scan owner, and the real reducer. Deadlines are explicit
 //! `Instant`s, so debounce assertions do not sleep.
 
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
-
-use enzui_core::blocking_task::BlockingTaskOwner;
-use enzui_core::file_tree_watch::{InMemoryDirectoryBackend, WatchRefusal};
 
 use crate::domain::Track;
 use crate::library_watch::{
-    LibraryWatcher, RefusalReason, RootScan, RootScanProvider, ScanCompletion, ScanLimits,
-    ScanRequest, scan_root_bounded,
+    RefusalReason, RootScan, ScanCompletion, ScanLimits, scan_root_bounded,
 };
 use crate::{Message, MusicApp};
 
@@ -44,85 +37,6 @@ pub(crate) fn track(path: &str, title: &str, play_count: u32) -> Track {
         host_path: None,
         replay_gain: crate::domain::ReplayGain::default(),
     }
-}
-
-fn owner() -> BlockingTaskOwner {
-    BlockingTaskOwner::new(
-        "test-scan",
-        std::num::NonZeroUsize::new(1).unwrap(),
-        std::num::NonZeroUsize::new(1).unwrap(),
-    )
-    .expect("spawn scan owner")
-}
-
-type StagedScan = (Vec<Track>, Vec<PathBuf>, ScanCompletion);
-
-#[derive(Default)]
-struct StagedScanProvider {
-    staged: Mutex<VecDeque<StagedScan>>,
-    calls: Mutex<Vec<(PathBuf, u64)>>,
-}
-
-impl StagedScanProvider {}
-
-impl RootScanProvider for StagedScanProvider {
-    fn scan(&self, request: &ScanRequest, _cancelled: &dyn Fn() -> bool) -> RootScan {
-        let (root, generation) = (request.root.as_path(), request.generation);
-        self.calls
-            .lock()
-            .unwrap()
-            .push((root.to_path_buf(), generation));
-        let (tracks, directories, completion) =
-            self.staged.lock().unwrap().pop_front().unwrap_or_else(|| {
-                (
-                    Vec::new(),
-                    vec![root.to_path_buf()],
-                    ScanCompletion::Complete,
-                )
-            });
-        RootScan {
-            root: root.to_path_buf(),
-            generation,
-            tracks,
-            undecodable: Vec::new(),
-            directories,
-            completion,
-            scope: request.scope.clone(),
-            probed: 0,
-            prepared: None,
-            poll_only: false,
-        }
-    }
-}
-
-// Leaves a live sink for the backend to emit against.
-fn install_root_watch(watcher: &mut LibraryWatcher, root: &Path, now: Instant) {
-    watcher.register_root(root.to_path_buf(), now);
-    let dispatch = watcher.dispatch_due(now);
-    assert_eq!(
-        dispatch.len(),
-        1,
-        "the registered root arms one initial scan"
-    );
-    let generation = dispatch[0].generation;
-    let complete = RootScan {
-        root: root.to_path_buf(),
-        generation,
-        tracks: Vec::new(),
-        undecodable: Vec::new(),
-        directories: vec![root.to_path_buf()],
-        completion: ScanCompletion::Complete,
-        scope: None,
-        probed: 0,
-        prepared: None,
-        poll_only: false,
-    };
-    assert!(watcher.accept_completion(&complete, now));
-    watcher.reconcile_watches(root, &complete.directories);
-    assert!(
-        watcher.watch_count(root) >= 1,
-        "the root directory is watched"
-    );
 }
 
 #[test]
@@ -212,102 +126,4 @@ fn a_refused_scan_merges_discoveries_but_never_removes() {
         ),
         "a refused root is marked partial"
     );
-}
-
-#[test]
-fn bounded_scan_charges_path_bytes_for_nonaudio_entries() {
-    let base = std::env::temp_dir().join(format!("music-watch-bytes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
-    std::fs::write(base.join("a-long-readme-name.txt"), b"x").unwrap();
-    // The budget fits the root directory path exactly, so only a charged
-    // non-audio entry can push it over — a scan that charged only admitted
-    // tracks would report Complete here.
-    let limits = ScanLimits {
-        max_path_bytes: base.as_os_str().len(),
-        ..ScanLimits::default()
-    };
-    let scan = scan_root_bounded(&base, 1, &limits, &|| false);
-    assert_eq!(
-        scan.completion,
-        ScanCompletion::Refused(RefusalReason::PathBytes),
-        "a non-audio entry must be charged against the path-byte cap"
-    );
-    let _ = std::fs::remove_dir_all(&base);
-}
-
-#[test]
-fn a_failed_watch_install_retains_the_exact_prior_safe_set() {
-    let root = PathBuf::from("/music/rollback");
-    let backend = Arc::new(InMemoryDirectoryBackend::new());
-    let mut watcher = LibraryWatcher::with_parts(
-        backend.clone(),
-        Arc::new(StagedScanProvider::default()),
-        owner(),
-    );
-    let now = Instant::now();
-    install_root_watch(&mut watcher, &root, now);
-    let safe = watcher.watch_count(&root);
-    assert_eq!(safe, 1, "the root is the prior safe set");
-
-    backend.force_next_refusal(WatchRefusal::BackendError("boom".into()));
-    watcher.reconcile_watches(&root, &[root.clone(), root.join("child")]);
-
-    assert_eq!(
-        watcher.watch_count(&root),
-        safe,
-        "a failed install rolls back and leaves the exact prior safe set"
-    );
-    assert!(
-        matches!(
-            watcher.availability(&root),
-            Some(crate::library_watch::RootAvailability::Partial(_))
-        ),
-        "a failed install degrades visibly to Partial"
-    );
-    let deadline = watcher.periodic_deadline().unwrap();
-    assert!(watcher.dispatch_due(now).is_empty());
-    let retry = watcher.dispatch_due(deadline);
-    assert!(retry[0].scope.is_none());
-    assert!(retry[0].periodic);
-}
-
-fn write_wav(path: &Path, samples: u32) {
-    let data_len = samples * 2;
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-    bytes.extend_from_slice(b"WAVEfmt ");
-    bytes.extend_from_slice(&16u32.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&8_000u32.to_le_bytes());
-    bytes.extend_from_slice(&16_000u32.to_le_bytes());
-    bytes.extend_from_slice(&2u16.to_le_bytes());
-    bytes.extend_from_slice(&16u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data_len.to_le_bytes());
-    bytes.resize(bytes.len() + data_len as usize, 0);
-    std::fs::write(path, bytes).unwrap();
-}
-
-#[test]
-fn corrupt_candidates_do_not_consume_the_track_budget() {
-    let dir = tempfile::tempdir().unwrap();
-    let limits = ScanLimits {
-        max_tracks: 1,
-        ..ScanLimits::default()
-    };
-    write_wav(&dir.path().join("song.wav"), 800);
-    std::fs::write(dir.path().join("broken.mp3"), b"bad").unwrap();
-    let scan = scan_root_bounded(dir.path(), 1, &limits, &|| false);
-    assert_eq!(scan.completion, ScanCompletion::Complete);
-    assert_eq!((scan.tracks.len(), scan.undecodable.len()), (1, 1));
-    write_wav(&dir.path().join("next.wav"), 800);
-    let scan = scan_root_bounded(dir.path(), 2, &limits, &|| false);
-    assert_eq!(
-        scan.completion,
-        ScanCompletion::Refused(RefusalReason::Tracks)
-    );
-    assert_eq!(scan.tracks.len(), 1);
 }

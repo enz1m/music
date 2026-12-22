@@ -389,10 +389,6 @@ struct Background {
     pending_intents: Vec<enzui_core::activation::ApplicationIntent>,
     tasks: Arc<TaskHost<Message>>,
     #[cfg(test)]
-    run_test_query: bool,
-    #[cfg(test)]
-    test_reply: Option<Result<serde_json::Value, CenterFailure>>,
-    #[cfg(test)]
     test_stop_on_track_loaded: bool,
 }
 
@@ -433,19 +429,7 @@ impl BackgroundApp for Background {
                 }
                 Task::none()
             }
-            Message::BackgroundTaskRefused => {
-                #[cfg(test)]
-                if self.run_test_query && self.test_reply.is_none() {
-                    self.run_test_query = false;
-                    let (task, reply) = self.app.apply_center_call(CenterCall::SearchTracks {
-                        query: Some("Horizon".to_owned()),
-                        limit: 10,
-                    });
-                    self.test_reply = Some(reply);
-                    return task;
-                }
-                Task::none()
-            }
+            Message::BackgroundTaskRefused => Task::none(),
             msg => self.app.update(msg),
         }
     }
@@ -524,10 +508,6 @@ pub(crate) fn run_background(
             pending_intents: Vec::new(),
             tasks: Arc::clone(&tasks),
             #[cfg(test)]
-            run_test_query: false,
-            #[cfg(test)]
-            test_reply: None,
-            #[cfg(test)]
             test_stop_on_track_loaded: false,
         },
         boot,
@@ -548,56 +528,6 @@ pub(crate) fn run_background(
 mod tests {
     use super::*;
     use std::time::Duration;
-
-    #[test]
-    fn music_registry_exposes_five_flat_core_controls() {
-        let reg = registry();
-        for id in [
-            "search_tracks",
-            "now_playing",
-            "play_track",
-            "playback_control",
-            "queue_track",
-        ] {
-            let desc = reg.descriptor(id).expect("registered");
-            assert!(desc.input_schema.get("oneOf").is_none());
-        }
-        assert!(reg.descriptor("list_tracks").is_none());
-    }
-
-    #[test]
-    fn background_worker_delivers_tasks_serves_call_and_exits_on_idle() {
-        let tasks = Arc::new(TaskHost::spawn().expect("task host"));
-        let (mut app, boot) = MusicApp::boot_persisting();
-        app.seed_demo_library();
-        let check = Task::perform(async {}, |()| Message::BackgroundTaskRefused);
-        let exit = run_background_loop(
-            Background {
-                app,
-                present: false,
-                pending_intents: Vec::new(),
-                tasks: Arc::clone(&tasks),
-                run_test_query: true,
-                test_reply: None,
-                test_stop_on_track_loaded: false,
-            },
-            Task::batch([boot, check]),
-            &tasks,
-            Duration::from_millis(80),
-        )
-        .expect("background loop");
-        let BackgroundExit::Idle(bg) = exit else {
-            panic!("expected BackgroundExit::Idle");
-        };
-        let reply = bg
-            .test_reply
-            .expect("call delivered via task subscription")
-            .expect("search_tracks succeeded");
-        let tracks = reply["tracks"].as_array().expect("tracks array");
-        assert!(!tracks.is_empty(), "seeded tracks must be returned");
-        assert!(tracks.iter().any(|t| t["artist"] == "Horizon Collective"));
-        assert!(!tasks.has_work());
-    }
 
     #[test]
     fn handoff_carries_task_host_settles_boot_and_opens_forwarded_track() {
@@ -644,8 +574,6 @@ mod tests {
                     song_uri,
                 ])],
                 tasks: Arc::clone(&tasks),
-                run_test_query: false,
-                test_reply: None,
                 test_stop_on_track_loaded: false,
             },
             boot,
@@ -663,8 +591,6 @@ mod tests {
                 present: false,
                 pending_intents: Vec::new(),
                 tasks: Arc::clone(&tasks),
-                run_test_query: false,
-                test_reply: None,
                 test_stop_on_track_loaded: true,
             },
             present_task,

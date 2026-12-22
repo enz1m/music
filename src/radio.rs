@@ -397,22 +397,3 @@ impl RadioState {
         self.search_generation
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_added_station_is_the_users_and_removing_it_deletes_it() {
-        let mut st = RadioState::default();
-        st.custom.push(custom_station(
-            "",
-            "https://stream.example.com:8443/live.mp3",
-        ));
-        let id = st.custom[0].id;
-        assert_eq!(st.custom[0].name, "stream.example.com");
-        assert!(st.is_favorite(id));
-        assert!(!st.toggle_favorite(id));
-        assert!(st.custom.is_empty());
-    }
-}

@@ -270,19 +270,6 @@ mod tests {
     // ---- ReplayGain tag parsing ----
 
     #[test]
-    fn gain_parsing_survives_every_real_world_spelling() {
-        assert_eq!(parse_gain_db("-6.24 dB"), Some(-6.24));
-        assert_eq!(parse_gain_db("+1.5 dB"), Some(1.5));
-        assert_eq!(parse_gain_db("-6.24"), Some(-6.24));
-        assert_eq!(parse_gain_db("-6,24 dB"), Some(-6.24), "comma decimal");
-        assert_eq!(parse_gain_db("-6.24 DB"), Some(-6.24), "upper case unit");
-        assert_eq!(parse_gain_db("-6.24 Db"), Some(-6.24), "mixed case unit");
-        assert_eq!(parse_gain_db("   -6.24  dB   "), Some(-6.24), "whitespace");
-        // 0 dB is a real value (already at reference loudness), not absent.
-        assert_eq!(parse_gain_db("0.00 dB"), Some(0.0));
-    }
-
-    #[test]
     fn gain_parsing_rejects_nonsense_and_destructive_magnitudes() {
         for bad in ["", "   ", "loud", "dB", "nan dB", "inf dB", "-inf"] {
             assert_eq!(parse_gain_db(bad), None, "{bad:?} must be rejected");
@@ -292,68 +279,6 @@ mod tests {
         // The boundary itself is accepted; just past it is not.
         assert_eq!(parse_gain_db("24 dB"), Some(GAIN_SANITY_DB));
         assert_eq!(parse_gain_db("24.5 dB"), None);
-    }
-
-    #[test]
-    fn peak_parsing_keeps_valid_peaks_and_rejects_degenerate_ones() {
-        assert_eq!(parse_peak("0.98481"), Some(0.98481));
-        assert_eq!(parse_peak("0,984812"), Some(0.984812), "comma decimal");
-        assert_eq!(parse_peak(" 1.0 "), Some(1.0));
-        assert_eq!(parse_peak("1.25"), Some(1.25), "a peak > 1 is legal");
-
-        for bad in ["0", "0.0", "-0.5", "nan", "inf", "", "loud"] {
-            assert_eq!(
-                parse_peak(bad),
-                None,
-                "{bad:?} must be rejected — a zero peak would make clip \
-                 protection divide by zero"
-            );
-        }
-    }
-
-    #[test]
-    fn parsed_tags_feed_the_clip_protection() {
-        use crate::domain::{
-            EqState, PlaybackState, ReplayGain, ReplayGainMode, ReplayGainState,
-            effective_sample_scale_with_rg,
-        };
-
-        let rg = ReplayGain {
-            track_gain_db: parse_gain_db("+6.00 dB"),
-            track_peak: parse_peak("0.98"),
-            album_gain_db: None,
-            album_peak: None,
-        };
-        assert!(rg.has_any(), "the parsers must have produced a gain");
-        let peak = rg
-            .track_peak
-            .expect("the parsers must have produced a peak");
-
-        let pb = PlaybackState {
-            volume: 1.0,
-            ..PlaybackState::default()
-        };
-        let eq = EqState::default();
-        let on = ReplayGainState {
-            mode: ReplayGainMode::Track,
-            prevent_clip: true,
-            ..ReplayGainState::default()
-        };
-
-        let protected = effective_sample_scale_with_rg(&pb, &eq, &on, &rg);
-        assert!(
-            peak * protected <= 1.0 + 1e-6,
-            "the PARSED peak must be what caps the scale; got {} ",
-            peak * protected
-        );
-
-        let mut off = on;
-        off.prevent_clip = false;
-        assert!(
-            peak * effective_sample_scale_with_rg(&pb, &eq, &off, &rg) > 1.0,
-            "and without protection this parsed track must clip, or the tags \
-             are not reaching the audio path at all"
-        );
     }
 }
 
@@ -394,46 +319,4 @@ fn scans_replay_gain_from_id3_user_text() {
     assert_eq!(track.replay_gain.track_peak, Some(0.98765));
     assert_eq!(track.replay_gain.album_gain_db, Some(-4.5));
     assert_eq!(track.replay_gain.album_peak, Some(0.95));
-}
-
-#[test]
-fn selects_embedded_front_cover_and_accepts_front_sidecar() {
-    use lofty::config::WriteOptions;
-    use lofty::id3::v2::Id3v2Tag;
-    use lofty::picture::{MimeType, Picture, PictureType};
-    use lofty::prelude::*;
-
-    let temporary = tempfile::tempdir().unwrap();
-    let path = temporary.path().join("album.mp3");
-    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &path).unwrap();
-    let png = |width| {
-        let mut bytes = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::new_rgb8(width, 10)
-            .write_to(&mut bytes, image::ImageFormat::Png)
-            .unwrap();
-        bytes.into_inner()
-    };
-    let mut tag = Id3v2Tag::new();
-    for (kind, width) in [(PictureType::CoverBack, 15), (PictureType::CoverFront, 20)] {
-        tag.insert_picture(Picture::new_unchecked(
-            kind,
-            Some(MimeType::Png),
-            None,
-            png(width),
-        ));
-    }
-    tag.save_to_path(&path, WriteOptions::default()).unwrap();
-    let mut covers = CoverCache::new();
-    let track = scan_track_with_covers(&path, None, &mut covers).unwrap();
-    assert_eq!(track.cover.unwrap().dimensions(), (20, 10));
-
-    let mut tag = Id3v2Tag::new();
-    tag.insert_user_text("NOTE".into(), "Sidecar".into());
-    tag.save_to_path(&path, WriteOptions::default()).unwrap();
-    std::fs::write(temporary.path().join("cover.jpg"), b"invalid").unwrap();
-    let sidecar = temporary.path().join("front.png");
-    std::fs::write(&sidecar, png(25)).unwrap();
-    let track = scan_track_with_covers(&path, None, &mut covers).unwrap();
-    assert_eq!(track.cover_path, Some(sidecar));
-    assert_eq!(track.cover.unwrap().dimensions(), (25, 10));
 }

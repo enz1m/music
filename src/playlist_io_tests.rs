@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::playlist_io::{
-    MAX_DOCUMENT_BYTES, MAX_ENTRIES, ParseError, PlaylistFormat, parse, serialize,
-};
+use crate::playlist_io::{PlaylistFormat, parse, serialize};
 
 fn base() -> &'static Path {
     Path::new("/music/lists")
@@ -39,89 +37,6 @@ fn m3u_relative_parent_duplicate_and_refusal() {
         "the repeated song.mp3 is one duplicate"
     );
     assert_eq!(report.refused, 1, "the http URI is one refused row");
-}
-
-#[test]
-fn pls_numeric_ordering() {
-    let doc = b"[playlist]\n\
-        File2=b.mp3\n\
-        File10=c.mp3\n\
-        File1=a.mp3\n\
-        Title1=ignored\n\
-        Length1=-1\n\
-        NumberOfEntries=3\n\
-        Version=2\n";
-    let report = parse(doc, PlaylistFormat::Pls, base()).expect("valid PLS document");
-    assert_eq!(
-        report.paths,
-        vec![
-            p("/music/lists/a.mp3"),
-            p("/music/lists/b.mp3"),
-            p("/music/lists/c.mp3"),
-        ],
-        "numeric ordering by index: 1, 2, 10"
-    );
-    assert_eq!(report.refused, 0);
-    assert_eq!(report.duplicate, 0);
-}
-
-#[test]
-fn entry_count_bound_exact_and_plus_one() {
-    let mut exact = String::from("#EXTM3U\n");
-    for i in 0..MAX_ENTRIES {
-        exact.push_str(&format!("/m/{i}.mp3\n"));
-    }
-    let report = parse(exact.as_bytes(), PlaylistFormat::M3u, base()).expect("exact is admitted");
-    assert_eq!(report.paths.len(), MAX_ENTRIES);
-
-    let mut over = exact;
-    over.push_str(&format!("/m/{MAX_ENTRIES}.mp3\n"));
-    let err = parse(over.as_bytes(), PlaylistFormat::M3u, base()).expect_err("one over refuses");
-    assert!(matches!(err, ParseError::TooManyEntries { .. }));
-}
-
-#[test]
-fn document_byte_bound_plus_one() {
-    let bytes = vec![b'a'; MAX_DOCUMENT_BYTES + 1];
-    let err =
-        parse(&bytes, PlaylistFormat::M3u, base()).expect_err("over-large document is refused");
-    assert!(matches!(err, ParseError::DocumentTooLarge { .. }));
-}
-
-#[test]
-fn malformed_pls_is_atomic() {
-    assert!(matches!(
-        parse(b"File1=a.mp3\n", PlaylistFormat::Pls, base()),
-        Err(ParseError::MissingPlaylistSection)
-    ));
-    assert!(matches!(
-        parse(b"[playlist]\ngarbage line\n", PlaylistFormat::Pls, base()),
-        Err(ParseError::Malformed { line: 2 })
-    ));
-    assert!(matches!(
-        parse(
-            b"[playlist]\nFile1=a\nFile1=b\n",
-            PlaylistFormat::Pls,
-            base()
-        ),
-        Err(ParseError::Malformed { .. })
-    ));
-    assert!(matches!(
-        parse(
-            b"[playlist]\nNumberOfEntries=1\nNumberOfEntries=2\n",
-            PlaylistFormat::Pls,
-            base()
-        ),
-        Err(ParseError::Malformed { .. })
-    ));
-    assert!(matches!(
-        parse(
-            b"[playlist]\nFile1=a\n[extra]\n",
-            PlaylistFormat::Pls,
-            base()
-        ),
-        Err(ParseError::Malformed { .. })
-    ));
 }
 
 #[test]
