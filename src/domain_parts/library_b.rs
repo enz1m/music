@@ -423,6 +423,36 @@ impl Library {
         }
     }
 
+    /// Put a playlist's tracks in the order of its saved paths. A scan finds
+    /// them in the order of the folders.
+    fn order_playlist(&mut self, slot: usize) {
+        let playlist = &mut self.playlists[slot];
+        let position: HashMap<&std::path::Path, usize> = playlist
+            .track_paths
+            .iter()
+            .enumerate()
+            .map(|(at, path)| (path.as_path(), at))
+            .collect();
+        let tracks = &self.tracks;
+        playlist.track_ids.sort_by_cached_key(|id| {
+            tracks
+                .get(id)
+                .and_then(|track| {
+                    position
+                        .get(track.path.as_path())
+                        .or_else(|| position.get(track.host_path.as_deref()?))
+                })
+                .copied()
+                .unwrap_or(usize::MAX)
+        });
+    }
+
+    pub(crate) fn order_playlists(&mut self) {
+        for slot in 0..self.playlists.len() {
+            self.order_playlist(slot);
+        }
+    }
+
     pub fn delete_playlist(&mut self, playlist_id: u64) {
         if let Some(p) = self.playlists.iter().find(|p| p.id == playlist_id) {
             for path in &p.track_paths {

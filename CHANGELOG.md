@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
+- Playlists keep their order after a restart.
 
 ## 0.2.23 — 2026-12-22
 

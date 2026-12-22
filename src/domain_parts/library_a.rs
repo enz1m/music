@@ -422,6 +422,7 @@ impl Library {
             .values()
             .filter_map(|id| Some((self.tracks.get(id)?.identity().to_path_buf(), *id)))
             .collect();
+        self.order_playlists();
         self.rebuild_groups();
     }
 
