@@ -4,9 +4,8 @@
 //! Import opens the host `OpenFile` chooser filtered to OPML; the chosen file
 //! is read with the playlist importer's bounded, no-follow read off the UI
 //! thread. Export opens the host `SaveFile` chooser, whose grant authorizes
-//! exactly one location, and publishes through the grant's reservation (the
-//! identity-safe, no-clobber shape). Generations are monotonic, so a late
-//! outcome from a superseded dialog is inert.
+//! exactly one location, and writes it like a playlist export. Generations are
+//! monotonic, so a late outcome from a superseded dialog is inert.
 
 use std::path::{Path, PathBuf};
 
@@ -225,18 +224,16 @@ pub fn read(path: &Path) -> Result<String, String> {
 /// # Errors
 /// A sentence for the user when saving fails.
 pub fn publish(grant: &DownloadDestination, document: &str) -> Result<(), String> {
-    let reserved = grant
-        .reserve_file()
+    let path = grant
+        .to_path()
         .map_err(|_| "The file couldn't be created there.".to_owned())?;
-    reserved
-        .publish_with(|w| w.write_all(document.as_bytes()))
-        .map_err(|e| {
-            if e.was_published() {
-                "The file was saved, but the disk may not have finished writing it.".to_owned()
-            } else {
-                "The file couldn't be saved there.".to_owned()
-            }
-        })
+    crate::playlist_transfer::write_export(&path, document.as_bytes()).map_err(|e| {
+        if e.was_published() {
+            "The file was saved, but the disk may not have finished writing it.".to_owned()
+        } else {
+            crate::playlist_transfer::export_error_text(&e, "The file couldn't be saved there.")
+        }
+    })
 }
 
 #[cfg(test)]
