@@ -201,6 +201,10 @@ const PICKER_LIST_MAX_HEIGHT: f32 = 280.0;
 /// One playlist row's height in the picker.
 const PICKER_ROW_HEIGHT: f32 = 40.0;
 
+pub(crate) fn playlist_name_field_id() -> iced::advanced::widget::Id {
+    iced::advanced::widget::Id::new("music-playlist-rename-field")
+}
+
 /// The playlist Rename dialog, presented over `background`.
 ///
 /// Focus lands in the text field on open, and the dialog stays open until an
@@ -235,9 +239,7 @@ pub fn playlist_rename_overlay<'a>(
         Message::RenamePlaylistDraftChanged,
     )
     .on_submit(Message::RenamePlaylistCommit)
-    .id(iced::advanced::widget::Id::new(
-        "music-playlist-rename-field",
-    ));
+    .id(playlist_name_field_id());
     if let Err(err) = &validation {
         field = field.error(err.message());
     }

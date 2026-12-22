@@ -141,6 +141,14 @@ impl MusicApp {
         self.modal_focus.open(id, invoker)
     }
 
+    /// Opens the name prompt with the whole name selected, so typing replaces it.
+    pub(crate) fn open_playlist_name(&mut self, invoker: Option<Id>) -> Task<Message> {
+        self.open_modal_focus(ModalPresentationId::PlaylistRename, invoker)
+            .chain(iced::advanced::widget::operate(
+                enzui_widgets::text_field::select_all(crate::views::playlist_name_field_id()),
+            ))
+    }
+
     /// Route the exact event emitted by one host through that presentation's
     /// lifecycle. A dismissal tears down only this presentation, preserving a
     /// covered lifecycle so it becomes scoped again when revealed.
@@ -231,7 +239,7 @@ impl MusicApp {
             tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistPicker, None));
         }
         if self.playlist_rename.is_some() {
-            tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistRename, None));
+            tasks.push(self.open_playlist_name(None));
         }
         if self.playlist_delete.is_some() {
             tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistDelete, None));

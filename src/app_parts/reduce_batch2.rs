@@ -367,7 +367,7 @@ impl MusicApp {
                         .map(|p| p.name.clone())
                         .unwrap_or_default();
                     self.playlist_rename = Some(PlaylistRename::new_created(id, current));
-                    return self.open_modal_focus(ModalPresentationId::PlaylistRename, None);
+                    return self.open_playlist_name(None);
                 }
             }
             Message::AddTrackToPlaylist {
@@ -458,7 +458,7 @@ impl MusicApp {
                 };
                 self.playlist_rename = Some(PlaylistRename::new(id, current));
                 let invoker = views::rename_playlist_button_id(id);
-                return self.open_modal_focus(ModalPresentationId::PlaylistRename, Some(invoker));
+                return self.open_playlist_name(Some(invoker));
             }
             Message::RenamePlaylistDraftChanged(name) => {
                 if let Some(rename) = self.playlist_rename.as_mut() {
