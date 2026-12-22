@@ -1221,7 +1221,7 @@ pub fn mini_player<'a>(
         (Some(r), ..) => r.spotify.track.artist_names(),
         (None, Some(t), _) => t.display_artist().to_string(),
         (None, None, Some(s)) => s.subtitle.clone(),
-        (None, None, None) => "—".into(),
+        (None, None, None) => String::new(),
     };
 
     let (icon, label) = if transport.playing {
@@ -1299,17 +1299,20 @@ pub fn mini_player<'a>(
     .spacing(enz_theme.spacing.xs())
     .align_y(Alignment::Center);
 
+    let artist = (!artist_str.is_empty()).then(|| {
+        enz_text(artist_str)
+            .size(TextSize::Caption)
+            .color(sc)
+            .full_width()
+            .single_line_elided()
+    });
     let info = column![
         enz_text(title_str)
             .size(TextSize::Body)
             .color(tc)
             .full_width()
             .single_line_elided(),
-        enz_text(artist_str)
-            .size(TextSize::Caption)
-            .color(sc)
-            .full_width()
-            .single_line_elided(),
+        artist,
     ]
     .spacing(StrokeToken::Hairline.resolve(&enz_theme.stroke))
     .width(Length::Fill);
