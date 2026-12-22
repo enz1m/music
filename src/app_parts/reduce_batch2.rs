@@ -500,7 +500,8 @@ impl MusicApp {
                 }
             }
             Message::OpenPlaylistPicker(target) => {
-                self.playlist_picker = Some(PlaylistPicker::new(target, self.playback.current_track_id));
+                self.playlist_picker =
+                    Some(PlaylistPicker::new(target, self.playback.current_track_id));
                 return self.open_modal_focus(ModalPresentationId::PlaylistPicker, None);
             }
             Message::ClosePlaylistPicker => {
