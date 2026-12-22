@@ -7,6 +7,7 @@
 - In search, Enter plays the first result and the Down key moves into the results.
 - A podcast address that can't be used is refused with the reason instead of being added.
 - Playlists keep their order after a restart.
+- Screen readers keep the song itself while its menu is open.
 
 ## 0.2.23 — 2026-12-22
 

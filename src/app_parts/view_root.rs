@@ -61,14 +61,6 @@ impl MusicApp {
             ) {
                 host = host.label(label);
             }
-            // Advertise the same retained target restoration will use.
-            if let Some(invoker) = open
-                .state
-                .restore_target()
-                .and_then(|target| target.invoker_id())
-            {
-                host = host.invoker(invoker.clone());
-            }
         }
         let base: Element<'_, Message> = host.into_element();
 
