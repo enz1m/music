@@ -153,7 +153,12 @@ pub fn playlist_picker_overlay<'a>(
     .id(iced::advanced::widget::Id::new("music-picker-new-name"))
     .into();
 
-    // Done closes after an add already applied; Cancel closes without adding.
+    // Done creates the playlist whose name was typed; Cancel never adds.
+    let done = if picker.new_name.trim().is_empty() {
+        Message::ClosePlaylistPicker
+    } else {
+        Message::PickerCreateAndAdd
+    };
     let footer = row![
         h_space(),
         enz_button(
@@ -162,12 +167,9 @@ pub fn playlist_picker_overlay<'a>(
         )
         .kind(ButtonKind::Quiet)
         .into_element(),
-        enz_button(
-            crate::i18n::text("music-done"),
-            Message::ClosePlaylistPicker
-        )
-        .kind(ButtonKind::Accent)
-        .into_element(),
+        enz_button(crate::i18n::text("music-done"), done)
+            .kind(ButtonKind::Accent)
+            .into_element(),
     ]
     .spacing(enz.spacing.sm())
     .align_y(Alignment::Center);
