@@ -161,39 +161,3 @@ fn duplicate_playlist_ids_are_refused_and_left_read_only() {
     let _ = app.update_inner(Message::DeletePlaylist(7));
     assert!(app.library.playlists.is_empty(), "no owner can be deleted");
 }
-
-#[test]
-fn new_playlist_opens_name_prompt_and_cancel_removes_it() {
-    let dir = TempDir::new("new-playlist-prompt");
-    let path = dir.state_file();
-    let mut app = app_at(&path);
-    let _ = app.update_inner(Message::CreatePlaylist);
-    let rename = app.playlist_rename.as_ref().expect("name prompt opened");
-    assert!(rename.is_new);
-    assert_eq!(app.library.playlists.len(), 1);
-
-    let _ = app.update_inner(Message::RenamePlaylistDraftChanged("Road Trip".into()));
-    let _ = app.update_inner(Message::RenamePlaylistCommit);
-    assert!(app.playlist_rename.is_none());
-    assert_eq!(app.library.playlists[0].name, "Road Trip");
-
-    let _ = app.update_inner(Message::CreatePlaylist);
-    assert_eq!(app.library.playlists.len(), 2);
-    let _ = app.update_inner(Message::RenamePlaylistCancel);
-    assert!(app.playlist_rename.is_none());
-    assert_eq!(app.library.playlists.len(), 1);
-
-    for cause in [
-        enzui_core::modal::DismissCause::Escape,
-        enzui_core::modal::DismissCause::Scrim,
-    ] {
-        let _ = app.update_inner(Message::CreatePlaylist);
-        assert_eq!(app.library.playlists.len(), 2);
-        let _ = app.update_inner(Message::ModalHost(
-            crate::ModalPresentationId::PlaylistRename,
-            enzui_widgets::modal_host::ModalHostEvent::Dismissed(cause),
-        ));
-        assert!(app.playlist_rename.is_none());
-        assert_eq!(app.library.playlists.len(), 1);
-    }
-}

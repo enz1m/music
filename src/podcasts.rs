@@ -31,8 +31,6 @@ use std::thread::JoinHandle;
 #[path = "podcasts_parts/feed_ops.rs"]
 mod feed_ops;
 use feed_ops::actionable_error;
-#[cfg(test)]
-pub use feed_ops::parse_feed;
 pub use feed_ops::{
     MAX_META_CHARS, export_opml, fetch_with_transport, format_duration, import_opml,
 };

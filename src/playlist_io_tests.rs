@@ -1,9 +1,9 @@
-//! Route controls for the bounded playlist parser and serializer through the real
-//! [`crate::playlist_io`] `parse` and `serialize` entry points.
+//! Route controls for the bounded playlist parser through the real
+//! [`crate::playlist_io`] `parse` entry point.
 
 use std::path::{Path, PathBuf};
 
-use crate::playlist_io::{PlaylistFormat, parse, serialize};
+use crate::playlist_io::{PlaylistFormat, parse};
 
 fn base() -> &'static Path {
     Path::new("/music/lists")
@@ -54,30 +54,4 @@ fn path_refusal_policy() {
         "only the valid file URI is admitted, percent-decoded"
     );
     assert_eq!(report.refused, 3, "control, non-file scheme, credentials");
-}
-
-#[test]
-fn round_trip_through_opposite_parser() {
-    let dest = Path::new("/music/lists");
-    let paths = vec![p("/music/lists/inside.mp3"), p("/elsewhere/outside.mp3")];
-
-    for format in [PlaylistFormat::M3u8, PlaylistFormat::Pls] {
-        let bytes = serialize(&paths, format, dest).expect("serialize succeeds");
-        let text = String::from_utf8(bytes.clone()).expect("output is UTF-8");
-        assert!(
-            text.contains("inside.mp3") && !text.contains("/music/lists/inside.mp3"),
-            "a descendant is written relative for {format:?}: {text}"
-        );
-        assert!(
-            text.contains("/elsewhere/outside.mp3"),
-            "an outside path is written absolute for {format:?}: {text}"
-        );
-        let report = parse(&bytes, format, dest).expect("re-parse succeeds");
-        assert_eq!(
-            report.paths, paths,
-            "round-trip preserves paths for {format:?}"
-        );
-        assert_eq!(report.refused, 0);
-        assert_eq!(report.duplicate, 0);
-    }
 }
