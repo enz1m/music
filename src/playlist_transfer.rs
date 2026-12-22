@@ -490,7 +490,13 @@ fn read_and_parse(path: &Path) -> Result<ParseReport, ImportError> {
     let format = PlaylistFormat::from_extension(path)
         .ok_or(ImportError::Read(ReadRefusal::UnknownFormat))?;
     let bytes = read_document_bounded(path).map_err(ImportError::Read)?;
-    let base = path.parent().unwrap_or_else(|| Path::new("/"));
+    // Relative entries are written against the playlist's real folder, not its portal one.
+    let host = crate::portal_path::host_path(path);
+    let base = host
+        .as_deref()
+        .unwrap_or(path)
+        .parent()
+        .unwrap_or_else(|| Path::new("/"));
     playlist_io::parse(&bytes, format, base).map_err(ImportError::Parse)
 }
 

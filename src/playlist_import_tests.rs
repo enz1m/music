@@ -67,3 +67,23 @@ fn import_retains_missing_for_later_reconciliation() {
         "the retained path reconciles into the playlist on the later add"
     );
 }
+
+#[test]
+fn tracks_from_a_portal_folder_import_and_export_by_host_path() {
+    let mut lib = Library::new();
+    let track = Track {
+        host_path: Some("/home/me/Songs/a.mp3".into()),
+        ..track("/run/flatpak/doc/1a2b/Songs/a.mp3")
+    };
+    lib.add_track(track);
+
+    let (id, counts) = lib
+        .import_paths_as_playlist("Mix".into(), &report(&["/home/me/Songs/a.mp3"], 0, 0))
+        .expect("id space is not exhausted");
+
+    assert_eq!((counts.imported, counts.missing), (1, 0));
+    assert_eq!(
+        lib.playlist_export_paths(id),
+        Some(vec![PathBuf::from("/home/me/Songs/a.mp3")])
+    );
+}

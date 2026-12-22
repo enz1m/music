@@ -342,7 +342,14 @@ impl Library {
             .expect("a just-created playlist has a position");
         let mut imported = 0usize;
         let mut missing = 0usize;
+        // Tracks from a portal folder are listed in playlist files by their host path.
+        let portal_paths: std::collections::HashMap<PathBuf, PathBuf> = self
+            .tracks
+            .values()
+            .filter_map(|track| Some((track.host_path.clone()?, track.path.clone())))
+            .collect();
         for path in &report.paths {
+            let path = portal_paths.get(path).unwrap_or(path);
             // The parser already deduplicates paths; this keeps the index consistent.
             if self.playlists[slot].track_paths.contains(path) {
                 continue;
@@ -373,11 +380,23 @@ impl Library {
     }
 
     /// The ordered durable track paths of a playlist, for export, or `None` for
-    /// an unknown id. Tracks missing from the library still export.
+    /// an unknown id. Tracks missing from the library still export, and tracks from
+    /// a portal folder export their host path.
     #[must_use]
     pub fn playlist_export_paths(&self, playlist_id: u64) -> Option<Vec<PathBuf>> {
         let slot = self.playlist_slot(playlist_id)?;
-        Some(self.playlists[slot].track_paths.clone())
+        Some(
+            self.playlists[slot]
+                .track_paths
+                .iter()
+                .map(|path| {
+                    self.track_id_for_path(path)
+                        .and_then(|id| self.tracks.get(&id))
+                        .map_or(path.as_path(), Track::identity)
+                        .to_path_buf()
+                })
+                .collect(),
+        )
     }
 
     /// Remove a track from a playlist.
