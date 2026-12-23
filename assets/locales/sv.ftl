@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } kanal
        *[other] { $count } kanaler
     }
+music-import-podcast-subscriptions = Importera poddprenumerationer
+music-export-podcast-subscriptions = Exportera poddprenumerationer
+music-spotify-search-placeholder = Sök i Spotify
+music-spotify-settings = Spotify-inställningar
+music-spotify-account = Konto
+music-spotify-this-computer-desc = På datorer spelar Spotify bara upp via sin egen spelare, Soloist. Spotify Premium krävs.
+music-spotify-lyrics = Låttext
+music-spotify-add-to-queue = Lägg till i kön
+music-spotify-go-to-album = Gå till album
+music-spotify-open-in-spotify = Öppna i Spotify
+music-import-a-playlist = Importera en spellista

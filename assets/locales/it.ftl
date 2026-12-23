@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } canale
        *[other] { $count } canali
     }
+music-import-podcast-subscriptions = Importa iscrizioni ai podcast
+music-export-podcast-subscriptions = Esporta iscrizioni ai podcast
+music-spotify-search-placeholder = Cerca in Spotify
+music-spotify-settings = Impostazioni di Spotify
+music-spotify-account = Account
+music-spotify-this-computer-desc = Sui computer Spotify riproduce solo con il proprio lettore, Soloist. Serve Spotify Premium.
+music-spotify-lyrics = Testo
+music-spotify-add-to-queue = Aggiungi alla coda
+music-spotify-go-to-album = Vai all’album
+music-spotify-open-in-spotify = Apri in Spotify
+music-import-a-playlist = Importa una playlist

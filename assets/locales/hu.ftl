@@ -426,3 +426,14 @@ music-detail-channels =
         [one] { $count } csatorna
        *[other] { $count } csatorna
     }
+music-import-podcast-subscriptions = Podcast-feliratkozások importálása
+music-export-podcast-subscriptions = Podcast-feliratkozások exportálása
+music-spotify-search-placeholder = Keresés a Spotifyban
+music-spotify-settings = Spotify-beállítások
+music-spotify-account = Fiók
+music-spotify-this-computer-desc = A Spotify számítógépen csak a saját lejátszójával, a Soloisttel játszik le. Spotify Premium szükséges.
+music-spotify-lyrics = Dalszöveg
+music-spotify-add-to-queue = Hozzáadás a sorhoz
+music-spotify-go-to-album = Ugrás az albumhoz
+music-spotify-open-in-spotify = Megnyitás a Spotifyban
+music-import-a-playlist = Lejátszási lista importálása

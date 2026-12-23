@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } canal
        *[other] { $count } canales
     }
+music-import-podcast-subscriptions = Importar suscripciones a pódcast
+music-export-podcast-subscriptions = Exportar suscripciones a pódcast
+music-spotify-search-placeholder = Buscar en Spotify
+music-spotify-settings = Ajustes de Spotify
+music-spotify-account = Cuenta
+music-spotify-this-computer-desc = En ordenadores, Spotify solo reproduce con su propio reproductor, Soloist. Se necesita Spotify Premium.
+music-spotify-lyrics = Letra
+music-spotify-add-to-queue = Añadir a la cola
+music-spotify-go-to-album = Ir al álbum
+music-spotify-open-in-spotify = Abrir en Spotify
+music-import-a-playlist = Importar una lista de reproducción

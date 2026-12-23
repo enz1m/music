@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } Kanal
        *[other] { $count } Kanäle
     }
+music-import-podcast-subscriptions = Podcast-Abonnements importieren
+music-export-podcast-subscriptions = Podcast-Abonnements exportieren
+music-spotify-search-placeholder = Spotify durchsuchen
+music-spotify-settings = Spotify-Einstellungen
+music-spotify-account = Konto
+music-spotify-this-computer-desc = Spotify spielt auf Computern nur über den eigenen Player Soloist ab. Spotify Premium ist erforderlich.
+music-spotify-lyrics = Songtext
+music-spotify-add-to-queue = Zur Warteschlange hinzufügen
+music-spotify-go-to-album = Zum Album
+music-spotify-open-in-spotify = In Spotify öffnen
+music-import-a-playlist = Playlist importieren

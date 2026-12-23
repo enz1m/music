@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } kanaal
        *[other] { $count } kanalen
     }
+music-import-podcast-subscriptions = Podcastabonnementen importeren
+music-export-podcast-subscriptions = Podcastabonnementen exporteren
+music-spotify-search-placeholder = Zoeken in Spotify
+music-spotify-settings = Spotify-instellingen
+music-spotify-account = Account
+music-spotify-this-computer-desc = Spotify speelt op computers alleen af via de eigen speler, Soloist. Spotify Premium is vereist.
+music-spotify-lyrics = Songtekst
+music-spotify-add-to-queue = Toevoegen aan wachtrij
+music-spotify-go-to-album = Naar album
+music-spotify-open-in-spotify = Openen in Spotify
+music-import-a-playlist = Een afspeellijst importeren

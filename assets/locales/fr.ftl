@@ -443,3 +443,14 @@ music-detail-channels =
         [one] { $count } canal
        *[other] { $count } canaux
     }
+music-import-podcast-subscriptions = Importer des abonnements aux podcasts
+music-export-podcast-subscriptions = Exporter les abonnements aux podcasts
+music-spotify-search-placeholder = Rechercher dans Spotify
+music-spotify-settings = Paramètres Spotify
+music-spotify-account = Compte
+music-spotify-this-computer-desc = Sur ordinateur, Spotify ne lit la musique que dans son propre lecteur, Soloist. Spotify Premium est nécessaire.
+music-spotify-lyrics = Paroles
+music-spotify-add-to-queue = Ajouter à la file d’attente
+music-spotify-go-to-album = Aller à l’album
+music-spotify-open-in-spotify = Ouvrir dans Spotify
+music-import-a-playlist = Importer une playlist
