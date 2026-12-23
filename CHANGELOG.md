@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.24 — 2026-12-23
+
+- Remove songs from a playlist, and playlists keep their order after a restart.
+- Reach search results with Enter and the arrow keys.
+- Songs of imported playlists are found.
+- Exporting a playlist replaces a file only after you confirm it.
+- Podcast addresses that can't be used are refused with a message.
+- Every equalizer band stays in view.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
 ## Unreleased
 
 - Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
