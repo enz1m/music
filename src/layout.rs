@@ -75,6 +75,12 @@ pub struct TrackRowLayout {
     pub action_right_edge: f32,
 }
 
+/// Scales `size` with the desktop text size, as icons do.
+#[must_use]
+pub fn icon_px(size: f32) -> f32 {
+    enzui_theme::text_scale::effective().apply_px(size)
+}
+
 impl TrackRowLayout {
     /// The default column widths the app uses. Columns:
     /// `[index 32][title/artist Fill][duration 52][action 40]`, `spacing=8`,
@@ -82,11 +88,24 @@ impl TrackRowLayout {
     ///
     /// These are one coordinate contract rather than design tokens, so they
     /// stay named literals together even where a value matches a spacing rung.
-    pub const INDEX_W: f32 = 32.0;
-    pub const DURATION_W: f32 = 52.0;
-    pub const ACTION_W: f32 = 40.0;
     pub const SPACING: f32 = 8.0;
     pub const PAD_L: f32 = 12.0;
+
+    /// The index, duration and action columns at the desktop text size.
+    #[must_use]
+    pub fn index_w() -> f32 {
+        icon_px(32.0)
+    }
+
+    #[must_use]
+    pub fn duration_w() -> f32 {
+        icon_px(52.0)
+    }
+
+    #[must_use]
+    pub fn action_w() -> f32 {
+        icon_px(40.0)
+    }
 }
 
 #[cfg(test)]

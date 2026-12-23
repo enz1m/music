@@ -725,11 +725,11 @@ pub fn tags_view<'a>(library: &'a Library, enz_theme: &'a EnzTheme) -> Element<'
 /// size and shape as [`track_artwork`]'s placeholder.
 pub(crate) fn list_glyph<'a>(icon: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     use enzui_widgets::surface::{SurfaceTone, enz_surface};
-    let edge = layout::TrackRowLayout::INDEX_W;
+    let edge = layout::TrackRowLayout::index_w();
     enz_surface(
         container(
             enz_icon(icon)
-                .size(enz_theme.sizing.icon_sm)
+                .size(layout::icon_px(enz_theme.sizing.icon_sm))
                 .tint(theme::secondary_text_color(enz_theme))
                 .into_element(),
         )

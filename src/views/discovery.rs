@@ -893,7 +893,7 @@ pub fn queue_view<'a>(
                 .size(TextSize::Footnote)
                 .color(sc),
         )
-        .align_right(layout::TrackRowLayout::DURATION_W)
+        .align_right(layout::TrackRowLayout::duration_w())
         .center_y(Length::Shrink);
 
         // The playing entry shows a speaker mark in place of a badge line.
