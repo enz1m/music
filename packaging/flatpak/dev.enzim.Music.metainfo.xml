@@ -44,7 +44,12 @@
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/enz1m/music/4c9f33b5669083ed8766c21e964907c7fe0fcd3f/docs/screenshots/basic-dark.png</image>
+      <caption>Music showing albums and the player</caption>
+      <image>https://raw.githubusercontent.com/enz1m/music/5a6a4a9d366a7e1ac3344926ebcf51c210254c20/docs/screenshots/window-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Music in dark mode</caption>
+      <image>https://raw.githubusercontent.com/enz1m/music/5a6a4a9d366a7e1ac3344926ebcf51c210254c20/docs/screenshots/window-dark.png</image>
     </screenshot>
   </screenshots>
   <releases>
