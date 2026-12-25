@@ -6,20 +6,16 @@ Play local music, podcasts, internet radio, and Spotify. Built with [enzUI](http
 
 <table>
   <tr>
-    <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Music playing an album in light mode"></a><br><sub>Album playback · light</sub></td>
-    <td align="center"><a href="docs/screenshots/basic-dark.png"><img src="docs/screenshots/basic-dark.png" width="200" alt="Music playing local tracks in dark mode"></a><br><sub>Local music · dark</sub></td>
-    <td align="center"><a href="docs/screenshots/lavender.png"><img src="docs/screenshots/lavender.png" width="200" alt="Darknet Diaries podcast subscription and episodes"></a><br><sub>Podcasts</sub></td>
-    <td align="center"><a href="docs/screenshots/sage.png"><img src="docs/screenshots/sage.png" width="200" alt="Internet radio stations"></a><br><sub>Radio</sub></td>
+    <td align="center"><a href="docs/screenshots/window-light.png"><img src="docs/screenshots/window-light.png" width="390" alt="Music showing albums and the player, light"></a><br><sub>Light</sub></td>
+    <td align="center"><a href="docs/screenshots/window-dark.png"><img src="docs/screenshots/window-dark.png" width="390" alt="Music showing albums and the player, dark"></a><br><sub>Dark</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="docs/screenshots/ember.png"><img src="docs/screenshots/ember.png" width="200" alt="Spotify browsing"></a><br><sub>Spotify</sub></td>
-    <td align="center"><a href="docs/screenshots/lagoon.png"><img src="docs/screenshots/lagoon.png" width="200" alt="Equalizer and audio controls"></a><br><sub>Equalizer</sub></td>
-    <td align="center"><a href="docs/screenshots/precision.png"><img src="docs/screenshots/precision.png" width="200" alt="Playback queue"></a><br><sub>Queue</sub></td>
-    <td align="center"><a href="docs/screenshots/comfort.png"><img src="docs/screenshots/comfort.png" width="200" alt="Playback preferences and volume normalization"></a><br><sub>Playback settings</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-rosewood.webp"><img src="docs/screenshots/desktop-rosewood.webp" width="390" alt="Music and Calculator, rosewood colours"></a><br><sub>Music and Calculator, rosewood colours</sub></td>
+    <td align="center"><a href="docs/screenshots/desktop-harbour.webp"><img src="docs/screenshots/desktop-harbour.webp" width="390" alt="Music and Calculator, harbour colours"></a><br><sub>Music and Calculator, harbour colours</sub></td>
   </tr>
 </table>
 
-Click an image to enlarge.
+Click a screenshot to enlarge. The screenshots show example data.
 
 ## Features
 
