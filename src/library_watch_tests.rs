@@ -90,6 +90,18 @@ fn app_with_root(root: &Path) -> (MusicApp, u64) {
 }
 
 #[test]
+fn hidden_files_and_folders_are_not_scanned() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join(".unfinished")).unwrap();
+    std::fs::write(root.path().join(".unfinished/audio.wav"), "x").unwrap();
+    std::fs::write(root.path().join(".audio.wav"), "x").unwrap();
+    let scan = scan_root_bounded(root.path(), 1, &ScanLimits::default(), &|| false);
+    assert_eq!(scan.completion, ScanCompletion::Complete);
+    assert_eq!(scan.directories, [root.path()]);
+    assert!(scan.tracks.is_empty() && scan.undecodable.is_empty());
+}
+
+#[test]
 fn a_refused_scan_merges_discoveries_but_never_removes() {
     let root = PathBuf::from("/music/partial");
     let (mut app, generation) = app_with_root(&root);

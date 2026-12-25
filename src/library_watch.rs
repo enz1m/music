@@ -509,6 +509,10 @@ pub fn scan_root_indexed(
                 break 'outer;
             }
             path_bytes = path_bytes.saturating_add(entry_bytes);
+            // Apps keep unfinished files under hidden names.
+            if entry.file_name().as_encoded_bytes().starts_with(b".") {
+                continue;
+            }
 
             let file_type = match entry.file_type() {
                 Ok(t) => t,
