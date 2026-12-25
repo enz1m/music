@@ -164,3 +164,24 @@ fn a_substitution_before_retire_is_refused_and_preserves_the_foreign_inode() {
         "the foreign inode is left byte-identical"
     );
 }
+
+#[test]
+fn play_history_survives_an_empty_scan_and_returns_with_the_track() {
+    let dir = TempDir::new("offline");
+    let path = dir.state_file();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut doc = doc_with_folder("/music");
+    doc.track_stats.push(TrackStatsRec {
+        path: "/music/song.flac".into(),
+        play_count: 7,
+        last_played_unix: 81,
+        rating: 4,
+    });
+    seed_state(&path, serialized(&doc));
+    let mut app = app_at(&path);
+    app.finalize_pending_track_stats();
+    assert_eq!(*app.persisted_document().track_stats, doc.track_stats);
+    let ids = app.absorb_scanned_tracks(vec![track("/music/song.flac", 0)]);
+    let restored = &app.library.tracks[&ids[0]];
+    assert_eq!((restored.play_count, restored.last_played_unix), (7, 81));
+}

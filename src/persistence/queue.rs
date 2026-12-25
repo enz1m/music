@@ -432,7 +432,13 @@ impl Persist {
         {
             return Arc::clone(records);
         }
-        let records = track_stats_records(library);
+        let previous = self
+            .track_stats
+            .as_ref()
+            .map(|(_, records)| records)
+            .or_else(|| self.last_saved.as_ref().map(|doc| &doc.track_stats));
+        let records =
+            track_stats_records(library, previous.map_or(&[], |records| records.as_slice()));
         let records = Arc::new(records);
         self.track_stats = Some((revision, Arc::clone(&records)));
         records
@@ -454,6 +460,14 @@ impl Persist {
         let Some(doc) = self.last_saved.as_ref() else {
             return;
         };
+        if let Ok(index) = doc
+            .track_stats
+            .binary_search_by(|rec| rec.path.cmp(&track.path))
+        {
+            let saved = &doc.track_stats[index];
+            track.play_count = saved.play_count;
+            track.last_played_unix = saved.last_played_unix;
+        }
         let source = &doc.track_added_at;
         let need_rebuild = match &self.track_state_index {
             Some((cached_arc, _)) => !Arc::ptr_eq(cached_arc, source),
@@ -713,7 +727,7 @@ pub fn snapshot(app: &MusicApp) -> PersistedState {
         .collect();
     track_added_at.sort_by(|a, b| a.path.cmp(&b.path));
 
-    let track_stats = track_stats_records(&app.library);
+    let track_stats = track_stats_records(&app.library, &[]);
 
     PersistedState {
         version: FORMAT_VERSION,

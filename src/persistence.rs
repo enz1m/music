@@ -299,7 +299,8 @@ impl SharedDocument {
 impl From<PersistedState> for SharedDocument {
     /// Split a whole document. Used at boot (once, off any frame) and by tests
     /// that state their input as a file document.
-    fn from(doc: PersistedState) -> Self {
+    fn from(mut doc: PersistedState) -> Self {
+        doc.track_stats.sort_by(|a, b| a.path.cmp(&b.path));
         Self {
             bounded: BoundedHalf {
                 folders: doc.folders,
@@ -442,7 +443,10 @@ fn playback_rec_from_app(app: &MusicApp) -> PlaybackRec {
     }
 }
 
-fn track_stats_records(library: &crate::domain::Library) -> Vec<TrackStatsRec> {
+fn track_stats_records(
+    library: &crate::domain::Library,
+    previous: &[TrackStatsRec],
+) -> Vec<TrackStatsRec> {
     let mut records = Vec::new();
     for track in library.tracks.values() {
         let rating = library.rating_for_path(&track.path);
@@ -455,8 +459,22 @@ fn track_stats_records(library: &crate::domain::Library) -> Vec<TrackStatsRec> {
             });
         }
     }
+    for old in previous {
+        if library.track_id_for_path(&old.path).is_none()
+            && (old.play_count > 0 || old.last_played_unix > 0)
+        {
+            records.push(TrackStatsRec {
+                rating: library.rating_for_path(&old.path),
+                ..old.clone()
+            });
+        }
+    }
     for (path, rating) in library.ratings() {
-        if library.track_id_for_path(path).is_none() {
+        if library.track_id_for_path(path).is_none()
+            && !previous
+                .binary_search_by(|rec| rec.path.cmp(path))
+                .is_ok_and(|i| previous[i].play_count > 0 || previous[i].last_played_unix > 0)
+        {
             records.push(TrackStatsRec {
                 path: path.clone(),
                 rating: *rating,

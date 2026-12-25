@@ -159,9 +159,7 @@ impl MusicApp {
     /// Runs on the same edge as [`Self::finalize_pending_playback_session`],
     /// before the first view projection, so recency and play-count ordering
     /// see restored values. Path is the identity: counts are restored, not
-    /// incremented, and `Track.id` is never persisted. A path with no scanned
-    /// track is dropped, raises one Library notice, and marks persistence
-    /// dirty so the next launch is quiet.
+    /// incremented, and `Track.id` is never persisted.
     pub(crate) fn finalize_pending_track_stats(&mut self) {
         let Some(stats) = self.pending_track_stats.take() else {
             return;
@@ -170,7 +168,6 @@ impl MusicApp {
         // Resolve records under a read borrow first, then apply them under a
         // mutable borrow; O(tracks + stats) without cloning every path.
         let mut resolved: Vec<(u64, u32, u64)> = Vec::with_capacity(stats.len());
-        let mut dropped: usize = 0;
         {
             let by_path: std::collections::HashMap<&std::path::Path, u64> = self
                 .library
@@ -181,8 +178,6 @@ impl MusicApp {
             for rec in &stats {
                 if let Some(&id) = by_path.get(rec.path.as_path()) {
                     resolved.push((id, rec.play_count, rec.last_played_unix));
-                } else if rec.play_count > 0 || rec.last_played_unix > 0 {
-                    dropped += 1;
                 }
             }
         }
@@ -190,20 +185,6 @@ impl MusicApp {
             self.library
                 .set_play_stats(id, play_count, last_played_unix);
         }
-
-        if dropped > 0 {
-            // Shares the coalescing key with folder-status and resume notices.
-            let text = format!(
-                "Reconciled play stats — {dropped} {} no longer in the \
-                 library {} skipped",
-                if dropped == 1 { "track" } else { "tracks" },
-                if dropped == 1 { "was" } else { "were" },
-            );
-            self.post_folder_status(text, ToastTone::Warning);
-            self.mark_persistence_dirty();
-        }
-        // No `library.reindex()`: at boot no cached projection exists to
-        // invalidate, so a reindex would only rebuild sort keys for nothing.
     }
 
     /// Apply an authoritative backend completion event.
