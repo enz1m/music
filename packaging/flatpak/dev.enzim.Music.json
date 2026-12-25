@@ -48,8 +48,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/music/releases/download/v0.2.24/music-cargo-vendor-0.2.24.tar.xz",
-          "sha256": "ee7af73c06f225cc3b274a0ed0ea3140a99b3c714bfba3090f7d4c5901123fad",
+          "url": "https://github.com/enz1m/music/releases/download/v0.2.25/music-cargo-vendor-0.2.25.tar.xz",
+          "sha256": "fe8014c80a5f382271169378c1050c866d0835c0f59bb9c6e4b2239916970c8b",
           "strip-components": 1
         },
         {

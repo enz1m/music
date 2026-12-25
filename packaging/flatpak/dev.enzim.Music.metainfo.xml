@@ -53,6 +53,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.25" date="2026-12-26">
+      <description><p>Play history stays when the drive with your music is not connected. Hidden files and folders are left out of the library. Music opens more kinds of WAV files.</p></description>
+    </release>
     <release version="0.2.24" date="2026-12-23">
       <description><p>Remove songs from a playlist, and playlists keep their order after a restart. Reach search results with Enter and the arrow keys. Songs of imported playlists are found. Exporting a playlist replaces a file only after you confirm it. Podcast addresses that can't be used are refused with a message. Every equalizer band stays in view. Settings has a sidebar with its pages. Everything in the app grows with the text size you choose in Settings. Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining. The new texts are available in all supported languages.</p></description>
     </release>

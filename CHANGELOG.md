@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.25 — 2026-12-26
+
+- Play history stays when the drive with your music is not connected.
+- Hidden files and folders are left out of the library.
+- Music opens more kinds of WAV files.
+
 ## 0.2.24 — 2026-12-23
 
 - Remove songs from a playlist, and playlists keep their order after a restart.
