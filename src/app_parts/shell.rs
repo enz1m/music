@@ -1,6 +1,7 @@
 //! Theme, subscription, and window wiring.
 
 use super::*;
+use iced::keyboard::key::Named;
 
 impl MusicApp {
     pub(crate) fn theme(&self) -> Theme {
@@ -33,6 +34,8 @@ impl MusicApp {
         }
         #[cfg(feature = "center")]
         subscriptions.push(self.center_subscription());
+        #[cfg(feature = "center")]
+        subscriptions.push(self.background_tasks_subscription());
         if self.track_details_service.needs_poll() {
             subscriptions
                 .push(iced::time::every(PODCAST_POLL_INTERVAL).map(|_| Message::TrackDetailsPoll));
@@ -469,6 +472,14 @@ pub(crate) fn context_menu_action_message(
             Some(Message::OpenPlaylistPicker(domain::PickerTarget::Album(id)))
         }
 
+        (T::Track(track_id), A::RemoveFromPlaylist) => {
+            app.open_playlist()
+                .map(|playlist| Message::RemoveTrackFromPlaylist {
+                    playlist_id: playlist.id,
+                    track_id,
+                })
+        }
+
         // --- Navigation ---
         (T::Track(id), A::GoToAlbum) => app
             .library
@@ -563,6 +574,19 @@ pub(crate) fn classify_event(event: &iced::Event, status: iced::event::Status) -
             Some(Message::PhoneBack)
         }
         iced::Event::Keyboard(kb_event @ iced::keyboard::Event::KeyPressed { .. }) => {
+            if let iced::keyboard::Event::KeyPressed {
+                key: iced::keyboard::Key::Named(key),
+                modifiers,
+                ..
+            } = kb_event
+                && matches!(key, Named::ArrowDown | Named::ArrowUp)
+                && modifiers.is_empty()
+                && status == iced::event::Status::Ignored
+            {
+                return Some(Message::SearchMove {
+                    down: *key == Named::ArrowDown,
+                });
+            }
             // Shortcuts consumed by a focused widget are not global, except
             // Escape. Core's matcher ignores key-repeat events.
             let action = shortcuts::match_event(kb_event)?;

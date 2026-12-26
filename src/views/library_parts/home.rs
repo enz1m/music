@@ -131,7 +131,7 @@ pub(crate) fn show_all<'a>(total: usize, scope: TrackListScope) -> Element<'a, M
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct HomeProjection {
-    ids: Vec<u64>,
+    pub(crate) ids: Vec<u64>,
     most_played: Vec<u64>,
     recently_played: Vec<u64>,
     total_duration_secs: f64,

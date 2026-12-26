@@ -44,8 +44,7 @@ pub struct PersistedState {
     /// absolute file path like every other durable slice.
     ///
     /// A `Vec` so the JSON has no key-order ambiguity. A rescan at the same
-    /// path keeps the count; a path missing from the scanned library is dropped
-    /// by `MusicApp::finalize_pending_track_stats` with a Library notice.
+    /// path keeps the count even if the drive was missing at startup.
     /// Absent in older documents, which load an empty list at the same
     /// [`FORMAT_VERSION`].
     #[serde(default, deserialize_with = "bounded::track_stats")]

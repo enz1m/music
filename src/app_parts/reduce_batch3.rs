@@ -78,6 +78,57 @@ impl MusicApp {
                     self.current_view = View::Search;
                 }
             }
+            Message::SearchSubmit => {
+                let results = self.library.search(&self.search_query);
+                let first = results
+                    .tracks
+                    .iter()
+                    .find(|&&id| self.library.is_playable_now(id))
+                    .or(results.tracks.first());
+                if let Some(&id) = first {
+                    return self.update_inner(Message::PlayTrack(id));
+                }
+                // Only the name of an album or artist matched.
+                let ids = results
+                    .albums
+                    .first()
+                    .and_then(|&id| self.library.album(id))
+                    .map(|album| album.track_ids.clone())
+                    .or_else(|| {
+                        let artist = self.library.artist(*results.artists.first()?)?;
+                        Some(artist.track_ids.clone())
+                    });
+                if let Some(ids) = ids {
+                    return self.update_inner(Message::PlayTrackSet(ids));
+                }
+            }
+            Message::SearchMove { down } => {
+                if self.current_view != View::Search
+                    || self.any_modal_open()
+                    || self.context_menu.is_some()
+                    || self.now_playing_open
+                {
+                    return Task::none();
+                }
+                let mut rows = vec![iced::advanced::widget::Id::new(views::SEARCH_FIELD_ID)];
+                rows.extend(views::search_row_ids(
+                    self.browse
+                        .borrow_mut()
+                        .results(&self.library, &self.search_query),
+                    self.track_list_expansion,
+                ));
+                use iced::advanced::widget::operation;
+                return iced::advanced::widget::operate(operation::then(
+                    operation::focusable::find_focused(),
+                    move |focused| {
+                        let at = rows.iter().position(|id| *id == focused);
+                        let next = at.and_then(|at| {
+                            rows.get(if down { at + 1 } else { at.checked_sub(1)? })
+                        });
+                        enzui_core::focus::focus_and_reveal_id(next.unwrap_or(&focused).clone())
+                    },
+                ));
+            }
 
             // Podcasts
             // ---- Radio ----
@@ -212,6 +263,10 @@ impl MusicApp {
             }
             Message::PodcastSubscribeFromResult(feed_url) => {
                 let url = feed_url.trim().to_string();
+                if let Err(message) = podcasts::check_feed_url(&url) {
+                    self.post_podcast_status(message, ToastTone::Warning);
+                    return Task::none();
+                }
                 if !url.is_empty() && !self.subscriptions.iter().any(|f| f.feed_url == url) {
                     // Seed the discovered title, author and artwork so the row is
                     // not blank while its RSS fetch runs; the feed overwrites them.
@@ -255,6 +310,10 @@ impl MusicApp {
             Message::PodcastSubscribeSubmit => {
                 let url = self.subscribe_input.trim().to_string();
                 if !url.is_empty() && !self.subscriptions.iter().any(|f| f.feed_url == url) {
+                    if let Err(message) = podcasts::check_feed_url(&url) {
+                        self.post_podcast_status(message, ToastTone::Warning);
+                        return Task::none();
+                    }
                     // Subscribe queues a bounded blocking-worker job. The row
                     // stays Loading while the UI remains free to process input;
                     // PodcastPoll drains its generation-stamped completion.
@@ -267,6 +326,7 @@ impl MusicApp {
                         ..podcasts::PodcastFeed::default()
                     });
                     self.subscribe_input.clear();
+                    self.typed_podcast = Some(url.clone());
                     self.mark_persistence_dirty();
                     self.start_podcast_fetch(url);
                 }
@@ -412,7 +472,13 @@ impl MusicApp {
                 // Subscribe to each pasted OPML feed, deduplicated by `feed_url`
                 // as in `PodcastSubscribeSubmit`.
                 let opml = self.opml_import.text();
-                let (added, truncated) = self.subscribe_from_opml(&opml);
+                let (added, truncated, refused) = self.subscribe_from_opml(&opml);
+                if refused > 0 {
+                    self.post_podcast_status(
+                        podcast_discover::refused_feeds(refused),
+                        ToastTone::Warning,
+                    );
+                }
                 // An over-limit OPML document stays visible so its remaining
                 // batch can be imported deliberately.
                 if added > 0 && !truncated {

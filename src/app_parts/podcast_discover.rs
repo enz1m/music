@@ -196,9 +196,10 @@ impl MusicApp {
             }
             Message::OpmlFileRead(Ok(text)) => {
                 let found = podcasts::import_opml(&text).len();
-                let (added, truncated) = self.subscribe_from_opml(&text);
-                let note = match (found, added) {
+                let (added, truncated, refused) = self.subscribe_from_opml(&text);
+                let mut note = match (found, added) {
                     (0, _) => "That file lists no podcast feeds.".to_owned(),
+                    (_, 0) if refused > 0 => String::new(),
                     (_, 0) => "You're already subscribed to every podcast in that file.".to_owned(),
                     (_, 1) => "Subscribed to 1 podcast.".to_owned(),
                     (_, n) if truncated => {
@@ -206,7 +207,14 @@ impl MusicApp {
                     }
                     (_, n) => format!("Subscribed to {n} podcasts."),
                 };
-                let tone = if added > 0 {
+                if refused > 0 {
+                    note = format!("{note} {}", refused_feeds(refused))
+                        .trim()
+                        .to_owned();
+                }
+                let tone = if refused > 0 {
+                    ToastTone::Warning
+                } else if added > 0 {
                     ToastTone::Success
                 } else {
                     ToastTone::Info
@@ -250,14 +258,19 @@ impl MusicApp {
     }
 
     /// Subscribe to each feed in an OPML document not yet subscribed, up to
-    /// the import limit. Returns how many were added and whether the limit
-    /// cut the document short.
-    pub(crate) fn subscribe_from_opml(&mut self, opml: &str) -> (usize, bool) {
+    /// the import limit. Returns how many were added, whether the limit cut
+    /// the document short, and how many have an address that can't be used.
+    pub(crate) fn subscribe_from_opml(&mut self, opml: &str) -> (usize, bool, usize) {
         let mut truncated = false;
+        let mut refused = 0usize;
         let mut added = 0usize;
         for (title, url) in podcasts::import_opml(opml) {
             let url = url.trim().to_string();
             if url.is_empty() || self.subscriptions.iter().any(|f| f.feed_url == url) {
+                continue;
+            }
+            if podcasts::check_feed_url(&url).is_err() {
+                refused += 1;
                 continue;
             }
             if added == podcasts::MAX_IMPORT_FEEDS {
@@ -283,7 +296,7 @@ impl MusicApp {
         if added > 0 {
             self.mark_persistence_dirty();
         }
-        (added, truncated)
+        (added, truncated, refused)
     }
 
     /// A podcast outcome or failure, as a transient notification.
@@ -293,5 +306,14 @@ impl MusicApp {
                 .tone(tone)
                 .coalesce_key(PODCAST_COALESCE_KEY),
         );
+    }
+}
+
+/// What an import says about the podcasts it left out.
+pub(crate) fn refused_feeds(count: usize) -> String {
+    if count == 1 {
+        "1 podcast left out: it needs a secure address, starting with https://.".to_owned()
+    } else {
+        format!("{count} podcasts left out: they need a secure address, starting with https://.")
     }
 }

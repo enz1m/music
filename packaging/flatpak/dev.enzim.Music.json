@@ -10,6 +10,8 @@
   "command": "enzim-music",
   "finish-args": [
     "--socket=wayland",
+    "--filesystem=xdg-run/enzui:ro",
+    "--filesystem=~/.local/state/enzui/apps/dev.enzim.Music.credential.json:ro",
     "--talk-name=org.a11y.Bus",
     "--device=dri",
     "--share=network",
@@ -26,8 +28,10 @@
       "name": "music",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-music",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --features center --bin enzim-music",
         "install -Dm755 target/release/enzim-music /app/bin/enzim-music",
+        "mkdir -p /app/share/enzui/agent-apps",
+        "/app/bin/enzim-music --export-agent-manifest > /app/share/enzui/agent-apps/dev.enzim.Music.json",
         "install -Dm644 assets/dev.enzim.Music.desktop /app/share/applications/dev.enzim.Music.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.Music.metainfo.xml /app/share/metainfo/dev.enzim.Music.metainfo.xml",
         "install -Dm644 assets/dev.enzim.Music.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.Music.svg",
@@ -44,8 +48,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/music/releases/download/v0.2.15/music-cargo-vendor-0.2.15.tar.xz",
-          "sha256": "080274e424f1f6485877486465f4743fb6e9d8bbfeef6347b19d8bba3dd45e21",
+          "url": "https://github.com/enz1m/music/releases/download/v0.2.24/music-cargo-vendor-0.2.24.tar.xz",
+          "sha256": "ee7af73c06f225cc3b274a0ed0ea3140a99b3c714bfba3090f7d4c5901123fad",
           "strip-components": 1
         },
         {

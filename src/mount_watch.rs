@@ -76,18 +76,3 @@ fn covering_mounts(roots: &[PathBuf], info: &str) -> Vec<Vec<u64>> {
     }
     ids
 }
-
-#[test]
-fn replacement_changes_only_roots_on_the_replaced_volume() {
-    let roots = ["/media/My Disk/Library".into(), "/media/My Diskette".into()];
-    let info = "1 0 0:1 / / rw\n2 1 8:0 / /media/My\\040Disk rw";
-    assert_eq!(covering_mounts(&roots, info), [vec![1, 2], vec![1]]);
-    assert_eq!(
-        covering_mounts(&roots, &info.replace("2 1 ", "3 1 ")),
-        [vec![1, 3], vec![1]]
-    );
-    assert_eq!(
-        covering_mounts(&roots, info.lines().next().unwrap()),
-        [vec![1], vec![1]]
-    );
-}

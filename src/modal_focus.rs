@@ -141,6 +141,14 @@ impl MusicApp {
         self.modal_focus.open(id, invoker)
     }
 
+    /// Opens the name prompt with the whole name selected, so typing replaces it.
+    pub(crate) fn open_playlist_name(&mut self, invoker: Option<Id>) -> Task<Message> {
+        self.open_modal_focus(ModalPresentationId::PlaylistRename, invoker)
+            .chain(iced::advanced::widget::operate(
+                enzui_widgets::text_field::select_all(crate::views::playlist_name_field_id()),
+            ))
+    }
+
     /// Route the exact event emitted by one host through that presentation's
     /// lifecycle. A dismissal tears down only this presentation, preserving a
     /// covered lifecycle so it becomes scoped again when revealed.
@@ -153,8 +161,8 @@ impl MusicApp {
             return Task::none();
         };
         let outcome = lifecycle.reduce::<Message>(event);
-        if outcome.dismissed().is_some() {
-            self.close_modal_state(id);
+        if let Some(cause) = outcome.dismissed() {
+            self.close_modal_state(id, Some(cause));
             self.modal_focus.take(id);
         }
         outcome.into_task()
@@ -173,11 +181,11 @@ impl MusicApp {
         let Some(lifecycle) = self.modal_focus.take(id) else {
             return Task::none();
         };
-        self.close_modal_state(id);
+        self.close_modal_state(id, None);
         lifecycle.close_for_host::<Message>().into_task()
     }
 
-    fn close_modal_state(&mut self, id: ModalPresentationId) {
+    fn close_modal_state(&mut self, id: ModalPresentationId, cause: Option<DismissCause>) {
         match id {
             ModalPresentationId::ManageFeeds => self.manage_feeds_open = false,
             ModalPresentationId::Shortcuts => self.shortcuts_open = false,
@@ -187,7 +195,15 @@ impl MusicApp {
             }
             ModalPresentationId::SleepTimer => self.sleep_open = false,
             ModalPresentationId::PlaylistPicker => self.playlist_picker = None,
-            ModalPresentationId::PlaylistRename => self.playlist_rename = None,
+            ModalPresentationId::PlaylistRename => {
+                let _ = cause;
+                if let Some(rename) = self.playlist_rename.take()
+                    && rename.is_new
+                {
+                    self.library.delete_playlist(rename.playlist_id);
+                    self.mark_persistence_dirty();
+                }
+            }
             ModalPresentationId::PlaylistDelete => self.playlist_delete = None,
             ModalPresentationId::EpisodeDetails => self.episode_details = None,
             ModalPresentationId::TrackInfo => {
@@ -223,7 +239,7 @@ impl MusicApp {
             tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistPicker, None));
         }
         if self.playlist_rename.is_some() {
-            tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistRename, None));
+            tasks.push(self.open_playlist_name(None));
         }
         if self.playlist_delete.is_some() {
             tasks.push(self.open_modal_focus(ModalPresentationId::PlaylistDelete, None));

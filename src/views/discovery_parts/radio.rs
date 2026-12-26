@@ -463,7 +463,7 @@ fn station_row<'a>(
         Message::RadioToggleFavorite(id),
     )
     .aria_label(fav_label)
-    .tooltip(fav_label)
+    .tooltip("")
     .id(enzui_core::identity::derive_id(
         RADIO_FAVORITE_ID,
         &id.to_string(),
@@ -1299,7 +1299,7 @@ fn podcast_page<'a>(
 }
 
 fn station_logo<'a>(cover: &crate::art::CoverArt, enz_theme: &EnzTheme) -> Element<'a, Message> {
-    let edge = layout::TrackRowLayout::INDEX_W;
+    let edge = layout::TrackRowLayout::index_w();
     enzui_widgets::image::enz_image_handle(cover.handle().clone())
         .fit(enzui_widgets::image::EnzImageFit::Contain)
         .radius(enz_theme.radius.sm)

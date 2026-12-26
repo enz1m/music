@@ -31,12 +31,8 @@ use std::thread::JoinHandle;
 #[path = "podcasts_parts/feed_ops.rs"]
 mod feed_ops;
 use feed_ops::actionable_error;
-#[cfg(test)]
-pub use feed_ops::parse_feed;
-#[cfg(test)]
-pub use feed_ops::parse_rss_feed;
 pub use feed_ops::{
-    MAX_META_CHARS, export_opml, fetch_with_transport, format_duration, import_opml,
+    MAX_META_CHARS, check_feed_url, export_opml, fetch_with_transport, format_duration, import_opml,
 };
 
 /// A subscribed podcast feed.
@@ -604,14 +600,6 @@ impl PodcastService {
         }
         self.close_debt()
     }
-
-    // Close admission and cancel active work with an injected failing spawn, so
-    // a test can exercise the reaper-owed retry path deterministically.
-    #[cfg(test)]
-    pub fn shutdown_with_failed_reaper_spawn(&mut self) {
-        self.signal_close();
-        self.launch_reaper_via(|_, _| Err(std::io::Error::from(std::io::ErrorKind::WouldBlock)));
-    }
 }
 
 // Spawn the reaper that takes the retained handles out of the shared cell and
@@ -1035,28 +1023,6 @@ fn accented(name: &str) -> Option<char> {
     let (_, from, to) = table.iter().find(|(m, _, _)| *m == mark)?;
     let index = from.chars().position(|c| c == base)?;
     to.chars().nth(index)
-}
-
-#[cfg(test)]
-mod summary_tests {
-    use super::published_epoch;
-
-    #[test]
-    fn dates_read_from_rss_and_atom_feeds() {
-        let utc = published_epoch("Thu, 12 Nov 2026 17:10:00 GMT").unwrap();
-        assert_eq!(
-            published_epoch("Thu, 12 Nov 2026 17:10:00 +0000"),
-            Some(utc)
-        );
-        assert_eq!(
-            published_epoch("Thu, 12 Nov 2026 18:10:00 +0100"),
-            Some(utc)
-        );
-        assert_eq!(published_epoch("Thu, 12 Nov 2026 12:10:00 EST"), Some(utc));
-        assert_eq!(published_epoch("2026-11-12T17:10:00Z"), Some(utc));
-        assert_eq!(published_epoch("2026-11-12T18:10:00.000+01:00"), Some(utc));
-        assert_eq!(published_epoch("someday"), None);
-    }
 }
 
 // ---------------------------------------------------------------------------

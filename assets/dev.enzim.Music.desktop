@@ -12,4 +12,4 @@ StartupWMClass=dev.enzim.Music
 Categories=AudioVideo;Audio;Player;
 Keywords=music;audio;player;podcast;radio;playlist;
 
-MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/mp4;audio/ogg;audio/opus;audio/x-opus+ogg;audio/x-wav;audio/wav;audio/aac;audio/x-ms-wma;
+MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/mp4;audio/ogg;audio/opus;audio/x-opus+ogg;audio/vnd.wave;audio/x-wav;audio/wav;audio/aac;audio/x-ms-wma;

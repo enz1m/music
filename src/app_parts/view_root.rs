@@ -61,14 +61,6 @@ impl MusicApp {
             ) {
                 host = host.label(label);
             }
-            // Advertise the same retained target restoration will use.
-            if let Some(invoker) = open
-                .state
-                .restore_target()
-                .and_then(|target| target.invoker_id())
-            {
-                host = host.invoker(invoker.clone());
-            }
         }
         let base: Element<'_, Message> = host.into_element();
 
@@ -88,7 +80,6 @@ impl MusicApp {
                 summary: (self.library.track_count() > 0)
                     .then(|| (self.library.track_count(), self.library.albums.len())),
                 selected: &self.settings_page,
-                drilled_in: self.settings_page_open,
                 mode_menu_open: self.rg_mode_menu_open,
                 spotify: Some(&self.spotify),
             },
@@ -467,6 +458,7 @@ impl MusicApp {
             }
             _ => {}
         }
+        let split = views::split_widths(self.window_size.width);
         views::TitlebarModel {
             view,
             title,
@@ -481,7 +473,10 @@ impl MusicApp {
             search_query: &self.search_query,
             nav_menu_model: &self.nav_menu_model,
             nav_menu: &self.nav_menu,
-            split: views::split_widths(self.window_size.width),
+            split,
+            tight: views::titlebar_tight(
+                split.map_or(self.window_size.width, |(browse, _)| browse),
+            ),
             overflow_open: self.titlebar_overflow_open,
         }
     }

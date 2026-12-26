@@ -236,6 +236,15 @@ impl Transport {
 // Transport controls — framework circular icon buttons
 // ---------------------------------------------------------------------------
 
+/// Hover text for an icon button, left out where the icon is familiar.
+pub(crate) fn hint<'a>(icon: &str, label: &'a str) -> &'a str {
+    match icon {
+        "x" | "heart" | "heart.fill" | "skip-back" | "skip-forward" | "refresh-cw" | "settings"
+        | "trash-2" => "",
+        _ => label,
+    }
+}
+
 /// A secondary transport action with explicit geometry and identity.
 pub(super) fn transport_icon_sized<'a>(
     icon: &'a str,
@@ -247,7 +256,7 @@ pub(super) fn transport_icon_sized<'a>(
 ) -> Element<'a, Message> {
     enzui_widgets::toolbar_icon::enz_toolbar_icon(icon, on_press)
         .aria_label(aria)
-        .tooltip(aria)
+        .tooltip(hint(icon, aria))
         .size(size, enz_theme.sizing.icon_sm)
         .id(id)
         .into_element()
@@ -596,13 +605,14 @@ pub fn now_playing_panel<'a>(
         .width(Length::Fill)
         .into()
     } else {
-        container(empty_state(
-            "music-2",
-            crate::i18n::tr("music-player-empty-title"),
-            crate::i18n::tr("music-player-empty-body"),
-        ))
-        .width(content_w)
-        .into()
+        let mut empty = enz_status_page(crate::i18n::tr("music-player-empty-title"))
+            .description(crate::i18n::tr("music-player-empty-body"))
+            .variant(StatusPageVariant::Inline);
+        // The placeholder artwork above already shows this icon.
+        if sizing.art.is_none() {
+            empty = empty.icon("music-2");
+        }
+        container(empty.into_element()).width(content_w).into()
     };
 
     let album_art: Option<Element<'a, Message>> = sizing.art.map(|_| album_art);
@@ -976,7 +986,7 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
             enz_toolbar_icon(icon, Message::TogglePlayPause)
                 .size(NP_PLAY_SIZE, enz_theme.sizing.icon_lg)
                 .aria_label(label)
-                .tooltip(label)
+                .tooltip("")
                 .id(enzui_core::identity::derive_id("music-np", "play"))
                 .into_element(),
         )
@@ -995,7 +1005,7 @@ fn now_playing_transport<'a>(state: Transport, enz_theme: &'a EnzTheme) -> Eleme
         enz_toolbar_icon(icon, message)
             .size(40.0, enz_theme.sizing.icon_md)
             .aria_label(label)
-            .tooltip(label)
+            .tooltip(hint(icon, label))
             .id(enzui_core::identity::derive_id("music-np", key))
     };
     let shuffle_label = if state.shuffle {
@@ -1075,7 +1085,7 @@ fn volume_row<'a>(
         enzui_widgets::toolbar_icon::enz_toolbar_icon(icon, Message::ToggleMute)
             .size(32.0, enz_theme.sizing.icon_sm)
             .aria_label(label)
-            .tooltip(label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-player", "mute"))
             .into_element(),
         slider,
@@ -1120,7 +1130,7 @@ pub fn compact_now_playing_sheet<'a>(
     )
     .size(40.0, enz_theme.sizing.icon_md)
     .aria_label(crate::i18n::tr("music-player-close-now-playing"))
-    .tooltip(crate::i18n::tr("music-close"))
+    .tooltip("")
     .into_element();
     let close_row = container(close)
         .center_x(Length::Fill)
@@ -1220,7 +1230,7 @@ pub fn mini_player<'a>(
         (Some(r), ..) => r.spotify.track.artist_names(),
         (None, Some(t), _) => t.display_artist().to_string(),
         (None, None, Some(s)) => s.subtitle.clone(),
-        (None, None, None) => "—".into(),
+        (None, None, None) => String::new(),
     };
 
     let (icon, label) = if transport.playing {
@@ -1242,7 +1252,7 @@ pub fn mini_player<'a>(
             .size(MINI_PLAY_SIZE, enz_theme.sizing.icon_md)
             .enabled(remote.is_some() || track.is_some() || stream.is_some())
             .aria_label(label)
-            .tooltip(label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-mini", "play"))
             .into_element()
     };
@@ -1258,7 +1268,7 @@ pub fn mini_player<'a>(
             .size(32.0, enz_theme.sizing.icon_sm)
             .active(transport.shuffle)
             .aria_label(shuffle_label)
-            .tooltip(shuffle_label)
+            .tooltip("")
             .id(enzui_core::identity::derive_id("music-player", "shuffle"))
             .into_element();
     let (repeat_icon, repeat_label, repeat_on) = transport.repeat;
@@ -1298,17 +1308,20 @@ pub fn mini_player<'a>(
     .spacing(enz_theme.spacing.xs())
     .align_y(Alignment::Center);
 
+    let artist = (!artist_str.is_empty()).then(|| {
+        enz_text(artist_str)
+            .size(TextSize::Caption)
+            .color(sc)
+            .full_width()
+            .single_line_elided()
+    });
     let info = column![
         enz_text(title_str)
             .size(TextSize::Body)
             .color(tc)
             .full_width()
             .single_line_elided(),
-        enz_text(artist_str)
-            .size(TextSize::Caption)
-            .color(sc)
-            .full_width()
-            .single_line_elided(),
+        artist,
     ]
     .spacing(StrokeToken::Hairline.resolve(&enz_theme.stroke))
     .width(Length::Fill);

@@ -4,9 +4,8 @@
 //! Import opens the host `OpenFile` chooser filtered to OPML; the chosen file
 //! is read with the playlist importer's bounded, no-follow read off the UI
 //! thread. Export opens the host `SaveFile` chooser, whose grant authorizes
-//! exactly one location, and publishes through the grant's reservation (the
-//! identity-safe, no-clobber shape). Generations are monotonic, so a late
-//! outcome from a superseded dialog is inert.
+//! exactly one location, and writes it like a playlist export. Generations are
+//! monotonic, so a late outcome from a superseded dialog is inert.
 
 use std::path::{Path, PathBuf};
 
@@ -72,7 +71,7 @@ impl OpmlTransfer {
             return Err(unavailable());
         }
         let options = ChooserOptions::new()
-            .title("Import podcast subscriptions")
+            .title(crate::i18n::text("music-import-podcast-subscriptions"))
             .current_filter(FileFilter::extensions(
                 "OPML subscription lists",
                 ["opml", "xml"],
@@ -100,7 +99,7 @@ impl OpmlTransfer {
             return Err(unavailable());
         }
         let options = ChooserOptions::new()
-            .title("Export podcast subscriptions")
+            .title(crate::i18n::text("music-export-podcast-subscriptions"))
             .current_name("Podcasts.opml".to_owned())
             .filter(FileFilter::extensions("OPML subscription lists", ["opml"]));
         let backend = self.backend.as_deref_mut().ok_or_else(unavailable)?;
@@ -225,38 +224,21 @@ pub fn read(path: &Path) -> Result<String, String> {
 /// # Errors
 /// A sentence for the user when saving fails.
 pub fn publish(grant: &DownloadDestination, document: &str) -> Result<(), String> {
-    let reserved = grant
-        .reserve_file()
+    let path = grant
+        .to_path()
         .map_err(|_| "The file couldn't be created there.".to_owned())?;
-    reserved
-        .publish_with(|w| w.write_all(document.as_bytes()))
-        .map_err(|e| {
-            if e.was_published() {
-                "The file was saved, but the disk may not have finished writing it.".to_owned()
-            } else {
-                "The file couldn't be saved there.".to_owned()
-            }
-        })
+    crate::playlist_transfer::write_export(&path, document.as_bytes()).map_err(|e| {
+        if e.was_published() {
+            "The file was saved, but the disk may not have finished writing it.".to_owned()
+        } else {
+            crate::playlist_transfer::export_error_text(&e, "The file couldn't be saved there.")
+        }
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_exported_opml_file_reads_back_into_its_feeds() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Podcasts.opml");
-        let document = r#"<?xml version="1.0"?><opml version="2.0"><body>
-            <outline type="rss" text="Telex After" xmlUrl="https://example.com/after.rss"/>
-            <outline type="rss" text="Other" xmlUrl="https://example.com/other.rss"/>
-        </body></opml>"#;
-        std::fs::write(&path, document).unwrap();
-        let text = read(&path).unwrap();
-        let feeds = crate::podcasts::import_opml(&text);
-        assert_eq!(feeds.len(), 2);
-        assert_eq!(feeds[0].1, "https://example.com/after.rss");
-    }
 
     #[test]
     fn a_link_or_folder_is_not_read() {

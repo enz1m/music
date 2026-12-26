@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.2.24 — 2026-12-23
+
+- Remove songs from a playlist, and playlists keep their order after a restart.
+- Reach search results with Enter and the arrow keys.
+- Songs of imported playlists are found.
+- Exporting a playlist replaces a file only after you confirm it.
+- Podcast addresses that can't be used are refused with a message.
+- Every equalizer band stays in view.
+- Settings has a sidebar with its pages.
+- Everything in the app grows with the text size you choose in Settings.
+- Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining.
+- The new texts are available in all supported languages.
+
+## Unreleased
+
+- Settings has its pages in a sidebar. A narrow window shows them in a menu, so there is no Back button.
+- A song can be removed from a playlist through its menu, with Undo.
+- In search, Enter plays the first result and the Down key moves into the results.
+- A podcast address that can't be used is refused with the reason instead of being added.
+- Playlists keep their order after a restart.
+- Screen readers keep the song itself while its menu is open.
+
+## 0.2.23 — 2026-12-22
+
+- Clicking a song queues the rest of the list.
+- You can jump back in a song after it has ended.
+- Music asks for a name when you create a playlist, and search has its own cancel button.
+
+## 0.2.22 — 2026-12-21
+
+- Enforce single-writer ownership across GUI and background worker launches, and carry in-flight boot tasks and forwarded intents across worker-to-GUI handoff.
+
+## 0.2.21 — 2026-12-20
+
+- Keep headless Assistant background worker headless on empty startup single-instance wake.
+
+## 0.2.20 — 2026-12-20
+
+- Add headless Assistant controls to search, play, pause, skip, and queue tracks.
+
+## 0.2.19 — 2026-12-20
+
+- Correct Indonesian and Japanese plural forms in Music.
+
+## 0.2.18
+
+- Open About in Settings to see the app version, licence, website and source code.
+
+## 0.2.17
+
+- This update includes enzUI support for clearing search fields and more even borders around full-width content.
+
 ## 0.2.16
 
 - Screen readers can now see and read the app.

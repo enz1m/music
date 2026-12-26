@@ -342,7 +342,14 @@ impl Library {
             .expect("a just-created playlist has a position");
         let mut imported = 0usize;
         let mut missing = 0usize;
+        // Tracks from a portal folder are listed in playlist files by their host path.
+        let portal_paths: std::collections::HashMap<PathBuf, PathBuf> = self
+            .tracks
+            .values()
+            .filter_map(|track| Some((track.host_path.clone()?, track.path.clone())))
+            .collect();
         for path in &report.paths {
+            let path = portal_paths.get(path).unwrap_or(path);
             // The parser already deduplicates paths; this keeps the index consistent.
             if self.playlists[slot].track_paths.contains(path) {
                 continue;
@@ -373,34 +380,120 @@ impl Library {
     }
 
     /// The ordered durable track paths of a playlist, for export, or `None` for
-    /// an unknown id. Tracks missing from the library still export.
+    /// an unknown id. Tracks missing from the library still export, and tracks from
+    /// a portal folder export their host path.
     #[must_use]
     pub fn playlist_export_paths(&self, playlist_id: u64) -> Option<Vec<PathBuf>> {
         let slot = self.playlist_slot(playlist_id)?;
-        Some(self.playlists[slot].track_paths.clone())
+        Some(
+            self.playlists[slot]
+                .track_paths
+                .iter()
+                .map(|path| {
+                    self.track_id_for_path(path)
+                        .and_then(|id| self.tracks.get(&id))
+                        .map_or(path.as_path(), Track::identity)
+                        .to_path_buf()
+                })
+                .collect(),
+        )
     }
 
-    /// Remove a track from a playlist.
-    ///
-    /// Not yet wired to any UI action; adding it needs a `ContextAction`
-    /// variant, target gating in `context_menu`, and a reducer arm.
-    #[allow(dead_code)]
-    pub fn remove_track_from_playlist(&mut self, playlist_id: u64, track_id: u64) {
-        if let Some(p) = self.playlists.iter_mut().find(|p| p.id == playlist_id)
-            && let Some(idx) = p.track_ids.iter().position(|&t| t == track_id)
-        {
-            p.track_ids.remove(idx);
-            let removed_path = p.track_paths.remove(idx);
-            // Drop the playlist from the path's index entry only when no other
-            // copy of that path remains in the same playlist.
-            if !p.track_paths.contains(&removed_path)
-                && let Some(entry) = self.playlist_index.get_mut(&removed_path)
-            {
+    /// Remove a track from a playlist, returning the saved paths that named it
+    /// and where they were, for [`Self::restore_to_playlist`].
+    pub fn remove_track_from_playlist(
+        &mut self,
+        playlist_id: u64,
+        track_id: u64,
+    ) -> Vec<(usize, PathBuf)> {
+        let Some(track) = self.tracks.get(&track_id) else {
+            return Vec::new();
+        };
+        let names_track = |path: &PathBuf| {
+            *path == track.path
+                || track.host_path.as_ref() == Some(path)
+                || self.path_index.get(path) == Some(&track_id)
+        };
+        let Some(playlist) = self.playlists.iter_mut().find(|p| p.id == playlist_id) else {
+            return Vec::new();
+        };
+        playlist.track_ids.retain(|&id| id != track_id);
+        // The two lists differ in length while a saved path has no track, so the
+        // path is matched by itself.
+        let removed: Vec<(usize, PathBuf)> = playlist
+            .track_paths
+            .iter()
+            .enumerate()
+            .filter(|(_, path)| names_track(path))
+            .map(|(at, path)| (at, path.clone()))
+            .collect();
+        for (at, _) in removed.iter().rev() {
+            playlist.track_paths.remove(*at);
+        }
+        for (_, path) in &removed {
+            if let Some(entry) = self.playlist_index.get_mut(path) {
                 entry.retain(|&pid| pid != playlist_id);
                 if entry.is_empty() {
-                    self.playlist_index.remove(&removed_path);
+                    self.playlist_index.remove(path);
                 }
             }
+        }
+        removed
+    }
+
+    /// Put back what [`Self::remove_track_from_playlist`] took out.
+    pub fn restore_to_playlist(&mut self, playlist_id: u64, removed: Vec<(usize, PathBuf)>) {
+        let Some(slot) = self.playlist_slot(playlist_id) else {
+            return;
+        };
+        for (at, path) in removed {
+            let id = self.track_id_for_path(&path);
+            let playlist = &mut self.playlists[slot];
+            if playlist.track_paths.contains(&path) {
+                continue;
+            }
+            let at = at.min(playlist.track_paths.len());
+            playlist.track_paths.insert(at, path.clone());
+            if let Some(id) = id
+                && !playlist.track_ids.contains(&id)
+            {
+                playlist.track_ids.push(id);
+            }
+            let entry = self.playlist_index.entry(path).or_default();
+            if !entry.contains(&playlist_id) {
+                entry.push(playlist_id);
+            }
+        }
+        self.order_playlist(slot);
+    }
+
+    /// Put a playlist's tracks in the order of its saved paths. A scan finds
+    /// them in the order of the folders.
+    fn order_playlist(&mut self, slot: usize) {
+        let playlist = &mut self.playlists[slot];
+        let position: HashMap<&std::path::Path, usize> = playlist
+            .track_paths
+            .iter()
+            .enumerate()
+            .map(|(at, path)| (path.as_path(), at))
+            .collect();
+        let tracks = &self.tracks;
+        playlist.track_ids.sort_by_cached_key(|id| {
+            tracks
+                .get(id)
+                .and_then(|track| {
+                    position
+                        .get(track.path.as_path())
+                        .or_else(|| position.get(track.host_path.as_deref()?))
+                })
+                .copied()
+                .unwrap_or(usize::MAX)
+        });
+    }
+
+    pub(crate) fn order_playlists(&mut self) {
+        for slot in 0..self.playlists.len() {
+            self.order_playlist(slot);
         }
     }
 

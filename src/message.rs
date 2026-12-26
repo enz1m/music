@@ -4,6 +4,7 @@ use super::*;
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    AboutLink(enzui_widgets::about_dialog::AboutLink),
     DesktopWake,
     DesktopFilesOpened(Result<Vec<domain::Track>, String>),
     Theme(Box<ThemeEvent>),
@@ -11,6 +12,9 @@ pub enum Message {
     /// One enzui-center connector event.
     #[cfg(feature = "center")]
     Center(enzui_agent::center::ConnectorEvent),
+    /// A background reducer task could not be delivered across handoff.
+    #[cfg(feature = "center")]
+    BackgroundTaskRefused,
     /// Names the coalesced batch a shared accessibility wake represents; the
     /// applier ignores a batch an earlier drain already consumed.
     A11yWake(enzui_core::app_runtime::AccessibilityWake),
@@ -214,6 +218,10 @@ pub enum Message {
         playlist_id: u64,
         track_id: u64,
     },
+    RemoveTrackFromPlaylist {
+        playlist_id: u64,
+        track_id: u64,
+    },
     DeletePlaylist(u64),
     /// Open the Rename dialog for a playlist by stable id, seeding the field
     /// with its current name and capturing the invoking control for focus
@@ -262,6 +270,12 @@ pub enum Message {
 
     // Search
     SearchQueryChanged(String),
+    /// Play the first result.
+    SearchSubmit,
+    /// Move the focus down from the search field through the results, or back up.
+    SearchMove {
+        down: bool,
+    },
 
     /// Lift the `domain::TRACK_LIST_PAGE` cap on a track list (`Show all N tracks`).
     ///
@@ -430,8 +444,6 @@ pub enum Message {
     OpenLibraryPreferences,
     /// A Settings page was chosen in the page list.
     SelectSettingsPage(String),
-    /// A narrow (stacked) Settings went back from a page to the page list.
-    SettingsStackedBack,
     /// The volume-normalization value menu opened (`true`) or closed.
     RgModeMenu(bool),
     /// Open or close the titlebar's `More actions` overflow menu.

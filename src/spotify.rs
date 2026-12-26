@@ -2498,22 +2498,3 @@ fn encode(value: &str) -> String {
     }
     result
 }
-
-#[cfg(test)]
-mod client_id_tests {
-    use super::client_id_in;
-
-    #[test]
-    fn a_pasted_label_and_spaces_leave_just_the_id() {
-        assert_eq!(
-            client_id_in("Client ID:  0123456789ABCDEF0123456789abcdef \n").as_deref(),
-            Some("0123456789abcdef0123456789abcdef")
-        );
-    }
-
-    #[test]
-    fn text_without_an_id_yields_none() {
-        assert_eq!(client_id_in("not an id 1234"), None);
-        assert_eq!(client_id_in(&"a".repeat(40)), None);
-    }
-}

@@ -23,7 +23,6 @@ music-back-to-genres = Back to genres
 music-back-to-playlists = Back to playlists
 music-back-to-podcasts = Back to podcasts
 music-back-to-tags = Back to tags
-music-main-menu = Main menu
 music-menu = Menu
 music-close = Close
 music-cancel = Cancel
@@ -45,6 +44,9 @@ music-action-add-to-playlist-ellipsis = Add to playlist…
 music-action-go-to-album = Go to album
 music-action-go-to-artist = Go to artist
 music-action-remove-from-queue = Remove from queue
+music-action-remove-from-playlist = Remove from playlist
+music-removed-from-playlist = Removed from playlist
+music-undo = Undo
 music-action-move-to-top = Move to top
 music-action-track-info = Track info
 music-action-rescan = Rescan
@@ -116,7 +118,6 @@ music-filter-playlist = Playlist: { $value }
 music-clear-filter = Clear filter
 music-try-clearing-filter = Try clearing the filter to see all tracks.
 music-search-placeholder = Search tracks, albums, artists
-music-close-search = Close search
 music-close-search-lower = Close search
 music-search-empty-title = Search your library
 music-search-empty-body = Start typing to search your library.
@@ -442,3 +443,15 @@ music-detail-channels =
         [one] { $count } channel
        *[other] { $count } channels
     }
+
+music-import-podcast-subscriptions = Import podcast subscriptions
+music-export-podcast-subscriptions = Export podcast subscriptions
+music-spotify-search-placeholder = Search Spotify
+music-spotify-settings = Spotify settings
+music-spotify-account = Account
+music-spotify-this-computer-desc = Spotify plays on computers only through its own player, Soloist. Spotify Premium is required.
+music-spotify-lyrics = Lyrics
+music-spotify-add-to-queue = Add to queue
+music-spotify-go-to-album = Go to album
+music-spotify-open-in-spotify = Open in Spotify
+music-import-a-playlist = Import a playlist

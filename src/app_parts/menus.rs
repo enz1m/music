@@ -42,7 +42,22 @@ impl MusicApp {
         match target {
             T::RadioStation(_) => self.radio_menu_model(radio_key),
             T::PodcastEpisode(_) => self.podcast_menu_model(podcast_key),
-            _ => context_menu::menu_model(target, &self.library, &self.playback),
+            _ => context_menu::menu_model(
+                target,
+                &self.library,
+                &self.playback,
+                self.open_playlist(),
+            ),
+        }
+    }
+
+    /// The playlist whose page is showing.
+    pub(crate) fn open_playlist(&self) -> Option<&domain::Playlist> {
+        match (self.current_view, self.filter) {
+            (View::Playlist, LibraryFilter::Playlist(pid)) => {
+                self.library.playlists.iter().find(|p| p.id == pid)
+            }
+            _ => None,
         }
     }
 
@@ -230,7 +245,13 @@ impl MusicApp {
                 .into_iter()
                 .find(|a| a.key() == id.as_str())
             }
-            _ => context_menu::row_for_id(target, &self.library, &self.playback, id),
+            _ => context_menu::row_for_id(
+                target,
+                &self.library,
+                &self.playback,
+                self.open_playlist(),
+                id,
+            ),
         }
     }
 

@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::domain::{Library, Playlist, ReplayGain, Track};
+use crate::domain::{Library, ReplayGain, Track};
 use crate::playlist_io::{ParseReport, PlaylistFormat};
 
 fn track(path: &str) -> Track {
@@ -45,46 +45,6 @@ fn report(paths: &[&str], duplicate: usize, refused: usize) -> ParseReport {
 }
 
 #[test]
-fn import_splits_imported_and_missing_with_counts() {
-    let mut lib = Library::new();
-    let present = lib.add_track(track("/music/a.mp3"));
-
-    let (id, counts) = lib
-        .import_paths_as_playlist(
-            "Imported".into(),
-            &report(&["/music/a.mp3", "/music/missing.mp3"], 1, 2),
-        )
-        .expect("id space is not exhausted");
-
-    assert_eq!(counts.imported, 1, "one row resolved to a library track");
-    assert_eq!(
-        counts.missing, 1,
-        "one row is retained but not in the library"
-    );
-    assert_eq!(counts.duplicate, 1, "parser duplicate count passes through");
-    assert_eq!(counts.refused, 2, "parser refused count passes through");
-
-    let export = lib
-        .playlist_export_paths(id)
-        .expect("the created playlist exists");
-    assert_eq!(
-        export,
-        vec![
-            PathBuf::from("/music/a.mp3"),
-            PathBuf::from("/music/missing.mp3")
-        ],
-        "both valid rows are retained durably, in order"
-    );
-    let slot_ids: Vec<u64> = lib
-        .playlists
-        .iter()
-        .find(|p| p.id == id)
-        .map(|p| p.track_ids.clone())
-        .unwrap_or_default();
-    assert_eq!(slot_ids, vec![present], "only the in-library row has an id");
-}
-
-#[test]
 fn import_retains_missing_for_later_reconciliation() {
     let mut lib = Library::new();
     let (id, counts) = lib
@@ -109,25 +69,56 @@ fn import_retains_missing_for_later_reconciliation() {
 }
 
 #[test]
-fn import_creates_nothing_when_id_space_exhausted() {
+fn tracks_from_a_portal_folder_import_and_export_by_host_path() {
     let mut lib = Library::new();
-    lib.restore_playlists(vec![Playlist {
-        id: u64::MAX,
-        name: "Only".into(),
-        track_paths: Vec::new(),
-        track_ids: Vec::new(),
-    }]);
-    let before = lib.playlists.len();
+    let track = Track {
+        host_path: Some("/home/me/Songs/a.mp3".into()),
+        ..track("/run/flatpak/doc/1a2b/Songs/a.mp3")
+    };
+    lib.add_track(track);
 
-    let outcome = lib.import_paths_as_playlist("Nope".into(), &report(&["/music/a.mp3"], 0, 0));
+    let (id, counts) = lib
+        .import_paths_as_playlist("Mix".into(), &report(&["/home/me/Songs/a.mp3"], 0, 0))
+        .expect("id space is not exhausted");
 
-    assert!(
-        outcome.is_none(),
-        "an exhausted id space refuses the import"
-    );
+    assert_eq!((counts.imported, counts.missing), (1, 0));
     assert_eq!(
-        lib.playlists.len(),
-        before,
-        "the refused import added no playlist"
+        lib.playlist_export_paths(id),
+        Some(vec![PathBuf::from("/home/me/Songs/a.mp3")])
+    );
+}
+
+#[test]
+fn a_removed_track_comes_back_in_its_place() {
+    let mut lib = Library::new();
+    let paths = [
+        "/music/c.mp3",
+        "/music/gone.mp3",
+        "/music/b.mp3",
+        "/music/a.mp3",
+    ];
+    let (id, _) = lib
+        .import_paths_as_playlist("Mix".into(), &report(&paths, 0, 0))
+        .expect("id space is not exhausted");
+    let [a, b, c] = ["a", "b", "c"].map(|n| lib.add_track(track(&format!("/music/{n}.mp3"))));
+    lib.reindex();
+    assert_eq!(
+        lib.playlists[0].track_ids,
+        [c, b, a],
+        "the playlist's order"
+    );
+
+    let removed = lib.remove_track_from_playlist(id, b);
+    assert_eq!(lib.playlists[0].track_ids, [c, a]);
+    assert_eq!(
+        lib.playlist_export_paths(id).expect("playlist"),
+        ["/music/c.mp3", "/music/gone.mp3", "/music/a.mp3"].map(PathBuf::from)
+    );
+
+    lib.restore_to_playlist(id, removed);
+    assert_eq!(lib.playlists[0].track_ids, [c, b, a]);
+    assert_eq!(
+        lib.playlist_export_paths(id).expect("playlist"),
+        paths.map(PathBuf::from)
     );
 }

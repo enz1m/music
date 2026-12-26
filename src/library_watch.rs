@@ -509,6 +509,10 @@ pub fn scan_root_indexed(
                 break 'outer;
             }
             path_bytes = path_bytes.saturating_add(entry_bytes);
+            // Apps keep unfinished files under hidden names.
+            if entry.file_name().as_encoded_bytes().starts_with(b".") {
+                continue;
+            }
 
             let file_type = match entry.file_type() {
                 Ok(t) => t,
@@ -1292,11 +1296,6 @@ impl LibraryWatcher {
     #[cfg(test)]
     pub(crate) fn in_flight_generation(&self, root: &Path) -> Option<u64> {
         self.roots.get(root).and_then(|s| s.in_flight)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn watch_count(&self, root: &Path) -> usize {
-        self.roots.get(root).map_or(0, |s| s.watches.len())
     }
 }
 

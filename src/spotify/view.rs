@@ -83,7 +83,7 @@ impl State {
             enzui_widgets::search_field::enz_search_field(&self.query, |value| {
                 msg(Event::Query(value))
             })
-            .placeholder("Search Spotify")
+            .placeholder(crate::i18n::text("music-spotify-search-placeholder"))
             .on_submit(msg(Event::Search))
             .on_clear(msg(Event::ClearSearch))
             .width(Length::Fill)
@@ -110,7 +110,7 @@ impl State {
         bar = bar.push(
             enz_toolbar_icon("settings", Message::OpenSpotifySettings)
                 .aria_label("Spotify settings")
-                .tooltip("Spotify settings")
+                .tooltip("")
                 .id(id("music-spotify", "settings"))
                 .into_element(),
         );
@@ -119,9 +119,9 @@ impl State {
 
     /// The Spotify page of Settings: the account, playback on this
     /// computer, and where lyrics come from.
-    pub fn settings_page<'a>(&'a self, theme: &'a EnzTheme) -> Element<'a, Message> {
-        use enzui_widgets::preferences_group::enz_preferences_group;
+    pub fn settings_page<'a>(&'a self) -> Element<'a, Message> {
         use enzui_widgets::preferences_row::enz_preferences_row;
+        use enzui_widgets::row_card::{enz_row_card, enz_row_page, enz_row_section};
         let button = |label: &'a str, event: Event, key: &str| -> Element<'a, Message> {
             enz_button(label, msg(event))
                 .kind(ButtonKind::Quiet)
@@ -148,13 +148,13 @@ impl State {
                 self.client_id.clone()
             })
             .subtitle_wrap(true);
-        let account_group =
-            enz_preferences_group(column![account.into_element(), client.into_element()])
-                .title("Account")
-                .description(
-                    "Disconnecting signs out and removes the login from your desktop keyring.",
-                )
-                .into_element();
+        let account_group = enz_row_section(enz_row_card([
+            (0, account.into_element()),
+            (1, client.into_element()),
+        ]))
+        .title(crate::i18n::text("music-spotify-account"))
+        .note("Disconnecting signs out and removes the login from your desktop keyring.")
+        .into_element();
 
         let (player_line, player_action): (String, Option<(&str, Event)>) = match &self.local {
             Local::Ready => (
@@ -216,33 +216,31 @@ impl State {
                 "download",
             ));
         }
-        let player_group = enz_preferences_group(column![
-            player.into_element(),
-            key.into_element(),
-            build.into_element()
-        ])
-        .title("This computer")
-        .description("Spotify plays on computers only through its own player, Soloist. Spotify Premium is required.")
+        let player_group = enz_row_section(enz_row_card([
+            (0, player.into_element()),
+            (1, key.into_element()),
+            (2, build.into_element()),
+        ]))
+        .title(crate::i18n::text("music-spotify-this-computer"))
+        .note(crate::i18n::text("music-spotify-this-computer-desc"))
         .into_element();
 
-        let lyrics_group = enz_preferences_group(column![
+        let lyrics_group = enz_row_section(enz_row_card([(
+            0,
             enz_preferences_row("Lyrics")
                 .icon("mic-vocal")
                 .subtitle(
                     "Spotify doesn't share lyrics with other apps, so Music finds them on LRCLIB, \
                      a free lyrics database. Showing lyrics sends the song's title, artist and \
-                     album to lrclib.net."
+                     album to lrclib.net.",
                 )
                 .subtitle_wrap(true)
-                .into_element()
-        ])
-        .title("Lyrics")
+                .into_element(),
+        )]))
+        .title(crate::i18n::text("music-spotify-lyrics"))
         .into_element();
 
-        column![account_group, player_group, lyrics_group]
-            .spacing(theme.spacing.lg())
-            .width(Length::Fill)
-            .into()
+        enz_row_page([account_group, player_group, lyrics_group])
     }
 
     fn tabs(&self) -> Element<'_, Message> {
@@ -271,6 +269,7 @@ impl State {
                 enz_toolbar_icon("x", msg(Event::Dismiss))
                     .size(28.0, theme.sizing.icon_sm)
                     .aria_label("Dismiss")
+                    .tooltip("")
                     .id(id("music-spotify", "dismiss"))
                     .into_element(),
             ]
@@ -743,7 +742,7 @@ impl State {
             } else {
                 "Save to your library"
             })
-            .tooltip(if saved { "Saved" } else { "Save" })
+            .tooltip("")
             .id(id("music-spotify-album", "save"))
             .into_element(),
             open_on_spotify(&album.uri, &album.name),
@@ -937,7 +936,7 @@ impl State {
             } else {
                 "Add to Liked Songs"
             })
-            .tooltip(if liked { "Liked" } else { "Like" })
+            .tooltip("")
             .id(id("music-spotify-like", &format!("{list:?}-{index}")))
             .into_element(),
             container(
@@ -949,7 +948,7 @@ impl State {
             enz_toolbar_icon("list-end", msg(Event::Queue(track.uri.clone())))
                 .size(32.0, theme.sizing.icon_sm)
                 .aria_label(format!("Add {} to the queue", track.name))
-                .tooltip("Add to queue")
+                .tooltip(crate::i18n::text("music-spotify-add-to-queue"))
                 .id(id("music-spotify-queue", &format!("{list:?}-{index}")))
                 .into_element(),
         ]
@@ -961,7 +960,7 @@ impl State {
                     enz_toolbar_icon("disc", msg(Event::Open(Route::Album(album.uri.clone()))))
                         .size(32.0, theme.sizing.icon_sm)
                         .aria_label(format!("Go to {}", album.name))
-                        .tooltip("Go to album")
+                        .tooltip(crate::i18n::text("music-spotify-go-to-album"))
                         .id(id("music-spotify-goto-album", &format!("{list:?}-{index}")))
                         .into_element()
                 }),
@@ -1215,7 +1214,7 @@ impl State {
                         msg(Event::Copy(value))
                     )
                     .aria_label(format!("Copy {label}"))
-                    .tooltip(if copied { "Copied" } else { "Copy" })
+                    .tooltip("")
                     .id(id("music-spotify-copy", label))
                     .into_element(),
                 ]
@@ -1514,7 +1513,7 @@ fn artist_links<'a>(artists: &'a [Link], theme: &'a EnzTheme) -> Element<'a, Mes
 fn open_on_spotify<'a>(uri: &str, name: &str) -> Element<'a, Message> {
     enz_toolbar_icon("external-link", msg(Event::OpenOnSpotify(uri.to_owned())))
         .aria_label(format!("Open {name} in Spotify"))
-        .tooltip("Open in Spotify")
+        .tooltip(crate::i18n::text("music-spotify-open-in-spotify"))
         .id(id("music-spotify-open", uri))
         .into_element()
 }

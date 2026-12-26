@@ -116,7 +116,43 @@ impl MusicApp {
                 if self.refuse_unplayable_activation(id) {
                     return Task::none();
                 }
-                if !self.playback.play_track(id, &self.library) {
+                let context_ids: Option<Vec<u64>> = match (self.current_view, self.filter) {
+                    (View::Home, _) => {
+                        let mut proj = self.home_projection.borrow_mut();
+                        let ids = &proj.get(&self.library, self.sort_mode, self.filter).ids;
+                        ids.contains(&id).then(|| ids.clone())
+                    }
+                    (View::Albums, LibraryFilter::Album(aid)) => self
+                        .library
+                        .album(aid)
+                        .filter(|album| album.track_ids.contains(&id))
+                        .map(|album| album.track_ids.clone()),
+                    (View::Playlist, LibraryFilter::Playlist(pid)) => self
+                        .library
+                        .playlists
+                        .iter()
+                        .find(|pl| pl.id == pid && pl.track_ids.contains(&id))
+                        .map(|pl| pl.track_ids.clone()),
+                    (View::Search, _) => {
+                        let results = self.library.search(&self.search_query);
+                        results.tracks.contains(&id).then_some(results.tracks)
+                    }
+                    _ => None,
+                };
+                let started = if let Some(ids) = context_ids {
+                    let playable: Vec<u64> = ids
+                        .into_iter()
+                        .filter(|&tid| self.library.is_playable_now(tid))
+                        .collect();
+                    if playable.len() > 1 && playable.contains(&id) {
+                        self.playback.seed_queue_at(&playable, id, &self.library)
+                    } else {
+                        self.playback.play_track(id, &self.library)
+                    }
+                } else {
+                    self.playback.play_track(id, &self.library)
+                };
+                if !started {
                     // A full queue / exhausted id counter refuses before
                     // mutating; disclose it and route nothing.
                     self.post_folder_status(domain::QUEUE_FULL_DISCLOSURE, ToastTone::Warning);
@@ -320,9 +356,19 @@ impl MusicApp {
                 self.post_folder_status("Removed track from library", ToastTone::Success);
             }
             Message::CreatePlaylist => {
-                self.create_auto_named_playlist(|library, n| {
+                if let Some(id) = self.create_auto_named_playlist(|library, n| {
                     library.create_playlist(format!("Playlist {n}"))
-                });
+                }) {
+                    let current = self
+                        .library
+                        .playlists
+                        .iter()
+                        .find(|p| p.id == id)
+                        .map(|p| p.name.clone())
+                        .unwrap_or_default();
+                    self.playlist_rename = Some(PlaylistRename::new_created(id, current));
+                    return self.open_playlist_name(None);
+                }
             }
             Message::AddTrackToPlaylist {
                 playlist_id,
@@ -330,6 +376,44 @@ impl MusicApp {
             } => {
                 self.library.add_track_to_playlist(playlist_id, track_id);
                 self.mark_persistence_dirty();
+            }
+            Message::RemoveTrackFromPlaylist {
+                playlist_id,
+                track_id,
+            } => {
+                let at = self
+                    .library
+                    .playlists
+                    .iter()
+                    .find(|p| p.id == playlist_id)
+                    .and_then(|p| p.track_ids.iter().position(|&id| id == track_id));
+                let removed = self
+                    .library
+                    .remove_track_from_playlist(playlist_id, track_id);
+                let Some(at) = at.filter(|_| !removed.is_empty()) else {
+                    return Task::none();
+                };
+                self.mark_persistence_dirty();
+                let toast = self.toasts.push(
+                    enzui_widgets::toast_host::ToastSpec::new(crate::i18n::text(
+                        "music-removed-from-playlist",
+                    ))
+                    .tone(ToastTone::Info)
+                    .action_label(crate::i18n::text("music-undo"))
+                    .coalesce_key(LIBRARY_STATUS_COALESCE_KEY),
+                );
+                self.playlist_undo = Some((toast, playlist_id, removed));
+                // The removed row held focus, so move it to the row now in its place.
+                let ids = self.open_playlist().map(|p| p.track_ids.as_slice());
+                if let Some(next) = ids.and_then(|ids| {
+                    enzui_core::focus_after_removal::focus_pos_after_removal(at, ids.len())
+                        .and_then(|at| ids.get(at))
+                }) {
+                    return move_row_focus_task(enzui_core::identity::derive_id(
+                        crate::context_menu::TRACK_ROW_ID_PREFIX,
+                        &format!("Playlist-{next}"),
+                    ));
+                }
             }
             Message::DeletePlaylist(id) => {
                 self.library.delete_playlist(id);
@@ -412,7 +496,7 @@ impl MusicApp {
                 };
                 self.playlist_rename = Some(PlaylistRename::new(id, current));
                 let invoker = views::rename_playlist_button_id(id);
-                return self.open_modal_focus(ModalPresentationId::PlaylistRename, Some(invoker));
+                return self.open_playlist_name(Some(invoker));
             }
             Message::RenamePlaylistDraftChanged(name) => {
                 if let Some(rename) = self.playlist_rename.as_mut() {
@@ -438,6 +522,7 @@ impl MusicApp {
                 if let Ok(name) = self.library.validate_playlist_name(id, &draft) {
                     self.library.rename_playlist(id, name);
                     self.mark_persistence_dirty();
+                    self.playlist_rename = None;
                     return self.dismiss_modal_focus(
                         ModalPresentationId::PlaylistRename,
                         enzui_core::modal::DismissCause::CloseButton,
@@ -453,7 +538,8 @@ impl MusicApp {
                 }
             }
             Message::OpenPlaylistPicker(target) => {
-                self.playlist_picker = Some(PlaylistPicker::new(target));
+                self.playlist_picker =
+                    Some(PlaylistPicker::new(target, self.playback.current_track_id));
                 return self.open_modal_focus(ModalPresentationId::PlaylistPicker, None);
             }
             Message::ClosePlaylistPicker => {
@@ -477,10 +563,11 @@ impl MusicApp {
                         // is not silently dropped out of the dialog.
                         self.playlist_picker = Some(picker);
                     } else {
-                        let current = self.playback.current_track_id;
-                        let created =
-                            self.library
-                                .create_playlist_with_target(name, picker.target, current);
+                        let created = self.library.create_playlist_with_target(
+                            name,
+                            picker.target,
+                            picker.current,
+                        );
                         if created.is_some() {
                             self.mark_persistence_dirty();
                             return self.dismiss_modal_focus(
@@ -495,9 +582,8 @@ impl MusicApp {
             }
             Message::PickerAddToExisting(playlist_id) => {
                 if let Some(picker) = self.playlist_picker.take() {
-                    let current = self.playback.current_track_id;
                     self.library
-                        .add_target_to_playlist(playlist_id, picker.target, current);
+                        .add_target_to_playlist(playlist_id, picker.target, picker.current);
                     self.mark_persistence_dirty();
                     return self.dismiss_modal_focus(
                         ModalPresentationId::PlaylistPicker,

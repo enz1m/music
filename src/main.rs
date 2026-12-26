@@ -2,6 +2,7 @@
 
 #![deny(unconditional_recursion)]
 
+mod about;
 mod art;
 mod audio;
 mod audio_processing;
@@ -432,22 +433,93 @@ pub(crate) use state_types::{
 pub(crate) use state_types::{DISCARD_AND_CLOSE_ACTION, PERSISTENCE_RETRY_ACTION};
 
 fn main() -> iced::Result {
+    #[cfg(feature = "center")]
+    let mut background = false;
+    #[cfg(feature = "center")]
+    for flag in std::env::args().skip(1) {
+        if flag == "--export-agent-manifest" {
+            use std::io::Write;
+            let bytes =
+                enzui_agent::center::installed::manifest(&center::registry(), center::metadata())
+                    .expect("valid Music tool catalog");
+            std::io::stdout().write_all(&bytes).expect("write catalog");
+            return Ok(());
+        }
+        if flag == "--agent-background" {
+            background = true;
+        }
+    }
     enzui_core::crash_report::CrashReporter::for_app("enzim-music", env!("CARGO_PKG_VERSION"));
-    use enzui_widgets::single_instance::{InstanceStart, SingleInstance};
-    let (instance, intent) = match SingleInstance::start(DESKTOP_APP_ID) {
-        InstanceStart::Forwarded => return Ok(()),
-        InstanceStart::Owner(instance, intent) => (instance, intent),
+    #[cfg(feature = "center")]
+    use enzui_widgets::single_instance::SingleInstance;
+    #[cfg(feature = "center")]
+    let (owner, presented) = if background {
+        let service = match enzui_agent_app::claim_background(center::CENTER_APP_ID) {
+            Ok(Some(service)) => service,
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                eprintln!("enzim-music: background mode: {error}");
+                std::process::exit(1);
+            }
+        };
+        let instance = SingleInstance::from_service(service);
+        match center::run_background(instance) {
+            Ok(Some(presented)) => (None, Some(presented)),
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                eprintln!("enzim-music: background mode: {error}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        match claim_gui_instance() {
+            Ok(Some((instance, intent))) => (Some((instance, intent)), None),
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                eprintln!("enzim-music: {error}");
+                std::process::exit(1);
+            }
+        }
     };
+    #[cfg(not(feature = "center"))]
+    let (instance, intent) = match claim_gui_instance() {
+        Ok(Some((instance, intent))) => (instance, intent),
+        Ok(None) => return Ok(()),
+        Err(error) => {
+            eprintln!("enzim-music: {error}");
+            std::process::exit(1);
+        }
+    };
+    #[cfg(feature = "center")]
+    let initial = std::cell::RefCell::new(Some((owner, presented)));
+    #[cfg(not(feature = "center"))]
     let initial = std::cell::RefCell::new(Some((instance, intent)));
     enzui_widgets::app_setup::run_with_services(
         iced::application(
             move || {
-                let (mut app, task) = MusicApp::boot_persisting();
-                let (instance, intent) =
-                    initial.borrow_mut().take().expect("application boots once");
-                app.desktop_instance = Some(instance);
-                let open = app.desktop_intents([intent]);
-                (app, Task::batch([task, open]))
+                #[cfg(feature = "center")]
+                {
+                    let (owner, pres) =
+                        initial.borrow_mut().take().expect("application boots once");
+                    if let Some((mut app, intents)) = pres {
+                        let task = app.present_task(intents);
+                        return (app, task);
+                    }
+                    let (mut app, task) = MusicApp::boot_persisting();
+                    let (instance, intent) = owner.expect("owned instance");
+                    app.desktop_instance = Some(instance);
+                    let open = app.desktop_intents([intent]);
+                    (app, Task::batch([task, open]))
+                }
+                #[cfg(not(feature = "center"))]
+                {
+                    let (mut app, task) = MusicApp::boot_persisting();
+                    let (instance, intent) =
+                        initial.borrow_mut().take().expect("application boots once");
+                    app.desktop_instance = Some(instance);
+                    let open = app.desktop_intents([intent]);
+                    (app, Task::batch([task, open]))
+                }
             },
             MusicApp::update,
             MusicApp::view,
@@ -461,6 +533,62 @@ fn main() -> iced::Result {
             .traversal(enzui_widgets::app_setup::TraversalBinding::Disabled)
             .accessibility_actions(false),
     )
+}
+
+fn claim_gui_instance() -> Result<
+    Option<(
+        enzui_widgets::single_instance::SingleInstance,
+        enzui_core::activation::ApplicationIntent,
+    )>,
+    String,
+> {
+    claim_gui_result(enzui_widgets::single_instance::SingleInstance::try_start(
+        DESKTOP_APP_ID,
+    ))
+}
+
+fn claim_gui_result(
+    started: Result<
+        enzui_widgets::single_instance::InstanceStart,
+        enzui_core::activation::dbus::ApplicationServiceError,
+    >,
+) -> Result<
+    Option<(
+        enzui_widgets::single_instance::SingleInstance,
+        enzui_core::activation::ApplicationIntent,
+    )>,
+    String,
+> {
+    use enzui_widgets::single_instance::InstanceStart;
+    match started {
+        Ok(InstanceStart::Forwarded) => Ok(None),
+        Ok(InstanceStart::Owner(instance, intent)) if instance.is_shared() => {
+            Ok(Some((instance, intent)))
+        }
+        Ok(InstanceStart::Owner(_, _)) => {
+            Err("could not establish single-writer ownership".to_owned())
+        }
+        Err(error) => Err(format!(
+            "could not establish single-writer ownership: {error}"
+        )),
+    }
+}
+
+#[cfg(test)]
+mod single_writer_tests {
+    use super::*;
+    use enzui_core::activation::ApplicationIntent;
+    use enzui_widgets::single_instance::SingleInstance;
+
+    #[test]
+    fn unreachable_bus_refuses_to_start_second_writer() {
+        let result = claim_gui_result(SingleInstance::try_start_on(
+            DESKTOP_APP_ID,
+            "unix:path=/nonexistent/enzim-music-single-writer-test.sock",
+            &ApplicationIntent::Activate,
+        ));
+        assert!(result.is_err());
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// The notice, the playlist, and the removed entries with their positions.
+pub(crate) type PlaylistUndo = (
+    enzui_widgets::toast_host::ToastId,
+    u64,
+    Vec<(usize, std::path::PathBuf)>,
+);
+
 pub(crate) struct MusicApp {
     pub(crate) native_import_pending: bool,
     pub(crate) desktop_instance: Option<enzui_widgets::single_instance::SingleInstance>,
@@ -63,6 +70,11 @@ pub(crate) struct MusicApp {
     /// The process-wide enzui-center session, when opted in and enrolled.
     #[cfg(feature = "center")]
     pub(crate) center: Option<enzui_agent::center::CenterHost<crate::center::CenterCall>>,
+    /// The windowless worker's task host, carried across handoff so in-flight
+    /// boot and library tasks settle in the GUI.
+    #[cfg(feature = "center")]
+    pub(crate) background_tasks:
+        Option<std::sync::Arc<enzui_agent::center::task_host::TaskHost<Message>>>,
     /// Latches once a permanently vetoed close (a fetch-pool worker/reaper panic
     /// or lost-custody poison) has been reported, so the per-poll close wake
     /// does not re-log it.
@@ -140,8 +152,6 @@ pub(crate) struct MusicApp {
     pub(crate) rg_presentation: ModalPresentation<()>,
     /// The Settings page shown (`views::SETTINGS_*_PAGE`).
     pub(crate) settings_page: String,
-    /// Whether a narrow Settings shows the page rather than the page list.
-    pub(crate) settings_page_open: bool,
     /// Whether the Settings volume-normalization menu is open.
     pub(crate) rg_mode_menu_open: bool,
     /// Sleep-timer state.
@@ -203,6 +213,8 @@ pub(crate) struct MusicApp {
     pub(crate) podcast_service: podcasts::PodcastService,
     /// Owns generations and cancellation signals; its Drop cancels shutdown.
     pub(crate) podcast_requests: podcasts::PodcastRequests,
+    /// The typed address whose first fetch decides whether it stays subscribed.
+    pub(crate) typed_podcast: Option<String>,
     /// The keyless discovery (iTunes Search) transport owner, sharing the audited
     /// transport and URL policy of `podcast_service`.
     pub(crate) podcast_search: podcasts::search::PodcastSearchService,
@@ -250,6 +262,8 @@ pub(crate) struct MusicApp {
     /// [`MusicApp::post_folder_status`]; persistent portal failures go to
     /// [`MusicApp::folder_failure`] instead.
     pub(crate) toasts: enzui_widgets::toast_host::ToastHost,
+    /// What the notice about a track removed from a playlist can put back.
+    pub(crate) playlist_undo: Option<PlaylistUndo>,
     /// The earliest-deadline one-shot wake for `toasts`; an idle app installs no
     /// toast timer.
     pub(crate) toast_expiry: enzui_widgets::toast_host::ToastExpirySchedule,
@@ -266,6 +280,8 @@ pub(crate) struct MusicApp {
     /// After a drag's seek, until when the preview holds while playback
     /// catches up with it.
     pub(crate) seek_settle_until: Option<std::time::Instant>,
+    /// True after the user explicitly sought while the current track was in a terminal state.
+    pub(crate) sought_while_ended: bool,
     /// The persistent folder-chooser failure, if any.
     ///
     /// Portal failures are standing host facts, so they show as a dismissible

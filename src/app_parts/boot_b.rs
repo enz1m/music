@@ -91,6 +91,8 @@ impl MusicApp {
             close_after_save: false,
             #[cfg(feature = "center")]
             center: None,
+            #[cfg(feature = "center")]
+            background_tasks: None,
             fetch_close_veto_reported: false,
             pending_playback_session: None,
             pending_track_stats: None,
@@ -139,7 +141,6 @@ impl MusicApp {
             rg: ReplayGainState::default(),
             rg_presentation: enzui_widgets::modal_host::ModalPresentation::default(),
             settings_page: views::SETTINGS_LIBRARY_PAGE.to_owned(),
-            settings_page_open: false,
             rg_mode_menu_open: false,
             subscribe_input: String::new(),
             subscriptions: Vec::new(),
@@ -150,6 +151,7 @@ impl MusicApp {
             radio_favorites_pending: false,
             podcast_service: podcasts::PodcastService::shipping(),
             podcast_requests: podcasts::PodcastRequests::default(),
+            typed_podcast: None,
             podcast_search: podcasts::search::PodcastSearchService::shipping(),
             podcast_search_query: String::new(),
             podcast_search_generation: 0,
@@ -169,6 +171,7 @@ impl MusicApp {
                 ..crate::PodcastCharts::default()
             },
             folder_chooser: picker::Picker::new(),
+            playlist_undo: None,
             toasts: enzui_widgets::toast_host::ToastHost::new()
                 .id_prefix(TOAST_ID_PREFIX)
                 // One row, no waiting region: superseded gesture outcomes are
@@ -184,6 +187,7 @@ impl MusicApp {
             seek_dragging: false,
             seek_preview: None,
             seek_settle_until: None,
+            sought_while_ended: false,
             folder_failure: None,
             hidden_notices: Vec::new(),
             context_menu: None,

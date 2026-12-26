@@ -53,7 +53,7 @@ pub fn parse_feed(feed_url: &str, body: &[u8]) -> Result<PodcastFeed, String> {
                     kind = match name.as_slice() {
                         b"rss" => Some(Kind::Rss),
                         b"feed" => Some(Kind::Atom),
-                        _ => return Err("The response is XML, but not an RSS or Atom feed.".into()),
+                        _ => return Err("There is no podcast at this address.".into()),
                     };
                 }
                 match (kind, name.as_slice()) {
@@ -282,7 +282,7 @@ pub fn parse_feed(feed_url: &str, body: &[u8]) -> Result<PodcastFeed, String> {
     }
 
     if kind.is_none() {
-        return Err("The response did not contain an RSS or Atom feed.".into());
+        return Err("There is no podcast at this address.".into());
     }
     Ok(PodcastFeed {
         feed_url: feed_url.to_string(),
@@ -482,11 +482,6 @@ pub(crate) fn atom_alternate_link(
     read_attr(tag, reader, b"href")
 }
 
-#[cfg(test)]
-pub fn parse_rss_feed(feed_url: &str, body: &str) -> Result<PodcastFeed, String> {
-    parse_feed(feed_url, body.as_bytes())
-}
-
 /// Run one request through an injected transport on a [`PodcastService`]
 /// worker. Synchronous like the transport; the service keeps it off the UI
 /// executor.
@@ -603,28 +598,36 @@ pub(crate) fn validate_feed_bytes(
                 | "text/plain"
         ) || mime.ends_with("+xml");
         if !xml_like {
-            return Err(format!("Server returned {mime}, not an RSS or Atom feed."));
+            return Err("There is no podcast at this address.".into());
         }
     }
     if body.contains(&0) {
-        return Err("Server returned binary data, not an RSS or Atom feed.".into());
+        return Err("There is no podcast at this address.".into());
     }
     let prefix = String::from_utf8_lossy(&body[..body.len().min(1024)]).to_ascii_lowercase();
     if !prefix.contains("<rss") && !prefix.contains("<feed") {
-        return Err("Server response is not an RSS or Atom feed.".into());
+        return Err("There is no podcast at this address.".into());
     }
     Ok(body)
 }
 
+/// Says why no podcast can be fetched from an address.
+pub fn check_feed_url(url: &str) -> Result<(), String> {
+    match url.strip_prefix("file://") {
+        Some("") => Err("Choose an explicit file:// path to a feed.".into()),
+        Some(_) => Ok(()),
+        None => REMOTE_POLICY.check_url(url).map(drop).map_err(url_error),
+    }
+}
+
 pub(crate) fn url_error(error: UrlVerdict) -> String {
     match error {
-        UrlVerdict::CleartextRefused => "Use an https:// feed URL; plain HTTP is blocked.".into(),
-        UrlVerdict::CredentialsInUrl => "Remove the username or password from the feed URL.".into(),
-        UrlVerdict::SchemeRefused { .. } => {
-            "Use an https:// feed URL (or an explicit file:// path for a local feed).".into()
+        UrlVerdict::CleartextRefused => {
+            "Podcasts need a secure address, starting with https://.".into()
         }
-        UrlVerdict::MissingHost | UrlVerdict::Malformed => {
-            "Enter a complete https:// feed URL.".into()
+        UrlVerdict::CredentialsInUrl => "Remove the username or password from the feed URL.".into(),
+        UrlVerdict::SchemeRefused { .. } | UrlVerdict::MissingHost | UrlVerdict::Malformed => {
+            "Enter the podcast's full address, starting with https://.".into()
         }
         UrlVerdict::TooManyRedirects { limit } => {
             format!("Feed redirected more than {limit} times. Check its URL.")

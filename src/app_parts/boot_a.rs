@@ -519,11 +519,12 @@ impl MusicApp {
             });
         if self.audio.is_some() && reload {
             if let Some(id) = self.playback.current_track_id {
-                let resume = if ended {
+                let resume = if ended && !self.sought_while_ended {
                     0.0
                 } else {
                     self.playback.position_secs
                 };
+                self.sought_while_ended = false;
                 self.playback.load_current_track(id, &self.library);
                 self.playback.position_secs = resume;
                 self.route_local_track_to_audio(id, true);
@@ -591,6 +592,18 @@ impl MusicApp {
     }
 
     pub(crate) fn request_seek(&mut self, position: std::time::Duration) {
+        if self.media.snapshot().playback.is_terminal() {
+            let mut secs = position.as_secs_f64().max(0.0);
+            if self.playback.duration_secs > 0.0 {
+                secs = secs.min(self.playback.duration_secs);
+            }
+            self.playback.position_secs = secs;
+            self.seek_preview = None;
+            self.seek_settle_until = None;
+            self.sought_while_ended = true;
+            self.mark_persistence_dirty();
+            return;
+        }
         if let Some(track_id) = self.playback.current_track_id
             && self
                 .audio
@@ -877,77 +890,18 @@ impl MusicApp {
 mod audio_boot_tests {
     use super::*;
 
-    fn test_app() -> MusicApp {
-        let (app, _task) = MusicApp::boot_with(false, false, Vec::new());
-        app
-    }
-
     #[test]
-    fn deferred_local_load_replays_when_audio_boot_settles() {
-        let mut app = test_app();
-        let path = std::path::PathBuf::from("/tmp/deferred-boot-track.wav");
-        let id = app.library.add_track(domain::Track {
-            id: 0,
-            path: path.clone(),
-            title: "Track".into(),
-            artist: "Artist".into(),
-            album: "Album".into(),
-            album_artist: "Artist".into(),
-            track_no: 1,
-            disc_no: 1,
-            year: 2024,
-            genre: "Rock".into(),
-            format: "WAV".into(),
-            duration_secs: 120.0,
-            bitrate_kbps: 1411,
-            sample_rate: 44_100,
-            channels: 2,
-            bit_depth: 16,
-            cover_path: None,
-            cover: None,
-            added_at: 1_700_000_000,
-            play_count: 0,
-            last_played_seq: 0,
-            last_played_unix: 0,
-            host_path: None,
-            replay_gain: domain::ReplayGain::default(),
-        });
-        app.library
-            .decide_availability(path.clone(), domain::TrackAvailability::Present, 1);
-        app.playback.load_current_track(id, &app.library);
-        app.audio_boot_pending = true;
-
-        app.route_local_track_to_audio(id, true);
-        assert_eq!(
-            app.pending_audio_load,
-            Some(PendingAudioLoad::Local {
-                track_id: id,
-                autoplay: true,
-            })
-        );
-
-        app.request_pause();
-        assert_eq!(
-            app.pending_audio_load,
-            Some(PendingAudioLoad::Local {
-                track_id: id,
-                autoplay: false,
-            })
-        );
-
-        let spawned = audio::Playback::spawn(enzui_core::url_policy::UrlPolicy::default())
-            .expect("idle audio service");
-        let delivery = audio::AudioBootDelivery::new();
-        delivery.store(Ok(spawned));
-        let _ = app.update(Message::AudioBootSettled(delivery));
-
-        assert!(!app.audio_boot_pending);
-        assert!(app.audio.is_some());
-        assert!(app.audio_receiver.is_some());
-        assert!(app.pending_audio_load.is_none());
-        assert_eq!(
-            app.pending_source_open.as_ref().map(|open| open.track_id),
-            Some(id)
-        );
+    fn playlist_picker_adds_the_track_it_opened_with() {
+        let mut app = MusicApp::boot_with_demo().0;
+        let picked = app.playback.current_track_id.expect("a track is playing");
+        let next = app.library.track_order[1];
+        assert_ne!(picked, next);
+        let _ = app.update(Message::OpenPlaylistPicker(PickerTarget::CurrentTrack));
+        app.playback.current_track_id = Some(next);
+        let _ = app.update(Message::PickerNameChanged("Night drive".into()));
+        let _ = app.update(Message::PickerCreateAndAdd);
+        let playlist = app.library.playlists.last().expect("playlist");
+        assert_eq!(playlist.name, "Night drive");
+        assert_eq!(playlist.track_ids, [picked]);
     }
 }

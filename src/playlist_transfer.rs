@@ -11,10 +11,8 @@
 //!   owner; only a current, complete settlement creates a playlist.
 //! * Export opens the host `SaveFile` chooser through
 //!   [`enzui_core::download_destination::DestinationBroker`], whose grant
-//!   authorizes exactly one location. Publication runs through the grant's
-//!   reservation ([`DownloadDestination::reserve_file`] +
-//!   `ReservedDownloadDestination::publish_with`), the identity-safe
-//!   no-clobber shape rather than `ReplaceOrCreate` on a re-opened path.
+//!   authorizes exactly one location. [`write_export`] writes the whole
+//!   document before the chosen name shows it.
 //!
 //! Request generations are monotonic and checked for exhaustion before any
 //! portal or owner work. A stale settlement (a superseded generation, a
@@ -30,6 +28,7 @@ use enzui_core::download::DownloadId;
 use enzui_core::download_destination::{
     DestinationBroker, DestinationOutcome, DownloadDestination,
 };
+use enzui_core::user_file::{self, SaveError, SavePolicy};
 use enzui_widgets::file_chooser::{
     ChooserOptions, FileFilter, FileRequest, FileResult, PendingRequest, PortalBackend,
     PortalOperation, PortalOutcome, PortalParent, PortalWake,
@@ -122,7 +121,7 @@ pub enum ExportPublishError {
     Serialize(SerializeError),
     /// The grant URI could not be decoded to a local path.
     UriDecode(String),
-    /// A failure before any publication syscall — nothing was written.
+    /// Nothing was written. Holds the sentence for the user.
     PrePublication(String),
     /// A publication syscall ran but durability is uncertain.
     DurabilityUncertain(String),
@@ -135,7 +134,7 @@ impl ExportPublishError {
         match self {
             Self::Serialize(_) => "That playlist could not be written.".into(),
             Self::UriDecode(_) => "That save location is not a local file.".into(),
-            Self::PrePublication(_) => "The playlist could not be saved.".into(),
+            Self::PrePublication(reason) => reason.clone(),
             Self::DurabilityUncertain(_) => {
                 "The playlist was written, but saving it durably is uncertain.".into()
             }
@@ -243,7 +242,7 @@ impl PlaylistTransfer {
             .next_generation()
             .ok_or(StartRefusal::GenerationsExhausted)?;
         let options = ChooserOptions::new()
-            .title("Import a playlist")
+            .title(crate::i18n::text("music-import-a-playlist"))
             .current_filter(FileFilter::extensions("Playlists", ["m3u", "m3u8", "pls"]));
         if !self.ensure_backend() {
             return Err(StartRefusal::Import(PortalOutcome::Unavailable));
@@ -273,7 +272,7 @@ impl PlaylistTransfer {
             .next_generation()
             .ok_or(StartRefusal::GenerationsExhausted)?;
         let options = ChooserOptions::new()
-            .title("Export playlist")
+            .title(crate::i18n::text("music-export-playlist"))
             .current_name(suggested_name)
             .filter(FileFilter::extensions("Playlists", ["m3u8", "m3u", "pls"]));
         if !self.ensure_backend() {
@@ -491,7 +490,13 @@ fn read_and_parse(path: &Path) -> Result<ParseReport, ImportError> {
     let format = PlaylistFormat::from_extension(path)
         .ok_or(ImportError::Read(ReadRefusal::UnknownFormat))?;
     let bytes = read_document_bounded(path).map_err(ImportError::Read)?;
-    let base = path.parent().unwrap_or_else(|| Path::new("/"));
+    // Relative entries are written against the playlist's real folder, not its portal one.
+    let host = crate::portal_path::host_path(path);
+    let base = host
+        .as_deref()
+        .unwrap_or(path)
+        .parent()
+        .unwrap_or_else(|| Path::new("/"));
     playlist_io::parse(&bytes, format, base).map_err(ImportError::Parse)
 }
 
@@ -561,7 +566,33 @@ fn open_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(path)
 }
 
-/// Serialize the snapshot rows and publish them through the grant's reservation.
+/// Write an exported document to the path the file chooser returned.
+///
+/// The chooser asks before it returns an existing file, so that file is
+/// replaced. A failed export keeps it and never leaves an empty new file.
+pub(crate) fn write_export(path: &Path, bytes: &[u8]) -> Result<(), SaveError> {
+    if path.symlink_metadata().is_ok() {
+        user_file::save(path, SavePolicy::ReplaceExisting, bytes)
+    } else {
+        user_file::save_new_selection(path, bytes)
+    }
+}
+
+/// Why an export failed, or `otherwise` when the cause would not help the user.
+pub(crate) fn export_error_text(error: &SaveError, otherwise: &str) -> String {
+    use std::io::ErrorKind;
+    match error.io_error().kind() {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => {
+            "There is not enough space to save the file.".to_owned()
+        }
+        ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => {
+            "You don't have permission to save files there.".to_owned()
+        }
+        _ => otherwise.to_owned(),
+    }
+}
+
+/// Serialize the snapshot rows and write them to the chosen file.
 /// Runs on the owner worker. Format and destination parent derive from the
 /// grant's chosen path.
 fn publish_playlist(
@@ -575,14 +606,35 @@ fn publish_playlist(
     let dest_dir = dest.parent().unwrap_or_else(|| Path::new("/"));
     let bytes =
         playlist_io::serialize(paths, format, dest_dir).map_err(ExportPublishError::Serialize)?;
-    let reserved = grant
-        .reserve_file()
-        .map_err(|e| ExportPublishError::PrePublication(e.to_string()))?;
-    reserved.publish_with(|w| w.write_all(&bytes)).map_err(|e| {
+    write_export(&dest, &bytes).map_err(|e| {
         if e.was_published() {
             ExportPublishError::DurabilityUncertain(e.to_string())
         } else {
-            ExportPublishError::PrePublication(e.to_string())
+            ExportPublishError::PrePublication(export_error_text(
+                &e,
+                "The playlist could not be saved.",
+            ))
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_export_keeps_the_old_file_and_leaves_no_new_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("old.m3u8");
+        write_export(&old, b"first").unwrap();
+        write_export(&old, b"second").unwrap();
+        assert_eq!(std::fs::read(&old).unwrap(), b"second");
+
+        // A second hard link makes replacing the file fail.
+        std::fs::hard_link(&old, dir.path().join("link.m3u8")).unwrap();
+        assert!(write_export(&old, b"third").is_err());
+        assert_eq!(std::fs::read(&old).unwrap(), b"second");
+        assert!(write_export(&dir.path().join("missing/new.m3u8"), b"x").is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
 }

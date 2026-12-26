@@ -84,12 +84,20 @@ pub struct TitlebarModel<'a> {
     /// column's: the page's bar spans the first, the window's close button
     /// sits over the second.
     pub split: Option<(f32, f32)>,
+    /// Whether the bar is too narrow for every icon beside a readable title,
+    /// as with large text. Up Next then stays in the main menu only.
+    pub tight: bool,
     /// Whether the `More actions` overflow is open.
     pub overflow_open: bool,
 }
 
 /// The page/global command separator's height, the toolbar icons' box.
 const TITLEBAR_DIVIDER_H: f32 = 28.0;
+
+/// Whether a titlebar `width` wide is [`TitlebarModel::tight`].
+pub fn titlebar_tight(width: f32) -> bool {
+    width < 11.0 * enzui_widgets::window_controls::default_control_size()
+}
 
 /// The stable widget id of the titlebar back control.
 pub const TITLEBAR_BACK_ID: &str = "music-titlebar-back";
@@ -129,7 +137,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         let item = ActionItem::with_inline(descriptor, command, move |action, _| {
             let mut button = enz_toolbar_icon(icon, action.message().clone())
                 .aria_label(action.label().to_owned())
-                .tooltip(action.label().to_owned())
+                .tooltip(super::player::hint(icon, action.label()))
                 .enabled(action.is_enabled());
             // Every inline command is routable: an explicit id, else one
             // derived from its action id.
@@ -168,7 +176,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
 
     // A hairline separates the page's commands from the global ones (not on a phone's bar,
     // where the page's commands fold into the overflow).
-    if !items.is_empty() && !enzui_widgets::phone::is_phone() {
+    if !items.is_empty() && !model.tight && !enzui_widgets::phone::is_phone() {
         items.push(ActionItem::new(
             Descriptor::new("music.titlebar-divider").pinned(),
             || {
@@ -182,7 +190,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
     }
 
     // Search, Up Next and the main menu stay pinned: they are first-reach
-    // destinations on every page.
+    // destinations on every page. The menu opens Up Next as well.
     let on_search = current_view == View::Search;
     items.push(ActionItem::new(
         Descriptor::new("music.search").pinned(),
@@ -197,34 +205,32 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
             )
             .active(on_search)
             .aria_label(crate::i18n::text("music-search-placeholder"))
-            .tooltip(crate::i18n::text(if on_search {
-                "music-close-search"
-            } else {
-                "music-view-search"
-            }))
+            .tooltip("")
             .id(iced::advanced::widget::Id::new(SEARCH_ICON_ID))
             .into_element()
         },
     ));
     let on_queue = current_view == View::Queue;
-    items.push(ActionItem::new(
-        Descriptor::new("music.queue").pinned(),
-        move || {
-            enz_toolbar_icon(
-                QUEUE_TOGGLE_ICON,
-                if on_queue {
-                    Message::ExitModal
-                } else {
-                    Message::SelectView(View::Queue)
-                },
-            )
-            .active(on_queue)
-            .aria_label(queue_toggle_label(on_queue))
-            .tooltip(queue_toggle_label(on_queue))
-            .id(iced::advanced::widget::Id::new(QUEUE_TOGGLE_ID))
-            .into_element()
-        },
-    ));
+    if on_queue || !model.tight {
+        items.push(ActionItem::new(
+            Descriptor::new("music.queue").pinned(),
+            move || {
+                enz_toolbar_icon(
+                    QUEUE_TOGGLE_ICON,
+                    if on_queue {
+                        Message::ExitModal
+                    } else {
+                        Message::SelectView(View::Queue)
+                    },
+                )
+                .active(on_queue)
+                .aria_label(queue_toggle_label(on_queue))
+                .tooltip(queue_toggle_label(on_queue))
+                .id(iced::advanced::widget::Id::new(QUEUE_TOGGLE_ID))
+                .into_element()
+            },
+        ));
+    }
     let now_playing_menu_model = model.now_playing_menu_model;
     let now_playing_menu = model.now_playing_menu;
     items.push(
@@ -248,7 +254,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
                 .kind(enzui_widgets::menu_button::MenuButtonKind::Toolbar)
                 // The app menu is a kebab, as in the other enzUI apps.
                 .trigger_icon("ellipsis-vertical")
-                .tooltip(crate::i18n::text("music-main-menu"))
+                .tooltip("")
                 .aria_label(crate::i18n::text("music-menu"))
                 .into()
             },
@@ -262,6 +268,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         // Search happens in the titlebar: its field takes the bar, the page's
         // commands step aside, and the field's own X closes it.
         bar = bar
+            .padding_x(enz_theme.spacing.lg())
             .push(titlebar_search(model.search_query, enz_theme))
             .fluid_content(160.0);
     } else if let Some((message, label)) = model.back.clone().filter(|_| enzui_widgets::phone::is_phone()) {
@@ -281,8 +288,8 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         bar = bar.leading(
             iced::widget::row![
                 enz_toolbar_icon("navigation.back", message)
-                    .aria_label(label.clone())
-                    .tooltip(label)
+                    .aria_label(label)
+                    .tooltip("")
                     .id(iced::advanced::widget::Id::new(TITLEBAR_BACK_ID))
                     .into_element(),
                 nav_select(model.title, model.nav_menu_model, model.nav_menu, enz_theme,),
@@ -349,9 +356,11 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
 /// the window's side as from its top (`trailing_inset_for_square_corner`),
 /// so it follows the window's rounded corner.
 fn close_band<'a>() -> Element<'a, Message> {
-    let control = enzui_widgets::window_controls::DEFAULT_CONTROL_SIZE;
-    let inset =
-        enzui_widgets::window_controls::trailing_inset_for_square_corner(TITLEBAR_HEIGHT, control);
+    let control = enzui_widgets::window_controls::default_control_size();
+    let inset = enzui_widgets::window_controls::trailing_inset_for_square_corner(
+        titlebar_height(),
+        control,
+    );
     iced::widget::container(
         enzui_widgets::window_controls::enz_window_controls(Message::Window(
             enzui_widgets::title_bar_gesture::WindowCommand::Close,
@@ -359,41 +368,36 @@ fn close_band<'a>() -> Element<'a, Message> {
         .id("music-app-window-controls")
         .into_element(),
     )
-    .height(Length::Fixed(TITLEBAR_HEIGHT))
+    .height(Length::Fixed(titlebar_height()))
     // The shell already insets the titlebar slot by that much from the
     // window's side, so the band adds none on the trailing side.
     .padding(iced::Padding::new(0.0).left(inset))
-    .center_y(Length::Fixed(TITLEBAR_HEIGHT))
+    .center_y(Length::Fixed(titlebar_height()))
     .into()
 }
 
-/// The titlebar's search field, with an X inside its trailing edge that
-/// closes search and brings the page's commands back.
+/// The titlebar's search field, paired with a separate Cancel button so
+/// clearing the query and closing search are distinct controls.
 fn titlebar_search<'a>(query: &'a str, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
-    use enzui_widgets::toolbar_icon::enz_toolbar_icon;
     let field = enz_search_field(query, Message::SearchQueryChanged)
         .placeholder(crate::i18n::text("music-search-placeholder"))
-        .size(TextFieldSize::Md)
+        .size(TextFieldSize::Sm)
         .palette(enz_theme.palette.clone())
         .width(Length::Fill)
         .focus_on_mount(true)
+        .on_submit(Message::SearchSubmit)
         .id(iced::advanced::widget::Id::new(SEARCH_FIELD_ID));
-    let close = enz_toolbar_icon("x", Message::ExitModal)
-        .size(26.0, enz_theme.sizing.icon_sm)
+    let close = enz_button(crate::i18n::text("music-cancel"), Message::ExitModal)
+        .kind(ButtonKind::Quiet)
+        .size(ButtonSize::Sm)
         .aria_label(crate::i18n::text("music-close-search-lower"))
-        .tooltip(crate::i18n::text("music-close-search-lower"))
-        .id(iced::advanced::widget::Id::new(SEARCH_CLOSE_ID));
-    iced::widget::stack![
-        field,
-        iced::widget::container(close)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_right(Length::Fill)
-            .center_y(Length::Fill)
-            .padding(iced::Padding::new(0.0).right(4.0)),
-    ]
-    .width(Length::Fill)
-    .into()
+        .id(iced::advanced::widget::Id::new(SEARCH_CLOSE_ID))
+        .into_element();
+    iced::widget::row![field, close]
+        .spacing(enz_theme.spacing.xs())
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .into()
 }
 
 /// The titlebar search field's close button id.
@@ -421,13 +425,13 @@ fn nav_select<'a>(
 }
 
 /// The titlebar's window-chrome contract without its content: a fixed
-/// [`TITLEBAR_HEIGHT`] band, a close control, a stable window key, and every
+/// [`titlebar_height`] band, a close control, a stable window key, and every
 /// gesture routed to `Message::Window`.
 pub(super) fn window_title_bar<'a>(
     enz_theme: &'a EnzTheme,
 ) -> enzui_widgets::title_bar::EnzTitleBar<'a, Message> {
     let sp = &enz_theme.spacing;
-    let bar = enz_title_bar().height(TITLEBAR_HEIGHT);
+    let bar = enz_title_bar().height(titlebar_height());
     // a phone keeps the framework's app-bar insets (16 before the title, 4 after the last icon)
     let bar = if enzui_widgets::phone::is_phone() { bar } else { bar.padding_x(sp.md()) };
     bar

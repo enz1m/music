@@ -338,6 +338,42 @@ pub fn episode_details_overlay<'a>(
     .into_element()
 }
 
+#[derive(Clone, Copy)]
+enum SearchRow {
+    Artist,
+    Album,
+    Track,
+}
+
+/// The id of a search result's row, which the arrow keys move between.
+fn search_row_id(kind: SearchRow, id: u64) -> iced::advanced::widget::Id {
+    let (scope, key) = match kind {
+        SearchRow::Artist => ("music-search-artist", id.to_string()),
+        SearchRow::Album => ("music-search-album", id.to_string()),
+        SearchRow::Track => ("music-play-track", format!("Tracks-{id}")),
+    };
+    enzui_core::identity::derive_id(scope, &key)
+}
+
+/// The rows of a search, from top to bottom.
+pub(crate) fn search_row_ids(
+    results: &SearchResults,
+    expansion: TrackListExpansion,
+) -> Vec<iced::advanced::widget::Id> {
+    let tracks = track_list_visible(
+        results.tracks.len(),
+        expansion.is_expanded(TrackListScope::Search),
+    );
+    let rows =
+        |kind, ids: &[u64]| -> Vec<_> { ids.iter().map(|&id| search_row_id(kind, id)).collect() };
+    [
+        rows(SearchRow::Artist, &results.artists),
+        rows(SearchRow::Album, &results.albums),
+        rows(SearchRow::Track, &results.tracks[..tracks]),
+    ]
+    .concat()
+}
+
 pub(super) fn artist_result<'a>(a: &'a Artist, enz_theme: &'a EnzTheme) -> Element<'a, Message> {
     let tc = theme::text_color(enz_theme);
     let sc = theme::secondary_text_color(enz_theme);
@@ -375,7 +411,7 @@ pub(super) fn artist_result<'a>(a: &'a Artist, enz_theme: &'a EnzTheme) -> Eleme
     .content_padding(layout::TrackRowLayout::PAD_L)
     .outer_gutter(0.0)
     .content_height(true)
-    .id_prefix(format!("music-search-artist-{id}"))
+    .id(search_row_id(SearchRow::Artist, id))
     .into()
 }
 
@@ -426,7 +462,7 @@ pub(super) fn album_result<'a>(a: &'a Album, enz_theme: &'a EnzTheme) -> Element
     .content_padding(layout::TrackRowLayout::PAD_L)
     .outer_gutter(0.0)
     .content_height(true)
-    .id_prefix(format!("music-search-album-{id}"))
+    .id(search_row_id(SearchRow::Album, id))
     .into()
 }
 
@@ -857,7 +893,7 @@ pub fn queue_view<'a>(
                 .size(TextSize::Footnote)
                 .color(sc),
         )
-        .align_right(layout::TrackRowLayout::DURATION_W)
+        .align_right(layout::TrackRowLayout::duration_w())
         .center_y(Length::Shrink);
 
         // The playing entry shows a speaker mark in place of a badge line.

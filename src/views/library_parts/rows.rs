@@ -11,6 +11,8 @@ use iced::widget::{column, row};
 /// touch the two text lines.
 pub(crate) const TRACK_ROW_PAD_Y: f32 = 6.0;
 
+const ADD_ICON_SIZE: f32 = 16.0;
+
 /// The leading artwork of a track-like row: the cover thumbnail, or a
 /// neutral placeholder of the same size, so every row in a list starts on the
 /// same edge with the same shape.
@@ -20,7 +22,7 @@ pub(crate) fn track_artwork<'a>(
     enz_theme: &'a EnzTheme,
 ) -> Element<'a, Message> {
     use enzui_widgets::surface::{SurfaceTone, enz_surface};
-    let edge = layout::TrackRowLayout::INDEX_W;
+    let edge = layout::TrackRowLayout::index_w();
     match cover {
         Some(art) => enz_image_handle(art.handle().clone())
             .fit(EnzImageFit::Cover)
@@ -32,7 +34,7 @@ pub(crate) fn track_artwork<'a>(
         None => enz_surface(
             container(
                 enz_icon("music")
-                    .size(enz_theme.sizing.icon_sm)
+                    .size(layout::icon_px(enz_theme.sizing.icon_sm))
                     .tint(theme::secondary_text_color(enz_theme))
                     .into_element(),
             )
@@ -81,7 +83,7 @@ pub fn track_row<'a>(
                 .size(TextSize::Footnote)
                 .color(sc),
         )
-        .align_right(layout::TrackRowLayout::INDEX_W)
+        .align_right(layout::TrackRowLayout::index_w())
         .center_y(Length::Shrink)
         .into()
     } else {
@@ -133,14 +135,18 @@ pub fn track_row<'a>(
             .size(TextSize::Footnote)
             .color(sc),
     )
-    .align_right(layout::TrackRowLayout::DURATION_W)
+    .align_right(layout::TrackRowLayout::duration_w())
     .center_y(Length::Shrink);
 
     // Add-to-playlist affordance: fixed width keeps column alignment, and
     // `PressableStyle::Row` reads as an inline icon rather than a boxed button.
-    let add_icon = container(enz_icon("list-plus").into_element())
-        .center_x(Length::Shrink)
-        .center_y(Length::Shrink);
+    let add_icon = container(
+        enz_icon("list-plus")
+            .size(layout::icon_px(ADD_ICON_SIZE))
+            .into_element(),
+    )
+    .center_x(Length::Shrink)
+    .center_y(Length::Shrink);
     let action_col = container(
         enz_pressable(
             add_icon.into(),
@@ -155,8 +161,8 @@ pub fn track_row<'a>(
             crate::i18n::text_with("music-add-track-to-playlist", &args)
         }),
     )
-    .width(layout::TrackRowLayout::ACTION_W)
-    .center_x(layout::TrackRowLayout::ACTION_W);
+    .width(layout::TrackRowLayout::action_w())
+    .center_x(layout::TrackRowLayout::action_w());
 
     let content = container(
         row![index_col, info_col, duration_col, action_col]

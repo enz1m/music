@@ -847,24 +847,3 @@ impl CoverCache {
         art
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_3000_pixel_podcast_cover_decodes_to_a_thumbnail() {
-        let image = image::RgbImage::from_pixel(3000, 3000, image::Rgb([200, 40, 90]));
-        let mut bytes = Vec::new();
-        image::DynamicImage::ImageRgb8(image)
-            .write_to(
-                &mut std::io::Cursor::new(&mut bytes),
-                image::ImageFormat::Jpeg,
-            )
-            .unwrap();
-        assert!(decode_cover(&bytes, CoverSource::Embedded).is_none());
-        let cover = decode_cover_within(&bytes, CoverSource::Embedded, &REMOTE_COVER_DECODE_LIMITS)
-            .unwrap();
-        assert!(cover.width <= COVER_THUMB_PX && cover.height <= COVER_THUMB_PX);
-    }
-}

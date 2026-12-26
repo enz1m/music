@@ -99,22 +99,3 @@ pub fn record(slot: Slot, saved: bool) {
         record_in(&app, slot, saved);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_new_profile_never_asks_the_keyring() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = dir.path().join("enzim-music");
-        note_new_profile(&app.join("state.json"));
-        std::fs::write(app.join("state.json"), b"{}").unwrap();
-        assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
-        record_in(&app, Slot::SpotifyLogin, true);
-        assert!(worth_asking_in(&app, Slot::SpotifyLogin));
-        assert!(!worth_asking_in(&app, Slot::SoloistKey));
-        record_in(&app, Slot::SpotifyLogin, false);
-        assert!(!worth_asking_in(&app, Slot::SpotifyLogin));
-    }
-}

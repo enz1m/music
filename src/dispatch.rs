@@ -82,7 +82,6 @@ impl MusicApp {
             | Message::OpmlFileSaved(..) => self.reduce_podcast_discover(message),
             Message::OpenSpotifySettings => {
                 self.settings_page = views::SETTINGS_SPOTIFY_PAGE.to_owned();
-                self.settings_page_open = true;
                 if self.rg_presentation.is_open() {
                     return Task::none();
                 }
@@ -107,15 +106,15 @@ impl MusicApp {
             }
             // Routed to the center host by `update_core` before dispatch.
             #[cfg(feature = "center")]
-            Message::Center(..) => Task::none(),
+            Message::Center(..) | Message::BackgroundTaskRefused => Task::none(),
             Message::TogglePlaybackPreferences
             | Message::PlaybackPreferencesExitSettled(..)
             | Message::RgSelectMode(..)
             | Message::RgSetPreamp(..)
             | Message::RgSetPreventClip(..)
             | Message::OpenLibraryPreferences
+            | Message::AboutLink(_)
             | Message::SelectSettingsPage(..)
-            | Message::SettingsStackedBack
             | Message::RgModeMenu(..)
             | Message::TitlebarOverflow(..)
             | Message::ToggleSleepTimer
@@ -150,6 +149,8 @@ impl MusicApp {
             | Message::PlaylistExportSettled { .. }
             | Message::ExpandTrackList(..)
             | Message::SearchQueryChanged(..)
+            | Message::SearchSubmit
+            | Message::SearchMove { .. }
             | Message::RadioGenre(..)
             | Message::RadioSearchClear
             | Message::RadioAddName(..)
@@ -218,6 +219,7 @@ impl MusicApp {
             | Message::RemoveTrack(..)
             | Message::CreatePlaylist
             | Message::AddTrackToPlaylist { .. }
+            | Message::RemoveTrackFromPlaylist { .. }
             | Message::DeletePlaylist(..)
             | Message::ConfirmDeletePlaylist(..)
             | Message::PlaylistDeleteConfirm(..)

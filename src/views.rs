@@ -35,8 +35,7 @@ use enzui_widgets::radio_group::enz_radio_group;
 use enzui_widgets::scroll_view::enz_scroll_view;
 use enzui_widgets::search_field::enz_search_field;
 use enzui_widgets::settings_dialog::{
-    DialogSize, EnzSettingsPresentation, SettingsPage, enz_settings_dialog,
-    enz_settings_presentation_for,
+    EnzSettingsPresentation, SettingsPage, enz_settings_dialog, enz_settings_presentation_for,
 };
 use enzui_widgets::shortcuts_dialog::{ShortcutsDialogEvent, enz_shortcuts_dialog};
 use enzui_widgets::slider::SliderOrientation;
@@ -51,14 +50,9 @@ use library::{sort_control, track_list_section};
 #[cfg(test)]
 use player::transport_icon_sized;
 
-/// Fixed titlebar height, the shell's shared titlebar-band axis.
-///
-/// Reads the shell's
-/// [`DEFAULT_SHELL_TITLEBAR_HEIGHT`](enzui_widgets::app_shell::DEFAULT_SHELL_TITLEBAR_HEIGHT)
-/// (40 px), not `toolbar_height` (48), so the app's CSD band and the shell band
-/// that `ShellTokens::titlebar_height` receives are one value and every app's
-/// window controls share a midline.
-pub const TITLEBAR_HEIGHT: f32 = enzui_widgets::app_shell::DEFAULT_SHELL_TITLEBAR_HEIGHT;
+/// The height of the shell's title row, which the app's own bars share so that
+/// every window's controls sit on one midline.
+pub use enzui_widgets::title_bar::titlebar_height;
 
 // ---------------------------------------------------------------------------
 // Content width — the centring contract
