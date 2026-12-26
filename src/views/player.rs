@@ -1280,7 +1280,21 @@ pub fn mini_player<'a>(
             .tooltip(repeat_label)
             .id(enzui_core::identity::derive_id("music-player", "repeat"))
             .into_element();
-    let controls = if transport.full {
+    let next_ctl = || {
+        transport_icon_sized(
+            "skip-forward",
+            crate::i18n::tr("music-transport-next"),
+            Message::NextTrack,
+            32.0,
+            enzui_core::identity::derive_id("music-player", "next"),
+            enz_theme,
+        )
+    };
+    // On a narrow phone, keep only Play and Next in the mini player so track names stay
+    // readable; shuffle, previous and repeat live in the expanded player view.
+    let controls = if transport.full && enzui_widgets::phone::is_phone() {
+        row![play_ctl, next_ctl()]
+    } else if transport.full {
         row![
             shuffle_ctl,
             transport_icon_sized(
@@ -1292,14 +1306,7 @@ pub fn mini_player<'a>(
                 enz_theme
             ),
             play_ctl,
-            transport_icon_sized(
-                "skip-forward",
-                crate::i18n::tr("music-transport-next"),
-                Message::NextTrack,
-                32.0,
-                enzui_core::identity::derive_id("music-player", "next"),
-                enz_theme
-            ),
+            next_ctl(),
             repeat_ctl,
         ]
     } else {
