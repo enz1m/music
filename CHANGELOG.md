@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.26 — 2026-12-26
+
+- In full screen, the app reaches every edge of the screen.
+
 ## 0.2.25 — 2026-12-26
 
 - Play history stays when the drive with your music is not connected.

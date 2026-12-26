@@ -53,6 +53,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.26" date="2026-12-26">
+      <description><p>In full screen, the app reaches every edge of the screen.</p></description>
+    </release>
     <release version="0.2.25" date="2026-12-26">
       <description><p>Play history stays when the drive with your music is not connected. Hidden files and folders are left out of the library. Music opens more kinds of WAV files.</p></description>
     </release>
