@@ -43,6 +43,11 @@ impl TitleAction {
         }
     }
 
+    /// Whether a phone's bar shows it; Up next keeps its own way out there instead
+    pub fn on_phone_bar(&self, view: View) -> bool {
+        self.id == "music.play" && view != View::Queue
+    }
+
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -114,8 +119,17 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
     use enzui_widgets::toolbar_icon::enz_toolbar_icon;
 
     let current_view = model.view;
+    let phone = enzui_widgets::phone::is_phone();
     let mut items: Vec<ActionItem<'a, Message>> = Vec::new();
-    for action in model.actions {
+    // A phone's bar has room for two: Play, where the page has it, else Up Next, beside Search.
+    // The page's other commands and Sort are in the menu (`phone_menu_model`).
+    let actions: Vec<TitleAction> = model
+        .actions
+        .into_iter()
+        .filter(|action| !phone || action.on_phone_bar(current_view))
+        .collect();
+    let page_play = phone && !actions.is_empty();
+    for action in actions {
         let TitleAction {
             id,
             icon,
@@ -150,17 +164,12 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         items.push(item);
     }
 
-    if let Some(sort_mode) = model.sort {
+    if let Some(sort_mode) = model.sort.filter(|_| !phone) {
         let sort_menu_model = model.sort_menu_model;
         let sort_menu = model.sort_menu;
         items.push(
             ActionItem::with_inline(
-                // a phone's narrow bar lets Sort fold into the overflow before the title shrinks
-                if enzui_widgets::phone::is_phone() {
-                    Descriptor::new("music.sort")
-                } else {
-                    Descriptor::new("music.sort").pinned()
-                },
+                Descriptor::new("music.sort").pinned(),
                 enzui_core::action::Action::new(
                     "music.sort",
                     Message::SortMenu(enzui_widgets::menu_button::MenuButtonEvent::Open(
@@ -174,9 +183,8 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         );
     }
 
-    // A hairline separates the page's commands from the global ones (not on a phone's bar,
-    // where the page's commands fold into the overflow).
-    if !items.is_empty() && !model.tight && !enzui_widgets::phone::is_phone() {
+    // A hairline separates the page's commands from the global ones (not on a phone's bar).
+    if !items.is_empty() && !model.tight && !phone {
         items.push(ActionItem::new(
             Descriptor::new("music.titlebar-divider").pinned(),
             || {
@@ -211,7 +219,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         },
     ));
     let on_queue = current_view == View::Queue;
-    if on_queue || !model.tight {
+    if on_queue || !(model.tight || page_play) {
         items.push(ActionItem::new(
             Descriptor::new("music.queue").pinned(),
             move || {

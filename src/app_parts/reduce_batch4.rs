@@ -122,7 +122,11 @@ impl MusicApp {
             Message::NowPlayingMenu(event) => {
                 // The speed submenu's check follows the current rate, refreshed as the menu opens.
                 if !self.now_playing_menu.is_open() {
-                    self.now_playing_menu_model = now_playing_menu_model(self.rate_policy);
+                    self.now_playing_menu_model = if enzui_widgets::phone::is_phone() {
+                        phone_menu_model(self)
+                    } else {
+                        now_playing_menu_model(self.rate_policy)
+                    };
                 }
                 let activated = menu_button::apply_event(
                     &mut self.now_playing_menu_model,

@@ -406,7 +406,7 @@ pub(crate) use shell::{
     queue_more_menu_model, sort_menu_entries, sort_menu_model, sort_mode_from_entry_id,
 };
 pub(crate) use shell::{
-    clamp_playlist_rename_draft, context_menu_action_message, dispatch_now_playing_menu,
+    clamp_playlist_rename_draft, context_menu_action_message, dispatch_now_playing_menu, phone_menu_model,
     dispatch_queue_more_menu,
 };
 

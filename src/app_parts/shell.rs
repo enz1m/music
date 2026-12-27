@@ -272,6 +272,73 @@ pub fn now_playing_menu_model(rate: f64) -> MenuModel {
     .with_submenu(NP_MENU_SPEED, speeds)
 }
 
+/// Prefix of the page's own commands in a phone's menu; the suffix is the action's id.
+const NP_MENU_PAGE_PREFIX: &str = "page.";
+/// The Sort submenu row in a phone's menu.
+const NP_MENU_SORT: &str = "page-sort";
+
+/// The kebab menu on a phone: the page's commands its bar has no room for, then the app's.
+pub(crate) fn phone_menu_model(app: &MusicApp) -> MenuModel {
+    let page = app.titlebar_model();
+    let view = page.view;
+    let mut entries: Vec<MenuEntryModel> = page
+        .actions
+        .iter()
+        .filter(|action| !action.on_phone_bar(view))
+        .map(|action| {
+            MenuEntryModel::command(
+                format!("{NP_MENU_PAGE_PREFIX}{}", action.id),
+                action.label.clone(),
+            )
+            .icon(action.icon)
+            .enabled(action.enabled)
+            .destructive(action.destructive)
+        })
+        .collect();
+    let sort = page.sort;
+    if sort.is_some() {
+        entries.push(
+            MenuEntryModel::submenu(NP_MENU_SORT, crate::i18n::text("music-sort"))
+                .icon("arrow-up-down"),
+        );
+    }
+    let app_menu = now_playing_menu_model(app.rate_policy);
+    if entries.is_empty() {
+        return app_menu;
+    }
+    entries.push(MenuEntryModel::separator("page.rule"));
+    // Next to a page's own "Add to playlist", the playing track's row says which one it means,
+    // and is there only while a track plays.
+    if app.playback.current_track_id.is_some() {
+        entries.push(
+            MenuEntryModel::command(
+                NP_MENU_ADD_TO_PLAYLIST,
+                crate::i18n::text("music-player-add-to-playlist"),
+            )
+            .icon("list-plus"),
+        );
+    }
+    entries.extend(
+        app_menu
+            .entries()
+            .iter()
+            .filter(|entry| entry.id().as_str() != NP_MENU_ADD_TO_PLAYLIST)
+            .cloned(),
+    );
+    let mut model = MenuModel::new(entries);
+    let speed = EntryId::new(NP_MENU_SPEED);
+    if let Some(speeds) = app_menu.submenu(&speed) {
+        model = model.with_submenu(speed, speeds.clone());
+    }
+    if let Some(mode) = sort {
+        model = model.with_submenu(
+            NP_MENU_SORT,
+            MenuModel::new(sort_menu_entries(view, mode, app.filter)),
+        );
+    }
+    model
+}
+
 /// The titlebar Sort menu's base model, one `Sort by {X}` row per
 /// `SortMode::ALL` entry. [`sort_menu_entries`] adds the live check state and
 /// the Songs-only filter row each time the menu opens.
@@ -362,10 +429,23 @@ pub(crate) fn dispatch_now_playing_menu(app: &mut MusicApp, id: EntryId) -> Task
         }
         NP_MENU_OPEN_SLEEP if !app.sleep_open => Some(Message::ToggleSleepTimer),
         "np.shortcuts" if !app.shortcuts_open => Some(Message::ToggleShortcuts),
-        other => other
-            .strip_prefix(NP_MENU_SPEED_PREFIX)
-            .and_then(|index| index.parse().ok())
-            .map(Message::SetPlaybackRate),
+        SORT_MENU_RATED_ID => Some(Message::SetRatedFilter(app.filter != LibraryFilter::Rated)),
+        other => {
+            if let Some(action) = other.strip_prefix(NP_MENU_PAGE_PREFIX) {
+                app.titlebar_model()
+                    .actions
+                    .into_iter()
+                    .find(|a| a.id == action && a.enabled)
+                    .map(|a| a.message)
+            } else if let Some(mode) = sort_mode_from_entry_id(other) {
+                Some(Message::SetSort(mode))
+            } else {
+                other
+                    .strip_prefix(NP_MENU_SPEED_PREFIX)
+                    .and_then(|index| index.parse().ok())
+                    .map(Message::SetPlaybackRate)
+            }
+        }
     };
     message.map_or_else(Task::none, |message| app.update_inner(message))
 }
