@@ -47,7 +47,24 @@ pub fn radio_view<'a>(
             .width(Length::Fill)
             .id(enzui_core::identity::derive_id(RADIO_SEARCH_FIELD_ID, ""))
             .into();
-    content = content.push(field);
+    let search = enz_button(
+        crate::i18n::text("music-action-search"),
+        Message::RadioSearchSubmit,
+    )
+    .icon("search")
+    .kind(ButtonKind::Quiet)
+    .size(ButtonSize::Md)
+    .enabled(!radio.query.trim().is_empty())
+    .id(enzui_core::identity::derive_id(
+        RADIO_SEARCH_FIELD_ID,
+        "submit",
+    ))
+    .into_element();
+    content = content.push(
+        row![field, search]
+            .spacing(enz_theme.spacing.sm())
+            .align_y(Alignment::Center),
+    );
 
     if let Some(query) = &radio.submitted {
         let mut section = column![
