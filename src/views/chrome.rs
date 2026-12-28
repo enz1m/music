@@ -256,7 +256,7 @@ pub fn titlebar<'a>(model: TitlebarModel<'a>, enz_theme: &'a EnzTheme) -> Elemen
         .compact_inline(),
     );
 
-    let mut bar = window_title_bar(enz_theme);
+    let mut bar = window_title_bar(enz_theme).fluid_content(0.0);
     let searching = current_view == View::Search;
     if searching {
         // Search happens in the titlebar: its field takes the bar, the page's
@@ -393,13 +393,16 @@ fn nav_select<'a>(
     enz_theme: &'a EnzTheme,
 ) -> Element<'a, Message> {
     use enzui_widgets::menu_button::MenuButtonKind;
-    enz_menu_button(title, model, state, Message::NavMenu)
-        .kind(MenuButtonKind::Flat)
-        .height(32.0)
-        .label_size(enz_theme.typography.section_size)
-        .aria_label(crate::i18n::text("music-go-to"))
-        .menu_id(iced::advanced::widget::Id::new(NAV_SELECT_ID))
-        .into()
+    iced::widget::container(
+        enz_menu_button(title, model, state, Message::NavMenu)
+            .kind(MenuButtonKind::Flat)
+            .height(32.0)
+            .label_size(enz_theme.typography.section_size)
+            .aria_label(crate::i18n::text("music-go-to"))
+            .menu_id(iced::advanced::widget::Id::new(NAV_SELECT_ID)),
+    )
+    .width(Length::Shrink.max(320.0))
+    .into()
 }
 
 /// The titlebar's window-chrome contract without its content: a fixed
