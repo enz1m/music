@@ -271,10 +271,15 @@ impl PlaylistTransfer {
         let generation = self
             .next_generation()
             .ok_or(StartRefusal::GenerationsExhausted)?;
-        let options = ChooserOptions::new()
+        let mut options = ChooserOptions::new()
             .title(crate::i18n::text("music-export-playlist"))
             .current_name(suggested_name)
             .filter(FileFilter::extensions("Playlists", ["m3u8", "m3u", "pls"]));
+        if let crate::LibraryRoot::UserMusic(folder) =
+            crate::resolve_library_root_now(&crate::LibraryEnv::from_env())
+        {
+            options = options.current_folder(folder);
+        }
         if !self.ensure_backend() {
             return Err(StartRefusal::Export(DestinationOutcome::Unavailable));
         }
