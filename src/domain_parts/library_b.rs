@@ -622,8 +622,7 @@ impl Library {
         Some(id)
     }
 
-    /// Search the library by case-insensitive substring on title, album and
-    /// artist.
+    /// Match each query word against a track’s title, artist or album, ignoring case.
     ///
     /// Returns every match; display truncation happens only in
     /// [`track_list_visible`], which discloses the total.
@@ -634,15 +633,18 @@ impl Library {
         }
         let mut tracks: Vec<u64> = Vec::new();
         for &id in &self.track_order {
-            if let Some(keys) = self.sort_keys.get(&id) {
-                if keys.title.contains(&q) || keys.artist.contains(&q) || keys.album.contains(&q) {
-                    tracks.push(id);
-                }
-            } else if let Some(t) = self.tracks.get(&id)
-                && (t.title.to_lowercase().contains(&q)
-                    || t.artist.to_lowercase().contains(&q)
-                    || t.album.to_lowercase().contains(&q))
-            {
+            let fallback;
+            let keys = if let Some(keys) = self.sort_keys.get(&id) {
+                keys
+            } else if let Some(track) = self.tracks.get(&id) {
+                fallback = library_a::TrackSortKeys::from_track(track);
+                &fallback
+            } else {
+                continue;
+            };
+            if q.split_whitespace().all(|word| {
+                keys.title.contains(word) || keys.artist.contains(word) || keys.album.contains(word)
+            }) {
                 tracks.push(id);
             }
         }
