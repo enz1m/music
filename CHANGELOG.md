@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.29 — 2026-12-28
+
+- Music no longer cuts off headings.
+
 ## 0.2.28 — 2026-12-28
 
 - Use the Search button or press Enter to find radio stations.
