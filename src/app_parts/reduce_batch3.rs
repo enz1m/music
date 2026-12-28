@@ -469,10 +469,15 @@ impl MusicApp {
                 self.opml_import.perform(action);
             }
             Message::OpmlImportSubmit => {
-                // Subscribe to each pasted OPML feed, deduplicated by `feed_url`
-                // as in `PodcastSubscribeSubmit`.
-                let opml = self.opml_import.text();
-                let (added, truncated, refused) = self.subscribe_from_opml(&opml);
+                let feeds = podcasts::import_opml(&self.opml_import.text());
+                if feeds.is_empty() {
+                    self.post_podcast_status(
+                        crate::i18n::text("music-feeds-no-pasted-feeds"),
+                        ToastTone::Warning,
+                    );
+                    return Task::none();
+                }
+                let (added, truncated, refused) = self.subscribe_to_imported_feeds(feeds);
                 if refused > 0 {
                     self.post_podcast_status(
                         podcast_discover::refused_feeds(refused),

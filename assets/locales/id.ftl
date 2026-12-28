@@ -455,3 +455,4 @@ music-spotify-add-to-queue = Tambahkan ke antrean
 music-spotify-go-to-album = Buka album
 music-spotify-open-in-spotify = Buka di Spotify
 music-import-a-playlist = Impor daftar putar
+music-feeds-no-pasted-feeds = Tempel daftar langganan podcast dalam format OPML.

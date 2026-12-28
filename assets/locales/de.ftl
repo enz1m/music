@@ -454,3 +454,4 @@ music-spotify-add-to-queue = Zur Warteschlange hinzufügen
 music-spotify-go-to-album = Zum Album
 music-spotify-open-in-spotify = In Spotify öffnen
 music-import-a-playlist = Playlist importieren
+music-feeds-no-pasted-feeds = Füge eine Podcast-Abonnementliste im OPML-Format ein.

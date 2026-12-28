@@ -454,3 +454,4 @@ music-spotify-add-to-queue = Toevoegen aan wachtrij
 music-spotify-go-to-album = Naar album
 music-spotify-open-in-spotify = Openen in Spotify
 music-import-a-playlist = Een afspeellijst importeren
+music-feeds-no-pasted-feeds = Plak een lijst met podcastabonnementen in OPML-indeling.

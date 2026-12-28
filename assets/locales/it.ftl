@@ -454,3 +454,4 @@ music-spotify-add-to-queue = Aggiungi alla coda
 music-spotify-go-to-album = Vai all’album
 music-spotify-open-in-spotify = Apri in Spotify
 music-import-a-playlist = Importa una playlist
+music-feeds-no-pasted-feeds = Incolla un elenco di iscrizioni ai podcast in formato OPML.

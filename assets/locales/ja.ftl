@@ -455,3 +455,4 @@ music-spotify-add-to-queue = キューに追加
 music-spotify-go-to-album = アルバムに移動
 music-spotify-open-in-spotify = Spotifyにオープン
 music-import-a-playlist = プレイリストをインポートする
+music-feeds-no-pasted-feeds = OPML形式のポッドキャスト購読リストを貼り付けてください。

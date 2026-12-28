@@ -195,8 +195,9 @@ impl MusicApp {
                 return Task::batch(tasks);
             }
             Message::OpmlFileRead(Ok(text)) => {
-                let found = podcasts::import_opml(&text).len();
-                let (added, truncated, refused) = self.subscribe_from_opml(&text);
+                let feeds = podcasts::import_opml(&text);
+                let found = feeds.len();
+                let (added, truncated, refused) = self.subscribe_to_imported_feeds(feeds);
                 let mut note = match (found, added) {
                     (0, _) => "That file lists no podcast feeds.".to_owned(),
                     (_, 0) if refused > 0 => String::new(),
@@ -260,11 +261,14 @@ impl MusicApp {
     /// Subscribe to each feed in an OPML document not yet subscribed, up to
     /// the import limit. Returns how many were added, whether the limit cut
     /// the document short, and how many have an address that can't be used.
-    pub(crate) fn subscribe_from_opml(&mut self, opml: &str) -> (usize, bool, usize) {
+    pub(crate) fn subscribe_to_imported_feeds(
+        &mut self,
+        feeds: Vec<(String, String)>,
+    ) -> (usize, bool, usize) {
         let mut truncated = false;
         let mut refused = 0usize;
         let mut added = 0usize;
-        for (title, url) in podcasts::import_opml(opml) {
+        for (title, url) in feeds {
             let url = url.trim().to_string();
             if url.is_empty() || self.subscriptions.iter().any(|f| f.feed_url == url) {
                 continue;

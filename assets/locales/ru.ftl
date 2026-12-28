@@ -455,3 +455,4 @@ music-spotify-add-to-queue = Добавить в очередь
 music-spotify-go-to-album = Перейти в альбом
 music-spotify-open-in-spotify = Открыто в Spotify
 music-import-a-playlist = Импортировать плейлист
+music-feeds-no-pasted-feeds = Вставьте список подписок на подкасты в формате OPML.

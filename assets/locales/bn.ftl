@@ -455,3 +455,4 @@ music-spotify-add-to-queue = সারিতে যোগ করুন
 music-spotify-go-to-album = অ্যালবামে যান
 music-spotify-open-in-spotify = Spotify এ খুলুন
 music-import-a-playlist = একটি প্লেলিস্ট আমদানি করুন
+music-feeds-no-pasted-feeds = OPML ফরম্যাটে একটি পডকাস্ট সাবস্ক্রিপশন তালিকা পেস্ট করুন।

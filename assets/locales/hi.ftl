@@ -455,3 +455,4 @@ music-spotify-add-to-queue = क़तार में जोड़ें
 music-spotify-go-to-album = एल्बम पर जाएँ
 music-spotify-open-in-spotify = Spotify में खोलें
 music-import-a-playlist = एक प्लेलिस्ट आयात करें
+music-feeds-no-pasted-feeds = OPML फ़ॉर्मैट में पॉडकास्ट सदस्यता सूची चिपकाएँ।
