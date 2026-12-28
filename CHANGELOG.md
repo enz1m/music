@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.27 — 2026-12-28
+
+- Music explains when the list you paste contains no feeds.
+
 ## 0.2.26 — 2026-12-26
 
 - In full screen, the app reaches every edge of the screen.
