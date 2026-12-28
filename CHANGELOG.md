@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.28 — 2026-12-28
+
+- Use the Search button or press Enter to find radio stations.
+
 ## 0.2.27 — 2026-12-28
 
 - Music explains when the list you paste contains no feeds.
