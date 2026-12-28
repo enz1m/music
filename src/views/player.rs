@@ -537,14 +537,21 @@ pub fn now_playing_panel<'a>(
             .into_element(),
         );
     } else if has_track {
-        actions = actions.push(transport_icon_sized(
-            "list-plus",
-            crate::i18n::tr("music-player-add-to-playlist"),
-            Message::OpenPlaylistPicker(PickerTarget::CurrentTrack),
-            36.0,
-            enzui_core::identity::derive_id("music-player", "add-to-playlist"),
-            enz_theme,
-        ));
+        let label = crate::i18n::tr("music-player-add-to-playlist");
+        actions = actions.push(
+            enzui_widgets::toolbar_icon::enz_toolbar_icon(
+                "list-plus",
+                Message::OpenPlaylistPicker(PickerTarget::CurrentTrack),
+            )
+            .size(36.0, enz_theme.sizing.icon_md)
+            .aria_label(label)
+            .tooltip(label)
+            .id(enzui_core::identity::derive_id(
+                "music-player",
+                "add-to-playlist",
+            ))
+            .into_element(),
+        );
     }
     actions = actions.push(Space::new().width(Length::Fill));
     if let Some(r) = remote {
@@ -567,14 +574,18 @@ pub fn now_playing_panel<'a>(
         );
     }
     if remote.is_none() && has_track && !playback.queue.is_empty() {
-        actions = actions.push(transport_icon_sized(
-            "list-music",
-            crate::i18n::tr("music-view-up-next"),
-            Message::SelectView(View::Queue),
-            36.0,
-            enzui_core::identity::derive_id("music-player", "up-next"),
-            enz_theme,
-        ));
+        let label = crate::i18n::tr("music-view-up-next");
+        actions = actions.push(
+            enzui_widgets::toolbar_icon::enz_toolbar_icon(
+                "list-music",
+                Message::SelectView(View::Queue),
+            )
+            .size(36.0, enz_theme.sizing.icon_md)
+            .aria_label(label)
+            .tooltip(label)
+            .id(enzui_core::identity::derive_id("music-player", "up-next"))
+            .into_element(),
+        );
     }
 
     let body: Element<'a, Message> = if has_track || stream.is_some() {
