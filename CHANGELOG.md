@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.30 — 2026-12-28
+
+- Search can match words across a song’s title, artist and album. When you export a playlist, the file picker opens in Music.
+
 ## 0.2.29 — 2026-12-28
 
 - Music no longer cuts off headings.

@@ -53,6 +53,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.30" date="2026-12-28">
+      <description><p>Search can match words across a song’s title, artist and album. When you export a playlist, the file picker opens in Music.</p></description>
+    </release>
     <release version="0.2.29" date="2026-12-28">
       <description><p>Music no longer cuts off headings.</p></description>
     </release>
