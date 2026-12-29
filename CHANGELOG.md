@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.31 — 2026-12-29
+
+- Music you import from a server folder is complete, even when the file has just grown.
+
 ## 0.2.30 — 2026-12-28
 
 - Search can match words across a song’s title, artist and album. When you export a playlist, the file picker opens in Music.

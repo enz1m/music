@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.31" date="2026-12-29">
+      <description><p>Music you import from a server folder is complete, even when the file has just grown.</p></description>
+    </release>
     <release version="0.2.30" date="2026-12-28">
       <description><p>Search can match words across a song’s title, artist and album. When you export a playlist, the file picker opens in Music.</p></description>
     </release>
