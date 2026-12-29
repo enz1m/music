@@ -184,6 +184,9 @@ fn import_files(
             .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
             .open(path)
             .map_err(|error| format!("Cannot open dropped audio: {error}"))?;
+        // The kernel's SMB client fills what a file gained since its folder was
+        // listed with zeros, unless its name is looked up after opening it.
+        let _ = std::fs::symlink_metadata(path);
         let metadata = input.metadata().map_err(|error| error.to_string())?;
         if !metadata.is_file() || metadata.len() > FILE_LIMIT {
             return Err("Drop regular audio files of at most 1 GiB each.".into());
