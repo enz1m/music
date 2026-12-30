@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.32" date="2026-12-30">
+      <description><p>The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.</p></description>
+    </release>
     <release version="0.2.31" date="2026-12-29">
       <description><p>Music you import from a server folder is complete, even when the file has just grown.</p></description>
     </release>

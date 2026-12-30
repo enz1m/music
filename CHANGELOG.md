@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.32 — 2026-12-30
+
+- The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.
+
 ## 0.2.31 — 2026-12-29
 
 - Music you import from a server folder is complete, even when the file has just grown.
