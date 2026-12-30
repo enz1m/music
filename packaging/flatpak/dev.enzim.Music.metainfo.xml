@@ -53,6 +53,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.33" date="2026-12-30">
+      <description><p>Music waits for the first scan before showing an empty library.</p></description>
+    </release>
     <release version="0.2.32" date="2026-12-30">
       <description><p>The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.</p></description>
     </release>

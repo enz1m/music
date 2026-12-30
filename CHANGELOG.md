@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.33 — 2026-12-30
+
+- Music waits for the first scan before showing an empty library.
+
 ## 0.2.32 — 2026-12-30
 
 - The first window uses your chosen light or dark colors immediately. The app also redraws more reliably with software rendering.
