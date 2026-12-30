@@ -32,7 +32,11 @@ impl MusicApp {
                     enz,
                     self.filter,
                     self.track_list_expansion,
-                    self.library_watch.progress(),
+                    self.library_watch.progress().or_else(|| {
+                        (self.library.track_count() == 0
+                            && (self.boot_load_worker_spawned || !self.initial_scan_roots.is_empty()))
+                        .then(crate::library_watch::ScanProgress::default)
+                    }),
                     &mut browse,
                     self.home_projection.borrow_mut().get(
                         &self.library,

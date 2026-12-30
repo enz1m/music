@@ -257,17 +257,14 @@ pub(crate) fn home_view<'a>(
         .padding(super::page_padding(enz_theme));
 
     if let Some(progress) = progress {
-        let mut args = enzui_core::localization::Arguments::new();
-        args.set("count", progress.count as u64);
-        content = content.push(
-            enz_text(format!(
-                "{}… {}",
-                crate::i18n::text("music-badge-checking"),
-                crate::i18n::text_with("music-count-tracks", &args)
-            ))
-            .size(TextSize::Footnote)
-            .color(sc),
-        );
+        let mut checking = format!("{}…", crate::i18n::text("music-badge-checking"));
+        if progress.count > 0 {
+            let mut args = enzui_core::localization::Arguments::new();
+            args.set("count", progress.count as u64);
+            checking.push(' ');
+            checking.push_str(&crate::i18n::text_with("music-count-tracks", &args));
+        }
+        content = content.push(enz_text(checking).size(TextSize::Footnote).color(sc));
         if library.track_count() == 0 {
             for track in progress.sample.iter() {
                 content = content.push(
