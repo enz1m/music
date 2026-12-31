@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.34 — 2026-12-31
+
+- The Assistant shows which song it wants to play.
+
 ## 0.2.33 — 2026-12-30
 
 - Music waits for the first scan before showing an empty library.
