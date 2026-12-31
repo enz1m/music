@@ -7,7 +7,7 @@ use enzui_agent::center::task_host::{TaskHost, TaskHostError};
 use enzui_agent::center::{
     AppFunction, AppFunctionRegistry, AppMetadata, CenterFailure, CenterHost, CenterOutcome,
     CenterProvision, CenterStatus, CenterTurn, ConnectorEvent, ConsentScope, FunctionRisk,
-    FunctionSpec,
+    FunctionSpec, LOADING, Subject, SubjectLabel,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -35,6 +35,7 @@ pub(crate) enum CenterCall {
     PlayTrack { track_id: u64 },
     PlaybackControl { action: PlaybackAction },
     QueueTrack { track_id: u64, play_next: bool },
+    Describe(Box<CenterCall>),
 }
 
 #[derive(Deserialize)]
@@ -181,7 +182,7 @@ pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
         FunctionRisk::Mutating,
         once_or_session,
     );
-    AppFunctionRegistry::from_functions(vec![
+    let mut registry = AppFunctionRegistry::from_functions(vec![
         AppFunction::typed(control, |args: ControlArgs| CenterCall::PlaybackControl {
             action: args.action,
         })
@@ -202,7 +203,11 @@ pub(crate) fn registry() -> AppFunctionRegistry<CenterCall> {
         })
         .expect("queue_track spec"),
     ])
-    .expect("the music registry is valid")
+    .expect("the music registry is valid");
+    registry
+        .describe_subjects(&["play_track", "queue_track"], CenterCall::Describe)
+        .expect("approval subjects");
+    registry
 }
 
 pub(crate) fn metadata() -> AppMetadata {
@@ -256,11 +261,57 @@ impl MusicApp {
         let CenterTurn::Call(call, request) = host.receive_with_ends(event).turn else {
             return Task::none();
         };
-        let (task, outcome) = self.apply_center_call(request);
+        let (task, outcome) = match call.confirm(|| self.subject(&request)) {
+            Ok(()) => self.apply_center_call(request),
+            Err(failure) => (Task::none(), Err(failure)),
+        };
         if let Some(host) = self.center.as_mut() {
             host.answer(call, outcome);
         }
         task
+    }
+
+    fn center_track(&self, id: &u64) -> Result<&domain::Track, CenterFailure> {
+        self.library.tracks.get(id).ok_or_else(|| {
+            if self.boot_load_worker_spawned || !self.initial_scan_roots.is_empty() {
+                CenterFailure::new(LOADING, "the music library is still loading; try again")
+            } else {
+                CenterFailure::new("not_found", "no track has that id")
+            }
+        })
+    }
+
+    fn subject(&self, request: &CenterCall) -> Result<Subject, CenterFailure> {
+        let (CenterCall::PlayTrack { track_id } | CenterCall::QueueTrack { track_id, .. }) =
+            request
+        else {
+            return Err(CenterFailure::new("not_found", "no such item"));
+        };
+        let track = self.center_track(track_id)?;
+        let mut subject = Subject::new(track.path.to_string_lossy()).title(
+            SubjectLabel::Track,
+            &track.title,
+            "No title",
+        );
+        for (label, name) in [
+            (SubjectLabel::Artist, &track.artist),
+            (SubjectLabel::Album, &track.album),
+        ] {
+            if !name.trim().is_empty() {
+                subject = subject.quote(label, name);
+            }
+        }
+        Ok(match request {
+            CenterCall::QueueTrack { play_next, .. } => subject.row(
+                SubjectLabel::After,
+                if *play_next {
+                    "Plays next"
+                } else {
+                    "At the end of the queue"
+                },
+            ),
+            _ => subject,
+        })
     }
 
     fn current_track_json(&self) -> Value {
@@ -272,6 +323,10 @@ impl MusicApp {
 
     fn apply_center_call(&mut self, request: CenterCall) -> (Task<Message>, CenterOutcome) {
         match request {
+            CenterCall::Describe(call) => (
+                Task::none(),
+                self.subject(&call).map(|subject| subject.answer()),
+            ),
             CenterCall::SearchTracks { query, limit } => {
                 let ids: Vec<u64> = match &query {
                     Some(query) => self.library.search(query).tracks,
@@ -297,11 +352,8 @@ impl MusicApp {
                 })),
             ),
             CenterCall::PlayTrack { track_id } => {
-                if !self.library.tracks.contains_key(&track_id) {
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new("not_found", "no track has that id")),
-                    );
+                if let Err(failure) = self.center_track(&track_id) {
+                    return (Task::none(), Err(failure));
                 }
                 let task = self.update(Message::PlayTrack(track_id));
                 let outcome = if self.playback.current_track_id == Some(track_id) {
@@ -365,11 +417,8 @@ impl MusicApp {
                 track_id,
                 play_next,
             } => {
-                if !self.library.tracks.contains_key(&track_id) {
-                    return (
-                        Task::none(),
-                        Err(CenterFailure::new("not_found", "no track has that id")),
-                    );
+                if let Err(failure) = self.center_track(&track_id) {
+                    return (Task::none(), Err(failure));
                 }
                 let msg = if play_next {
                     Message::PlayTrackNext(track_id)
@@ -624,5 +673,23 @@ mod tests {
             "forwarded audio file must be opened and loaded"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_queued_song_is_named() {
+        let (mut app, _task) = MusicApp::boot_with(false, false, Vec::new());
+        let mut track = crate::library_watch_tests::track("/music/blue.flac", "Blue", 0);
+        track.artist = "Quill".into();
+        app.library.tracks.insert(5, track);
+        let queue = |track_id| CenterCall::QueueTrack {
+            track_id,
+            play_next: true,
+        };
+        let asked = app.subject(&queue(5)).expect("described").answer();
+        assert_eq!(asked["rows"][0]["value"], "Blue");
+        assert_eq!(asked["rows"][1]["value"], "Quill");
+        assert_eq!(app.subject(&queue(6)).expect_err("gone").code, "not_found");
+        app.initial_scan_roots.insert("/music".into());
+        assert_eq!(app.subject(&queue(6)).expect_err("early").code, LOADING);
     }
 }
