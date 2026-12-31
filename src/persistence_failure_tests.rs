@@ -254,6 +254,39 @@ fn failed_playlist_save_retains_newest_debt_and_routed_retry_repairs_disk() {
 }
 
 #[test]
+fn a_queue_playlist_is_announced_only_once_it_is_on_disk() {
+    let dir = TempDir::new("queue");
+    let queue = PersistenceQueue::default();
+    let mut app = app_at(&dir.state_file(), queue.clone());
+    app.playback.queue = vec![1];
+    let _ = app.update(Message::SelectView(View::Queue));
+    let size = Size::new(1400.0, 900.0);
+    let failed = |app: &MusicApp| persistence_alerts(app, size).len();
+    let open = "Open playlist";
+    queue.inject_write_error(std::io::ErrorKind::PermissionDenied, String::new());
+
+    for _ in 0..2 {
+        app.step(Message::SaveQueueAsPlaylist);
+        assert_eq!((failed(&app), button_count(&app, size, open)), (1, 0));
+        app.step(Message::HideNotice(crate::feedback::PERSISTENCE_NOTICE_ID));
+        assert_eq!(failed(&app), 0);
+    }
+
+    queue.clear_injected_write_error();
+    app.step(Message::SaveQueueAsPlaylist);
+    assert_eq!((failed(&app), button_count(&app, size, open)), (0, 1));
+
+    assert!(app.toast_expiry.armed().is_some());
+    let (toast, id) = app.saved_queue.expect("the saved playlist");
+    let toast = toast.expect("its notice");
+    app.step(Message::Toast(
+        enzui_widgets::toast_host::ToastEvent::Action(toast, open.into()),
+    ));
+    assert_eq!(app.current_view, View::Playlist);
+    assert_eq!(app.filter, crate::domain::LibraryFilter::Playlist(id));
+}
+
+#[test]
 fn superseded_and_stale_completions_are_quiet_and_keep_newest_debt() {
     let dir = TempDir::new("ordering");
     let path = dir.state_file();

@@ -264,6 +264,9 @@ pub(crate) struct MusicApp {
     pub(crate) toasts: enzui_widgets::toast_host::ToastHost,
     /// What the notice about a track removed from a playlist can put back.
     pub(crate) playlist_undo: Option<PlaylistUndo>,
+    /// The playlist last made from the queue, and the notice that opens it once
+    /// it is on disk.
+    pub(crate) saved_queue: Option<(Option<enzui_widgets::toast_host::ToastId>, u64)>,
     /// The earliest-deadline one-shot wake for `toasts`; an idle app installs no
     /// toast timer.
     pub(crate) toast_expiry: enzui_widgets::toast_host::ToastExpirySchedule,

@@ -264,9 +264,14 @@ impl MusicApp {
             Message::SaveQueueAsPlaylist => {
                 if !self.playback.queue.is_empty() {
                     let queue = self.playback.queue.clone();
-                    self.create_auto_named_playlist(|library, n| {
-                        library.save_queue_as_playlist(format!("Queue {n}"), &queue)
-                    });
+                    self.saved_queue = self
+                        .create_auto_named_playlist(|library, n| {
+                            library.save_queue_as_playlist(format!("Queue {n}"), &queue)
+                        })
+                        .map(|id| (None, id));
+                    // If saving already fails, the click must show it again.
+                    self.hidden_notices
+                        .retain(|(id, _)| *id != crate::feedback::PERSISTENCE_NOTICE_ID);
                 }
             }
             Message::PlayLibrary => {

@@ -35,6 +35,29 @@ impl MusicApp {
         );
     }
 
+    /// Say which playlist the queue was saved as, once it is on disk.
+    pub(crate) fn announce_saved_queue(&mut self) {
+        let Some((notice @ None, id)) = &mut self.saved_queue else {
+            return;
+        };
+        let Some(playlist) = self.library.playlists.iter().find(|p| p.id == *id) else {
+            return;
+        };
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set("name", playlist.name.clone());
+        *notice = Some(
+            self.toasts.push(
+                enzui_widgets::toast_host::ToastSpec::new(crate::i18n::text_with(
+                    "music-saved-as-playlist",
+                    &args,
+                ))
+                .tone(ToastTone::Success)
+                .action_label(crate::i18n::text("music-open-playlist"))
+                .coalesce_key(LIBRARY_STATUS_COALESCE_KEY),
+            ),
+        );
+    }
+
     /// Spotify's outcomes and failures, as transient notifications. A newer
     /// one replaces the visible one.
     pub(crate) fn post_spotify_notices(&mut self) {

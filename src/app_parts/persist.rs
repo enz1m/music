@@ -61,6 +61,7 @@ impl MusicApp {
                 ) {
                     self.persistence_notice = None;
                 }
+                self.announce_saved_queue();
                 true
             }
             persistence::PersistenceCompletion::Superseded => false,

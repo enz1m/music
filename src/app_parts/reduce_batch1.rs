@@ -385,6 +385,16 @@ impl MusicApp {
                     self.library.restore_to_playlist(playlist_id, removed);
                     self.mark_persistence_dirty();
                 }
+                if let enzui_widgets::toast_host::ToastEvent::Action(id, _) = &event
+                    && let Some((_, playlist_id)) =
+                        self.saved_queue.take_if(|(toast, _)| *toast == Some(*id))
+                    && self.library.playlists.iter().any(|p| p.id == playlist_id)
+                {
+                    self.now_playing_open = false;
+                    self.view_before_modal = None;
+                    self.filter = LibraryFilter::Playlist(playlist_id);
+                    self.current_view = View::Playlist;
+                }
                 self.toasts.update(event);
             }
             // The persistent failure banner is retired by acknowledgement or the

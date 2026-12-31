@@ -142,6 +142,9 @@ impl MusicApp {
                 outcome,
             } => {
                 let _saved = self.apply_persistence_completion(generation, outcome);
+                // A save can post a toast, which needs its expiry wake.
+                self.toasts
+                    .sync_expiry(&mut self.toast_expiry, std::time::Instant::now());
                 if let Some(close) = self.maybe_finish_close() {
                     return close;
                 }
