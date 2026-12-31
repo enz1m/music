@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.35 — 2026-12-31
+
+- Music says when it saved the queue as a playlist.
+
 ## 0.2.34 — 2026-12-31
 
 - The Assistant shows which song it wants to play.

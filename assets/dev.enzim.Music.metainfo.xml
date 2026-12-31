@@ -43,6 +43,9 @@
   <url type="homepage">https://github.com/enz1m/music</url>
   <url type="bugtracker">https://github.com/enz1m/music/issues</url>
   <releases>
+    <release version="0.2.35" date="2026-12-31">
+      <description><p>Music says when it saved the queue as a playlist.</p></description>
+    </release>
     <release version="0.2.34" date="2026-12-31">
       <description><p>The Assistant shows which song it wants to play.</p></description>
     </release>
