@@ -112,6 +112,7 @@ fn a_refused_scan_merges_discoveries_but_never_removes() {
     let scan = RootScan {
         root: root.clone(),
         generation,
+        moved: Default::default(),
         tracks: vec![track("/music/partial/c.mp3", "C", 0)],
         undecodable: Vec::new(),
         directories: vec![root.clone()],
@@ -137,5 +138,64 @@ fn a_refused_scan_merges_discoveries_but_never_removes() {
             Some(crate::library_watch::RootAvailability::Partial(_))
         ),
         "a refused root is marked partial"
+    );
+}
+
+#[test]
+fn a_renamed_album_keeps_playlist_and_queue_paths() {
+    let dir = tempfile::tempdir().expect("library");
+    let root = dir.path();
+    let old = root.join("old/song.mp3");
+    let new = root.join("new/song.mp3");
+    std::fs::create_dir(root.join("old")).expect("album");
+    std::fs::copy("tests/fixtures/covered/01 - alpha.mp3", &old).expect("song");
+    let cache = root.join("index");
+    let scan = || {
+        let mut index = crate::scan_index::ScanIndex::load(cache.clone());
+        let result = crate::library_watch::scan_root_indexed(
+            root,
+            1,
+            None,
+            &ScanLimits::default(),
+            &mut index,
+            &|| false,
+            &|_| {},
+        );
+        index.save_if_dirty();
+        result
+    };
+    let (mut app, _) = app_with_root(root);
+    app.reconcile_root_scan(scan());
+    let mut legacy: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&cache).expect("index")).expect("json");
+    legacy["entries"][0]["stamp"]
+        .as_object_mut()
+        .expect("stamp")
+        .remove("filesystem_identity");
+    std::fs::write(&cache, legacy.to_string()).expect("released index");
+    assert_eq!(scan().probed, 0);
+    let id = app.library.track_id_for_path(&old).expect("indexed song");
+    let list = app
+        .library
+        .create_playlist("List".into())
+        .expect("playlist");
+    app.library.add_track_to_playlist(list, id);
+    app.pending_playback_session = Some(crate::persistence::PlaybackRec {
+        queue_paths: vec![old.clone(), old.clone()],
+        current_track_path: Some(old),
+        ..Default::default()
+    });
+    std::fs::rename(root.join("old"), root.join("new")).expect("rename");
+    std::fs::create_dir(root.join("old")).expect("reused album");
+    std::fs::copy(&new, root.join("old/song.mp3")).expect("replacement");
+    app.reconcile_root_scan(scan());
+    assert_eq!(app.library.track_id_for_path(&new), Some(id));
+    assert_eq!(
+        app.library.playlist_export_paths(list),
+        Some(vec![new.clone()])
+    );
+    assert_eq!(
+        app.pending_playback_session.expect("session").queue_paths,
+        [new.clone(), new]
     );
 }

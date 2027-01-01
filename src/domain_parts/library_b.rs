@@ -293,6 +293,30 @@ impl Library {
         self.playlist_index = index;
     }
 
+    pub(crate) fn follow_moves(&mut self, moved: &HashMap<PathBuf, PathBuf>) {
+        for playlist in &mut self.playlists {
+            for path in &mut playlist.track_paths {
+                if let Some(new) = moved.get(path) {
+                    path.clone_from(new);
+                }
+            }
+        }
+        self.rebuild_playlist_index();
+        for (old, new) in moved {
+            if let Some(id) = self.path_index.remove(old)
+                && let Some(track) = self.tracks.get_mut(&id)
+            {
+                self.identity_index.remove(track.identity());
+                track.path.clone_from(new);
+                track.host_path = None;
+                self.path_index.insert(new.clone(), id);
+                self.identity_index.insert(new.clone(), id);
+            }
+        }
+        self.track_identity_revision = self.track_identity_revision.wrapping_add(1);
+        self.track_stats_revision = self.track_stats_revision.wrapping_add(1);
+    }
+
     /// Create a new empty playlist, returning its id, or `None` when the
     /// playlist id space is exhausted (no playlist is created).
     pub fn create_playlist(&mut self, name: String) -> Option<u64> {

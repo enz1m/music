@@ -18,11 +18,17 @@ const MAX_INDEX_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_ENTRIES: usize = 400_000;
 
 /// The modification time and size a cached result was read at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct FileStamp {
     secs: i64,
     nanos: i64,
     len: u64,
+    #[serde(
+        default,
+        rename = "filesystem_identity",
+        skip_serializing_if = "Option::is_none"
+    )]
+    identity: Option<(u64, u64, std::time::SystemTime)>,
 }
 
 impl FileStamp {
@@ -31,12 +37,15 @@ impl FileStamp {
             secs: meta.mtime(),
             nanos: meta.mtime_nsec(),
             len: meta.len(),
+            identity: None,
         }
     }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct IndexedTrack {
+    #[serde(default)]
+    needs_cover: bool,
     title: String,
     artist: String,
     album: String,
@@ -109,6 +118,32 @@ impl FolderSnapshot {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct ScanFilesystems(HashMap<u64, u64>);
+
+impl ScanFilesystems {
+    pub(crate) fn song(&mut self, path: &Path, meta: &std::fs::Metadata) -> FileStamp {
+        let mut stamp = FileStamp::of(meta);
+        if meta.is_file()
+            && meta.nlink() == 1
+            && meta.ino() != 0
+            && let Ok(birth) = meta.created()
+        {
+            // The device number is only a lookup key for this scan. Linux fstatvfs exposes fstatfs's f_fsid.
+            let fsid = *self.0.entry(meta.dev()).or_insert_with(|| {
+                use rustix::fs::{Mode, OFlags, fstatvfs, open};
+                open(path, OFlags::PATH | OFlags::CLOEXEC, Mode::empty())
+                    .and_then(fstatvfs)
+                    .map_or(0, |stats| stats.f_fsid)
+            });
+            if fsid != 0 {
+                stamp.identity = Some((fsid, meta.ino(), birth));
+            }
+        }
+        stamp
+    }
+}
+
 /// Scan results keyed by path.
 #[derive(Default)]
 pub struct ScanIndex {
@@ -144,13 +179,30 @@ impl ScanIndex {
     }
 
     /// The remembered probe of `path` when `stamp` still matches it.
-    pub fn lookup(&self, path: &Path, stamp: FileStamp, folder: &FolderSnapshot) -> Option<Cached> {
-        let (known, probe) = self.entries.get(path)?;
+    pub fn lookup(
+        &mut self,
+        path: &Path,
+        stamp: FileStamp,
+        folder: &FolderSnapshot,
+    ) -> Option<Cached> {
+        let (known, probe) = self.entries.get_mut(path)?;
+        if known.identity.is_none()
+            && stamp.identity.is_some()
+            && *known
+                == (FileStamp {
+                    identity: None,
+                    ..stamp
+                })
+        {
+            known.identity = stamp.identity;
+            self.dirty = true;
+        }
         if *known != stamp {
             return None;
         }
         match probe {
             Probe::Undecodable => Some(Cached::Undecodable),
+            Probe::Track(indexed) if indexed.needs_cover => None,
             Probe::Track(indexed) => {
                 restore(path, indexed, folder).map(|track| Cached::Track(Box::new(track)))
             }
@@ -161,9 +213,7 @@ impl ScanIndex {
     pub fn record_track(&mut self, track: &Track, stamp: FileStamp, folder: &FolderSnapshot) {
         let cover = track.cover.as_ref().map(CoverArt::meta);
         // A cover that cannot be revived from the thumbnail cache needs a fresh probe.
-        if cover.is_some_and(|meta| meta.is_none()) {
-            return;
-        }
+        let needs_cover = cover.is_some_and(|meta| meta.is_none());
         let sidecar_stamp = track
             .cover_path
             .as_deref()
@@ -188,6 +238,7 @@ impl ScanIndex {
             (Some(stamp), folder.sidecars(&track.path).to_vec())
         };
         let indexed = IndexedTrack {
+            needs_cover,
             title: track.title.clone(),
             artist: track.artist.clone(),
             album: track.album.clone(),
@@ -227,6 +278,22 @@ impl ScanIndex {
         }
         self.entries.insert(path.to_path_buf(), (stamp, probe));
         self.dirty = true;
+    }
+
+    pub(crate) fn unique_tracks(&self, root: &Path) -> HashMap<FileStamp, Option<PathBuf>> {
+        let mut files = HashMap::new();
+        for (path, (stamp, probe)) in &self.entries {
+            if path.starts_with(root)
+                && stamp.identity.is_some()
+                && matches!(probe, Probe::Track(_))
+            {
+                files
+                    .entry(*stamp)
+                    .and_modify(|slot| *slot = None)
+                    .or_insert_with(|| Some(path.clone()));
+            }
+        }
+        files
     }
 
     /// Forget every entry below one of `scope` that was not `seen`.

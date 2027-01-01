@@ -482,6 +482,32 @@ impl MusicApp {
         let Some(generation) = self.next_availability_generation() else {
             return;
         };
+        scan.moved.retain(|old, new| {
+            domain::owning_root(old, &self.library.folders) == Some(root.as_path())
+                && domain::owning_root(new, &self.library.folders) == Some(root.as_path())
+                && self.library.track_id_for_path(new).is_none()
+                && !self.library.playlist_index.contains_key(new)
+        });
+        if scan.is_complete() && !scan.moved.is_empty() {
+            self.library.follow_moves(&scan.moved);
+            if let Some(session) = &mut self.pending_playback_session {
+                for path in session
+                    .queue_paths
+                    .iter_mut()
+                    .chain(&mut session.current_track_path)
+                {
+                    if let Some(new) = scan.moved.get(path) {
+                        path.clone_from(new);
+                    }
+                }
+            }
+            if let Some(intent) = &mut self.restore_intent
+                && let Some(new) = scan.moved.get(&intent.path)
+            {
+                intent.path.clone_from(new);
+            }
+            self.mark_persistence_dirty();
+        }
         // An open or another root may have populated the library during the walk.
         if self.library.can_adopt_scan()
             && let Some(mut indexed) = scan.prepared.take()

@@ -148,6 +148,7 @@ pub struct RootScan {
     pub generation: u64,
     /// Tracks admitted within the caps.
     pub tracks: Vec<Track>,
+    pub moved: HashMap<PathBuf, PathBuf>,
     /// Admitted audio candidates whose metadata or decode probe failed.
     ///
     /// Each is classified [`crate::domain::TrackAvailability::Undecodable`]
@@ -345,6 +346,8 @@ pub fn scan_root_indexed(
     is_cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(&[Track]),
 ) -> RootScan {
+    let before = index.unique_tracks(root);
+    let mut filesystems = crate::scan_index::ScanFilesystems::default();
     let start = Instant::now();
     let mut tracks: Vec<Track> = Vec::new();
     let mut undecodable: Vec<PathBuf> = Vec::new();
@@ -362,6 +365,7 @@ pub fn scan_root_indexed(
         root: root.to_path_buf(),
         generation,
         tracks,
+        moved: HashMap::new(),
         undecodable,
         directories,
         completion,
@@ -556,7 +560,7 @@ pub fn scan_root_indexed(
                 seen.insert(path.clone());
                 let stamp = std::fs::metadata(&path)
                     .ok()
-                    .map(|meta| FileStamp::of(&meta));
+                    .map(|meta| filesystems.song(&path, &meta));
                 let probe = match stamp.and_then(|stamp| index.lookup(&path, stamp, &folder)) {
                     Some(hit) => PendingProbe::Cached(hit),
                     None => {
@@ -600,11 +604,22 @@ pub fn scan_root_indexed(
         }
     }
 
-    if completion == ScanCompletion::Complete {
+    let mut result = done(root, tracks, undecodable, directories, completion, probed);
+    if result.is_complete() {
         let pruned = scope.clone().unwrap_or_else(|| vec![root.to_path_buf()]);
         index.retain_seen(&pruned, &seen);
+        let after = index.unique_tracks(root);
+        for (stamp, old) in before {
+            if let Some(old) = old
+                && let Some(Some(new)) = after.get(&stamp)
+                && seen.contains(new)
+                && &old != new
+            {
+                result.moved.insert(old, new.clone());
+            }
+        }
     }
-    done(root, tracks, undecodable, directories, completion, probed)
+    result
 }
 
 // The outermost existing directories covering `dirs` below `root`, or `None`
