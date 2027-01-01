@@ -95,3 +95,7 @@ respective creators. Podcast artwork is from [Darknet Diaries](https://darknetdi
 Audio downloads and private review data are not included in this repository.
 
 Licensed under [MIT](LICENSE).
+
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
