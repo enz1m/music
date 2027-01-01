@@ -53,6 +53,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.36" date="2027-01-01">
+      <description><p>Playback skips tracks that cannot be opened and shows their names. You can stop a track while it loads.</p></description>
+    </release>
     <release version="0.2.35" date="2026-12-31">
       <description><p>Music says when it saved the queue as a playlist.</p></description>
     </release>

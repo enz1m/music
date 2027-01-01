@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.36 — 2027-01-01
+
+- Playback skips tracks that cannot be opened and shows their names. You can stop a track while it loads.
+
 ## 0.2.35 — 2026-12-31
 
 - Music says when it saved the queue as a playlist.
