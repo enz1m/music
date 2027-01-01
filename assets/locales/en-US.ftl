@@ -458,3 +458,5 @@ music-spotify-go-to-album = Go to album
 music-spotify-open-in-spotify = Open in Spotify
 music-import-a-playlist = Import a playlist
 music-feeds-no-pasted-feeds = Paste a podcast subscription list in OPML format.
+
+music-skipped-track = Skipped track · { $title }

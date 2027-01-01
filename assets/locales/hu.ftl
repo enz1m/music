@@ -440,3 +440,5 @@ music-spotify-go-to-album = Ugrás az albumhoz
 music-spotify-open-in-spotify = Megnyitás a Spotifyban
 music-import-a-playlist = Lejátszási lista importálása
 music-feeds-no-pasted-feeds = Illessz be egy OPML-formátumú podcastfeliratkozási listát.
+
+music-skipped-track = Kihagyott szám · { $title }

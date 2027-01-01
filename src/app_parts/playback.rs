@@ -277,6 +277,7 @@ impl MusicApp {
             // Bind this generation to the opened identity; later outcomes fold
             // onto this path only while it is still the current track.
             self.pending_source_open = Some(PendingSourceOpen {
+                autoplay,
                 media_generation: generation.raw(),
                 track_id,
                 path: opened_path,
@@ -287,14 +288,79 @@ impl MusicApp {
         }
     }
 
+    pub(crate) fn skip_failed_track(
+        &mut self,
+        generation: u64,
+        error: &enzui_services::media::MediaError,
+    ) -> bool {
+        use enzui_services::media::MediaErrorKind;
+        let Some(open) = self.pending_source_open.as_ref() else {
+            return false;
+        };
+        if generation != self.playback.completion_generation
+            || is_command_refusal(error)
+            || generation != open.media_generation
+            || self.close_after_save
+            || self.playback.stream_selection().is_some()
+            || !matches!(
+                error.kind,
+                MediaErrorKind::Backend
+                    | MediaErrorKind::UnsupportedFormat
+                    | MediaErrorKind::SourceNotFound
+            )
+            || !(self.playback.playing || open.autoplay)
+            || self.playback.current_track_id != Some(open.track_id)
+            || self.playback.queue.get(self.playback.queue_index) != Some(&open.track_id)
+            || self
+                .playback
+                .current_track(&self.library)
+                .is_none_or(|t| t.path != open.path)
+        {
+            return false;
+        }
+        let failed = open.track_id;
+        let mut args = enzui_core::localization::Arguments::new();
+        args.set(
+            "title",
+            self.library.tracks[&failed].display_title().to_owned(),
+        );
+        self.fold_backend_error_into_availability(generation, error);
+        self.pending_source_open = None;
+        self.playback.playing = false;
+        self.sleep_pause_pending = false;
+        self.post_folder_status(
+            crate::i18n::text_with("music-skipped-track", &args),
+            ToastTone::Warning,
+        );
+        if matches!(self.sleep_timer, SleepTimerState::UntilTrackEnd { .. }) {
+            self.sleep_timer.cancel();
+            self.sleep_last_tick = None;
+            self.sleep_armed_preset = None;
+            return true;
+        }
+        // Only a successful completion can wrap the queue or repeat a track.
+        if let Some(index) =
+            (self.playback.queue_index + 1..self.playback.queue.len()).find(|&index| {
+                let id = self.playback.queue[index];
+                id != failed && self.library.is_playable_now(id)
+            })
+        {
+            let id = self.playback.queue[index];
+            self.playback.queue_index = index;
+            self.playback.load_current_track(id, &self.library);
+            self.route_local_track_to_audio(id, true);
+            self.mark_persistence_dirty();
+        }
+        true
+    }
+
     /// Drain backend audio events into [`Self::media`] and fold the outcomes
     /// into UI state and follow-up messages.
     ///
     /// Transport state mirrors confirmed backend events, never optimistic
     /// flags. A restored generation seeks to its saved playhead on
     /// `SourceReady`. Completion schedules `Message::PlaybackCompleted`, and
-    /// end-of-stream also advances the queue. An error shows one retryable
-    /// Warning banner and leaves playback paused.
+    /// end-of-stream also advances the queue.
     pub(crate) fn drain_audio_events(&mut self) -> Task<Message> {
         let translated: Vec<audio::BridgeEvent> = {
             let (Some(audio), Some(receiver)) = (self.audio.as_mut(), self.audio_receiver.as_ref())
@@ -333,6 +399,7 @@ impl MusicApp {
                         self.audio_live_generation = None;
                         if let Some(track) = self.library.tracks.get(&track_id) {
                             self.pending_source_open = Some(PendingSourceOpen {
+                                autoplay: true,
                                 media_generation: next_generation,
                                 track_id,
                                 path: track.path.clone(),
@@ -508,9 +575,12 @@ impl MusicApp {
                     });
                 }
                 audio::BridgeEvent::Error { generation, error } => {
-                    // Only `SourceNotFound` or `UnsupportedFormat` for the matching
-                    // open demotes the path and offers Rescan/Remove; other errors
-                    // keep the file and show the retryable banner.
+                    if generation != self.playback.completion_generation {
+                        continue;
+                    }
+                    if self.skip_failed_track(generation, &error) {
+                        break;
+                    }
                     if self.fold_backend_error_into_availability(generation, &error) {
                         continue;
                     }
@@ -997,6 +1067,8 @@ impl MusicApp {
 fn is_command_refusal(error: &enzui_services::media::MediaError) -> bool {
     matches!(error.kind, enzui_services::media::MediaErrorKind::Refused)
         && error.message.contains("no live audio pipeline")
+        || (error.kind == enzui_services::media::MediaErrorKind::Backend
+            && error.message == "the audio pipeline refused the rate change")
 }
 
 /// A short, plain reason a stream could not play, for its row.

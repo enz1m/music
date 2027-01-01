@@ -199,3 +199,45 @@ fn a_renamed_album_keeps_playlist_and_queue_paths() {
         [new.clone(), new]
     );
 }
+
+#[test]
+fn failed_tracks_advance_once_without_wrapping_or_skipping_on_seek_errors() {
+    use enzui_services::media::{MediaError, MediaErrorKind};
+    let (mut app, _) = app_with_root(Path::new("/music"));
+    let ids = ["one", "two", "three"].map(|name| {
+        let song = track(&format!("/music/{name}.mp3"), name, 0);
+        app.library.decide_availability(
+            song.path.clone(),
+            crate::domain::TrackAvailability::Present,
+            1,
+        );
+        app.library.add_track(song)
+    });
+    app.playback.seed_queue_at(&ids, ids[1], &app.library);
+    app.playback.repeat = crate::domain::RepeatMode::All;
+    let mut error = MediaError {
+        kind: MediaErrorKind::SeekFailed,
+        message: String::new(),
+    };
+    for id in &ids[1..] {
+        let generation = app.playback.completion_generation;
+        app.pending_source_open = Some(crate::PendingSourceOpen {
+            autoplay: true,
+            media_generation: generation,
+            track_id: *id,
+            path: app.library.tracks[id].path.clone(),
+            admission_generation: 1,
+            confirmed: true,
+        });
+        error.kind = MediaErrorKind::SeekFailed;
+        assert!(!app.skip_failed_track(generation, &error));
+        error.kind = MediaErrorKind::Backend;
+        error.message = "the audio pipeline refused the rate change".into();
+        assert!(!app.skip_failed_track(generation, &error));
+        error.message.clear();
+        assert!(app.skip_failed_track(generation, &error));
+        assert!(!app.skip_failed_track(generation, &error));
+        assert_eq!(app.playback.current_track_id, Some(ids[2]));
+    }
+    assert!(!app.playback.playing);
+}

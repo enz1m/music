@@ -32,6 +32,7 @@ pub(crate) enum PendingAudioLoad {
 /// backend event can never transfer availability to a replacement row.
 #[derive(Debug, Clone)]
 pub(crate) struct PendingSourceOpen {
+    pub(crate) autoplay: bool,
     /// The framework media generation this open was stamped with.
     pub(crate) media_generation: u64,
     /// The durable id of the track opened.

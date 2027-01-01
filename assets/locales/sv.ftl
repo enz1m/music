@@ -457,3 +457,5 @@ music-spotify-go-to-album = Gå till album
 music-spotify-open-in-spotify = Öppna i Spotify
 music-import-a-playlist = Importera en spellista
 music-feeds-no-pasted-feeds = Klistra in en lista med poddprenumerationer i OPML-format.
+
+music-skipped-track = Hoppade över spår · { $title }

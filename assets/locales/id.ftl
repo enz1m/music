@@ -458,3 +458,5 @@ music-spotify-go-to-album = Buka album
 music-spotify-open-in-spotify = Buka di Spotify
 music-import-a-playlist = Impor daftar putar
 music-feeds-no-pasted-feeds = Tempel daftar langganan podcast dalam format OPML.
+
+music-skipped-track = Lagu dilewati · { $title }

@@ -562,6 +562,9 @@ impl MusicApp {
     }
 
     pub(crate) fn request_pause(&mut self) {
+        if let Some(open) = &mut self.pending_source_open {
+            open.autoplay = false;
+        }
         if self.audio.is_none() && self.audio_boot_pending {
             match self.pending_audio_load.as_mut() {
                 Some(PendingAudioLoad::Local { autoplay, .. }) => *autoplay = false,
@@ -580,6 +583,9 @@ impl MusicApp {
     }
 
     fn request_stop(&mut self) {
+        if let Some(open) = &mut self.pending_source_open {
+            open.autoplay = false;
+        }
         if self.audio.is_none() && self.audio_boot_pending {
             self.pending_audio_load = None;
             return;

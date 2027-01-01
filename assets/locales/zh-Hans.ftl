@@ -458,3 +458,5 @@ music-spotify-go-to-album = 前往专辑
 music-spotify-open-in-spotify = 在 Spotify 中打开
 music-import-a-playlist = 导入播放列表
 music-feeds-no-pasted-feeds = 请粘贴 OPML 格式的播客订阅列表。
+
+music-skipped-track = 已跳过曲目 · { $title }

@@ -472,3 +472,5 @@ music-spotify-go-to-album = Przejdź do albumu
 music-spotify-open-in-spotify = Otwórz w Spotify
 music-import-a-playlist = Importuj playlistę
 music-feeds-no-pasted-feeds = Wklej listę subskrypcji podcastów w formacie OPML.
+
+music-skipped-track = Pominięto utwór · { $title }
